@@ -1,0 +1,5 @@
+{{- /* Run after the theme selects the localized header on static 404s. */ -}}
+{{- with resources.Get "js/consultation-account.js" -}}
+{{- $script := . | minify | fingerprint "sha256" -}}
+<script defer src="{{ $script.RelPermalink }}" integrity="{{ $script.Data.Integrity }}"></script>
+{{- end -}}

@@ -3,6 +3,25 @@
 [consultation_account]
 other = "My account"
 
+[account_sign_in]
+other = "Sign in"
+[account_email]
+other = "Email address"
+[account_continue]
+other = "Continue"
+[account_sending]
+other = "Sending link"
+[account_sent]
+other = "Link sent"
+[account_resend]
+other = "Resend link"
+[account_email_invalid]
+other = "Invalid email format"
+[account_link_sent]
+other = "A link to your personal page has been sent to {email}."
+[account_link_resent]
+other = "A link to your personal page has been sent again to {email}."
+
 # Category display names
 [cat_marketing]
 other = "Marketing"

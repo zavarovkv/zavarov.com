@@ -54,8 +54,9 @@ ignoreErrors = ["error-disable-taxonomy"]
     target = "layouts"
   # Let the blog extend the theme's menu without copying its navigation logic.
   [[module.mounts]]
-    source = "themes/hugo-mini/layouts/_partials/nav.html"
-    target = "layouts/_partials/hugo-mini-nav.html"
+    source = "themes/hugo-mini/layouts/_partials"
+    target = "layouts/_partials/mini"
+    includeFiles = ["nav.html", "search-button.html"]
   [[module.mounts]]
     source = "assets"
     target = "assets"

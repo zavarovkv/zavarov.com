@@ -1,0 +1,251 @@
+import { test, expect } from './site-test.mjs';
+
+// A dollar sign is valid in an email address and must be echoed literally.
+const address = 'reader$&+notes@example.org';
+for (const [path, title, emailLabel, errorMessage, confirmationMessage, resendLabel, resentMessage] of [
+  ['/consultation/', 'Личный кабинет', 'Электронная почта', 'Неверный формат почты', `По адресу ${address} отправлена ссылка на вашу личную страницу.`, 'Отправить ссылку еще раз', `По адресу ${address} повторно отправлена ссылка на вашу личную страницу.`],
+  ['/en/consultation/', 'My account', 'Email address', 'Invalid email format', `A link to your personal page has been sent to ${address}.`, 'Resend link', `A link to your personal page has been sent again to ${address}.`],
+]) {
+  test(`the account form stays anchored without validation popups or delivery at ${path}`, async ({ page }) => {
+    await page.goto(path);
+    const trigger = page.getByLabel(title, { exact: true });
+    const form = page.locator('.account-form');
+    const email = form.getByRole('textbox', { name: emailLabel });
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await expect(email).toBeFocused();
+    const headingWeight = await form.locator('.account-form-heading').evaluate(el => getComputedStyle(el).fontWeight);
+    await expect(email).toHaveCSS('font-weight', headingWeight);
+    expect(await email.evaluate(el => getComputedStyle(el, '::placeholder').fontWeight))
+      .toBe(await form.evaluate(el => getComputedStyle(el).fontWeight));
+    const icon = await trigger.boundingBox();
+    const panel = await form.boundingBox();
+    const expectPanelSize = async ({ width, height }) => {
+      expect(await form.boundingBox()).toMatchObject({ width, height });
+    };
+    expect(panel.y).toBeGreaterThanOrEqual(icon.y + icon.height);
+    expect(panel.x + panel.width).toBeCloseTo(icon.x + icon.width, 0);
+    await email.click({ position: { x: 8, y: 18 }, timeout: 3000 });
+
+    await expect(form).toHaveJSProperty('noValidate', true);
+    await form.evaluate(el => {
+      el.addEventListener('invalid', () => { el.dataset.invalidEvent = 'true'; }, true);
+    });
+    const requests = [];
+    page.on('request', request => requests.push(request));
+    const url = page.url();
+    const feedback = form.getByRole('status');
+    const button = form.getByRole('button');
+    for (const element of [form, email, button]) await expect(element).toHaveCSS('border-radius', '0px');
+    const focusBorder = await email.evaluate(el => getComputedStyle(el).borderTopColor);
+    await expect(email).toHaveCSS('border-top-width', '1px');
+    await expect(email).toHaveCSS('box-shadow', 'none');
+    await expect(feedback).toBeEmpty();
+    await expect(email).not.toHaveAttribute('aria-invalid');
+    await email.press('Enter');
+    await expect(email).toBeFocused();
+    await expect(feedback).toHaveText(errorMessage);
+    await expect(email).toHaveAccessibleDescription(errorMessage);
+    await expect(email).toHaveAttribute('aria-invalid', 'true');
+    await expectPanelSize(panel);
+    await email.fill('invalid');
+    await expect(feedback).toBeEmpty();
+    await button.click();
+    await expect(feedback).toHaveText(errorMessage);
+    await expect(feedback).toHaveCSS('font-size', '14px');
+    await expectPanelSize(panel);
+    await expect(email).toHaveAccessibleDescription(errorMessage);
+    await expect(email).toHaveAttribute('aria-invalid', 'true');
+    await expect(email).toBeFocused();
+    const errorColor = await email.evaluate(el => getComputedStyle(el).borderTopColor);
+    expect(errorColor).not.toBe(focusBorder);
+    await expect(feedback).toHaveCSS('color', await form.evaluate(el => getComputedStyle(el).color));
+    await expect(button).toHaveCSS('background-color', errorColor);
+    await email.fill(address);
+    await expect(feedback).toBeEmpty();
+    await expect(email).not.toHaveAttribute('aria-invalid');
+    await expect(email).toHaveCSS('border-top-color', focusBorder);
+    await expect(button).not.toHaveCSS('background-color', errorColor);
+    await email.press('Enter');
+    await expect(feedback).toHaveText(confirmationMessage);
+    await expect(feedback).toHaveCSS('font-size', '14px');
+    await expect(button.locator('.account-check')).toBeVisible();
+    await expect(button).toBeDisabled();
+    await expectPanelSize(panel);
+    expect(await feedback.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+    await expect(feedback.getByText(address, { exact: true })).toHaveCSS('font-weight', headingWeight);
+    await expect(email).toBeFocused();
+    await expect(email).toHaveValue(address);
+    const inputBox = await email.boundingBox();
+    expect((await feedback.boundingBox()).y).toBeGreaterThan(inputBox.y + inputBox.height);
+    await email.press('Enter');
+    await expect(feedback).toHaveText(confirmationMessage);
+    await expect(button).toHaveAccessibleName(resendLabel);
+    await expect(button.locator('.account-resend')).toBeVisible();
+    await button.press('Enter');
+    await expect(feedback).toHaveText(resentMessage);
+    await expectPanelSize(panel);
+    await email.fill('updated@example.org');
+    await expect(feedback).toBeEmpty();
+    await expect(button.locator('.account-arrow')).toBeVisible();
+    await email.press('Enter');
+    await expect(feedback).toContainText('updated@example.org');
+    await expect(form).not.toHaveAttribute('data-invalid-event');
+    expect(requests.filter(request => request.isNavigationRequest() || ['xhr', 'fetch'].includes(request.resourceType()))).toHaveLength(0);
+    expect(page.url()).toBe(url);
+    await page.keyboard.press('Escape');
+    await expect(form).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await expect(email).toHaveValue('');
+    await expect(feedback).toBeEmpty();
+    await page.locator('main').click({ position: { x: 1, y: 200 } });
+    await expect(form).toBeHidden();
+
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.evaluate(() => window.scrollTo(0, 180));
+    const scrollBeforeOpen = await page.evaluate(() => window.scrollY);
+    const menu = page.locator('.mobile-menu-toggle');
+    // Open the menu from a scrolled article without scrolling the header into view.
+    await menu.evaluate(el => el.click());
+    const entry = page.getByRole('navigation').getByRole('button', { name: title, exact: true });
+    await entry.click();
+    const dialog = page.locator('#account-login');
+    await expect(dialog.getByRole('form')).toBeVisible();
+    await expect(dialog.locator('.search-form')).toHaveCSS('border-bottom-width', '0px');
+    await expect(page.locator('#site-search .search-form')).toHaveCSS('border-bottom-width', '1px');
+    await expect(dialog.getByRole('heading')).toHaveText(path.startsWith('/en/') ? 'Sign in' : 'Вход в кабинет');
+    await expect(page).toHaveURL(url);
+    await expect(email).toBeFocused();
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+    await expect(form).toHaveCSS('position', 'static');
+    const mobilePanel = await form.boundingBox();
+    expect(mobilePanel.x + mobilePanel.width).toBeLessThan(320);
+    await button.click();
+    await expect(feedback).toHaveText(errorMessage);
+    await expect(email).toHaveValue('');
+    const darkErrorColor = await email.evaluate(el => getComputedStyle(el).borderTopColor);
+    await expectPanelSize(mobilePanel);
+    await expect(feedback).toHaveCSS('color', await form.evaluate(el => getComputedStyle(el).color));
+    await expect(feedback).not.toHaveCSS('color', darkErrorColor);
+    await expect(button).toHaveCSS('background-color', darkErrorColor);
+    const longAddress = 'a'.repeat(60) + '@example.org';
+    await email.fill(longAddress);
+    await form.getByRole('button').click();
+    await expect(email).toBeVisible();
+    await expect(email).toHaveValue(longAddress);
+    await expect(feedback.getByText(longAddress, { exact: true })).toBeVisible();
+    await expectPanelSize(mobilePanel);
+    expect(await form.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(await form.evaluate(el => el.clientWidth));
+    await dialog.locator('.search-close').click();
+    await expect(dialog).toBeHidden();
+    await expect(menu).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrollBeforeOpen);
+    await expect(page).toHaveURL(url);
+    await menu.click();
+    await entry.click();
+    await expect(email).toHaveValue('');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(menu).toBeFocused();
+  });
+}
+
+test('resizing keeps the draft, confirmation and resend action in the open form', async ({ page }) => {
+  await page.goto('/consultation/');
+  await page.locator('.account-toggle').click();
+  const form = page.locator('.account-form');
+  const email = form.getByRole('textbox');
+  const button = form.getByRole('button');
+  const feedback = form.getByRole('status');
+  const dialog = page.locator('#account-login');
+  const recipient = 'alexandra.smirnova@international-consulting.example';
+  await email.fill(recipient);
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(dialog.getByRole('form')).toBeVisible();
+  await expect(email).toHaveValue(recipient);
+  await expect(email).toBeFocused();
+  await email.press('Enter');
+  await expect(feedback).toContainText(recipient);
+  const fits = () => feedback.evaluate(el => el.scrollHeight <= el.clientHeight);
+  expect(await fits()).toBe(true);
+  await button.focus();
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('.account-menu[open] form')).toBeVisible();
+  await expect(email).toHaveValue(recipient);
+  await expect(feedback).toContainText(recipient);
+  expect(await fits()).toBe(true);
+  await expect(button).toBeFocused();
+  await expect(button).toHaveAccessibleName('Отправить ссылку еще раз');
+  await button.press('Enter');
+  await expect(feedback).toContainText('повторно');
+
+  await email.fill('a'.repeat(60) + '@' + 'b'.repeat(58) + '.example.org');
+  await email.press('Enter');
+  await expect(feedback).toHaveAttribute('tabindex', '0');
+  await feedback.focus();
+  await page.keyboard.press('End');
+  await expect.poll(() => feedback.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await page.keyboard.press('Escape');
+  await page.locator('.account-toggle').click();
+  await expect(email).toHaveValue('');
+  await expect(feedback).toBeEmpty();
+  await expect(feedback).not.toHaveAttribute('tabindex');
+});
+
+test('the default static 404 offers the English account on an English URL', async ({ page, request }) => {
+  const fallback = await request.get('/404.html');
+  expect(fallback.ok()).toBe(true);
+  const html = await fallback.text();
+  await page.route('**/en/missing-account-page/', route => route.fulfill({
+    status: 404, contentType: 'text/html', body: html,
+  }));
+  await page.goto('/en/missing-account-page/');
+  await page.getByLabel('My account', { exact: true }).click();
+  const email = page.getByRole('textbox', { name: 'Email address' });
+  await email.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Invalid email format');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.mobile-menu-toggle').click();
+  await page.getByRole('button', { name: 'My account' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Sign in' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.search-close')).toHaveAccessibleName(/close/i);
+  await email.fill(address);
+  await email.press('Enter');
+  await expect(dialog.getByRole('status')).toHaveText(`A link to your personal page has been sent to ${address}.`);
+});
+
+test('unavailable account script leaves working navigation and search', async ({ page }) => {
+  await page.route('**/js/consultation-account*.js', route => route.abort());
+  await page.goto('/consultation/');
+  await expect(page.locator('.account-toggle')).toBeHidden();
+  await expect(page.locator('.search-toggle-desktop')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.mobile-menu-toggle').click();
+  await expect(page.locator('.account-mobile-entry')).toBeHidden();
+  await expect(page.locator('.search-toggle-mobile')).toBeVisible();
+});
+
+test('the desktop account suspends article shortcuts until it closes', async ({ page }) => {
+  await page.goto('/text/');
+  const next = await page.locator('article').getAttribute('data-article-next');
+  expect(next).toBeTruthy();
+  await page.locator('.account-toggle').click();
+  const form = page.locator('.account-form');
+  await form.getByRole('textbox').fill(address);
+  await form.getByRole('button').focus();
+  for (const arrow of ['ArrowDown', 'ArrowRight']) {
+    await page.keyboard.press('Alt+' + arrow);
+    await expect(page).toHaveURL(/\/text\/$/);
+    await expect(form.getByRole('textbox')).toHaveValue(address);
+  }
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(page).toHaveURL(next);
+});

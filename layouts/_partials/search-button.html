@@ -1,0 +1,5 @@
+{{- /* The site places desktop search beside the account in nav.html. */ -}}
+{{- if eq .variant "mobile" -}}
+  {{- partial "account-menu-button.html" . -}}
+  {{- partial "mini/search-button.html" . -}}
+{{- end -}}

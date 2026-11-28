@@ -3,6 +3,25 @@
 [consultation_account]
 other = "Личный кабинет"
 
+[account_sign_in]
+other = "Вход в кабинет"
+[account_email]
+other = "Электронная почта"
+[account_continue]
+other = "Продолжить"
+[account_sending]
+other = "Отправка ссылки"
+[account_sent]
+other = "Ссылка отправлена"
+[account_resend]
+other = "Отправить ссылку еще раз"
+[account_email_invalid]
+other = "Неверный формат почты"
+[account_link_sent]
+other = "По адресу {email} отправлена ссылка на вашу личную страницу."
+[account_link_resent]
+other = "По адресу {email} повторно отправлена ссылка на вашу личную страницу."
+
 # Category display names
 [cat_marketing]
 other = "Маркетинг"

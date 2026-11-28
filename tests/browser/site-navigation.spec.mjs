@@ -4,16 +4,15 @@ for (const [path, label, colorScheme] of [['/blog/', 'Личный кабине�
   test(`the account and Telegram icons follow the blog menu at ${path}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await page.goto(path);
-    const account = page.locator('#main-navigation').getByRole('button', { name: label });
+    const account = page.locator('#main-navigation').getByLabel(label, { exact: true });
     const search = page.locator('.search-toggle-desktop');
-    const telegram = page.locator('#main-navigation a[href^="https://t.me/"]');
+    const telegram = page.locator('#main-navigation > a[href^="https://t.me/"]');
     const expectTrailingPlane = async () => {
       const text = await telegram.locator('.nav-label').boundingBox();
       const plane = await telegram.locator('.nav-icon').boundingBox();
       expect(plane.x).toBeGreaterThanOrEqual(text.x + text.width);
     };
-    await expect(account).toBeDisabled();
-    await expect(account.locator('span')).toBeHidden();
+    await expect(account).toBeEnabled();
     await expect(search).toBeVisible();
     const icon = await account.locator('svg').boundingBox();
     const loupe = await search.locator('svg').boundingBox();
@@ -21,7 +20,10 @@ for (const [path, label, colorScheme] of [['/blog/', 'Личный кабине�
     const theme = await page.locator('footer .theme-toggle').boundingBox();
     const accountBox = await account.boundingBox();
     const searchBox = await search.boundingBox();
-    expect(searchBox.x - accountBox.x - accountBox.width).toBeCloseTo(theme.x - language.x - language.width, 1);
+    expect(accountBox.x - searchBox.x - searchBox.width).toBeCloseTo(theme.x - language.x - language.width, 1);
+    await search.focus();
+    await page.keyboard.press('Tab');
+    await expect(account).toBeFocused();
     expect(icon.y).toBeCloseTo(loupe.y, 0);
     await expectTrailingPlane();
     await expect(account).toHaveAttribute('title', label);
@@ -40,9 +42,13 @@ for (const [path, label, colorScheme] of [['/blog/', 'Личный кабине�
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(account).toBeHidden();
     await page.locator('.mobile-menu-toggle').click();
-    await expect(account.locator('span')).toHaveText(label);
-    await expect(account.locator('span')).toBeVisible();
-    await expect(account).toBeDisabled();
+    const entry = page.getByRole('navigation').getByRole('button', { name: label, exact: true });
+    await expect(entry).toBeVisible();
+    await expect(account).toBeHidden();
+    await expect(entry.locator('svg')).toHaveCount(0);
+    await expect(entry).toHaveCSS('color', await telegram.evaluate(el => getComputedStyle(el).color));
+    expect(await entry.evaluate(el => el.previousElementSibling.getAttribute('href'))).toMatch(/\/consultation\/$/);
+    await expect(page.locator('#main-navigation .account-form')).toBeHidden();
     await expectTrailingPlane();
   });
 }
