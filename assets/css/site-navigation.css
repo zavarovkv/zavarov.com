@@ -159,7 +159,8 @@ html:has(.account-dialog[open]) { overflow: hidden; }
 @media (prefers-contrast: more) {
   .account-field input::placeholder { color: var(--text-color); }
 }
-.account-field button {
+/* Keep the submit button's fill even when the shared dialog styles a hovered button. */
+.account-field button[type="submit"] {
   display: grid;
   place-items: center;
   flex: none;
@@ -173,9 +174,15 @@ html:has(.account-dialog[open]) { overflow: hidden; }
   color: var(--account-button-ink, var(--background-color));
   cursor: pointer;
 }
-.account-field button:where(:not([aria-disabled="true"])):is(:hover, :focus-visible) {
+.account-field button:where(:not([aria-disabled="true"])):focus-visible {
   background: var(--color-primary);
   color: var(--background-color);
+}
+@media (hover: hover) {
+  .account-field button:where(:not([aria-disabled="true"])):hover {
+    background: var(--color-primary);
+    color: var(--background-color);
+  }
 }
 .account-field button[aria-disabled="true"] { cursor: default; }
 .account-field button[data-state="sending"] { cursor: progress; }

@@ -249,3 +249,41 @@ test('the desktop account suspends article shortcuts until it closes', async ({ 
   await page.keyboard.press('Alt+ArrowRight');
   await expect(page).toHaveURL(next);
 });
+
+test.describe('touch submission', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  for (const [scheme, width] of [['light', 320], ['dark', 390]]) {
+    test(`the mobile button stays visible through a resend in ${scheme} mode`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 667 });
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.clock.install({ time: 0 });
+      await page.goto('/consultation/');
+      await page.locator('.mobile-menu-toggle').tap();
+      await page.locator('.account-mobile-entry').tap();
+      const form = page.locator('#account-login form');
+      await form.getByRole('textbox').fill(address);
+      const button = form.getByRole('button');
+      const background = await button.evaluate(el => getComputedStyle(el).backgroundColor);
+      const ink = await button.evaluate(el => getComputedStyle(el).color);
+      expect(background).not.toBe('rgba(0, 0, 0, 0)');
+      const expectIcon = async icon => {
+        await expect(button).toBeInViewport({ ratio: 1 });
+        await expect(button).toHaveCSS('background-color', background);
+        await expect(button.locator(icon)).toBeVisible();
+        await expect(button.locator(icon)).toHaveCSS('stroke', ink);
+      };
+      await page.clock.pauseAt(60000);
+      for (const confirmation of ['отправлена ссылка', 'повторно отправлена ссылка']) {
+        await button.tap();
+        await expectIcon('.account-spinner');
+        await page.clock.fastForward(500);
+        await expectIcon('.account-check');
+        await expect(form.getByRole('status')).toContainText(confirmation);
+        await page.clock.fastForward(2000);
+        await expectIcon('.account-resend');
+        await expect(button).toBeEnabled();
+      }
+    });
+  }
+});
