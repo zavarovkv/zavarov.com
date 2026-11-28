@@ -5,6 +5,8 @@ other = "Личный кабинет"
 
 [account_sign_in]
 other = "Вход в кабинет"
+[account_hint]
+other = "Для материалов и консультаций"
 [account_email]
 other = "Электронная почта"
 [account_continue]

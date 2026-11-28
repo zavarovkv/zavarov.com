@@ -6,6 +6,7 @@
   const email = form.querySelector('input');
   const feedback = form.querySelector('.account-feedback');
   const messageText = feedback.querySelector('span');
+  const hint = messageText.textContent;
   const button = form.querySelector('button[type="submit"]');
   const sendLabel = button.getAttribute('aria-label');
   const trigger = menu.querySelector('summary');
@@ -23,12 +24,11 @@
     button.setAttribute('aria-disabled', String(state === 'sending' || state === 'sent'));
   }
 
-  function resetPreview() {
+  function resetPreview(message = hint) {
     clearTimeout(timer);
     setButtonState('ready');
     email.removeAttribute('aria-invalid');
-    email.removeAttribute('aria-describedby');
-    messageText.replaceChildren();
+    if (messageText.textContent !== message) messageText.textContent = message;
     feedback.scrollTop = 0;
   }
 
@@ -57,16 +57,14 @@
   feedbackSize.observe(messageText);
 
   form.addEventListener('focusin', event => { lastFormFocus = event.target; });
-  email.addEventListener('input', resetPreview);
+  email.addEventListener('input', () => resetPreview());
 
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (button.getAttribute('aria-disabled') === 'true') return;
     if (!email.validity.valid) {
-      resetPreview();
+      resetPreview(feedback.dataset.invalid);
       email.setAttribute('aria-invalid', 'true');
-      email.setAttribute('aria-describedby', feedback.id);
-      messageText.textContent = feedback.dataset.invalid;
       email.focus();
       return;
     }

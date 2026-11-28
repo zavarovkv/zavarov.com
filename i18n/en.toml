@@ -5,6 +5,8 @@ other = "My account"
 
 [account_sign_in]
 other = "Sign in"
+[account_hint]
+other = "For materials and consultations"
 [account_email]
 other = "Email address"
 [account_continue]

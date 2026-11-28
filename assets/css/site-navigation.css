@@ -110,6 +110,7 @@
   box-sizing: border-box;
   width: 24rem;
   padding: 1rem;
+  padding-block-end: var(--content-detail-gap);
   border: 1px solid var(--color-divider);
   border-radius: 0;
   background: var(--background-color);
@@ -212,7 +213,7 @@ html:has(.account-dialog[open]) { overflow: hidden; }
   overflow-wrap: anywhere;
 }
 .account-feedback > span { display: block; }
-[data-theme="dark"] .account-feedback { line-height: 1.25rem; }
+.account-menu .account-feedback { line-height: 1.125rem; }
 [data-theme="dark"] .account-form {
   --account-placeholder: color-mix(in srgb, var(--color-muted) 84%, white);
   --account-focus: var(--color-primary);
@@ -237,4 +238,5 @@ html:has(.account-dialog[open]) { overflow: hidden; }
   }
   .account-dialog .account-field input { padding-inline: 1rem; }
   .account-feedback { block-size: 4lh; }
+  [data-theme="dark"] .account-feedback { line-height: 1.25rem; }
 }

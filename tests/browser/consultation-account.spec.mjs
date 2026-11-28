@@ -14,6 +14,7 @@ for (const [path, title, emailLabel, errorMessage, confirmationMessage, resendLa
     await trigger.focus();
     await page.keyboard.press('Enter');
     await expect(email).toBeFocused();
+    const hint = path.startsWith('/en/') ? 'For materials and consultations' : 'Для материалов и консультаций';
     const headingWeight = await form.locator('.account-form-heading').evaluate(el => getComputedStyle(el).fontWeight);
     await expect(email).toHaveCSS('font-weight', headingWeight);
     expect(await email.evaluate(el => getComputedStyle(el, '::placeholder').fontWeight))
@@ -40,7 +41,9 @@ for (const [path, title, emailLabel, errorMessage, confirmationMessage, resendLa
     const focusBorder = await email.evaluate(el => getComputedStyle(el).borderTopColor);
     await expect(email).toHaveCSS('border-top-width', '1px');
     await expect(email).toHaveCSS('box-shadow', 'none');
-    await expect(feedback).toBeEmpty();
+    await expect(feedback).toHaveText(hint);
+    await expect(email).toHaveAccessibleDescription(hint);
+    await expect(form).toHaveCSS('padding-bottom', '8px');
     await expect(email).not.toHaveAttribute('aria-invalid');
     await email.press('Enter');
     await expect(email).toBeFocused();
@@ -49,7 +52,7 @@ for (const [path, title, emailLabel, errorMessage, confirmationMessage, resendLa
     await expect(email).toHaveAttribute('aria-invalid', 'true');
     await expectPanelSize(panel);
     await email.fill('invalid');
-    await expect(feedback).toBeEmpty();
+    await expect(feedback).toHaveText(hint);
     await button.click();
     await expect(feedback).toHaveText(errorMessage);
     await expect(feedback).toHaveCSS('font-size', '14px');
@@ -62,7 +65,7 @@ for (const [path, title, emailLabel, errorMessage, confirmationMessage, resendLa
     await expect(feedback).toHaveCSS('color', await form.evaluate(el => getComputedStyle(el).color));
     await expect(button).toHaveCSS('background-color', errorColor);
     await email.fill(address);
-    await expect(feedback).toBeEmpty();
+    await expect(feedback).toHaveText(hint);
     await expect(email).not.toHaveAttribute('aria-invalid');
     await expect(email).toHaveCSS('border-top-color', focusBorder);
     await expect(button).not.toHaveCSS('background-color', errorColor);
@@ -86,7 +89,7 @@ for (const [path, title, emailLabel, errorMessage, confirmationMessage, resendLa
     await expect(feedback).toHaveText(resentMessage);
     await expectPanelSize(panel);
     await email.fill('updated@example.org');
-    await expect(feedback).toBeEmpty();
+    await expect(feedback).toHaveText(hint);
     await expect(button.locator('.account-arrow')).toBeVisible();
     await email.press('Enter');
     await expect(feedback).toContainText('updated@example.org');
@@ -98,7 +101,7 @@ for (const [path, title, emailLabel, errorMessage, confirmationMessage, resendLa
     await expect(trigger).toBeFocused();
     await trigger.click();
     await expect(email).toHaveValue('');
-    await expect(feedback).toBeEmpty();
+    await expect(feedback).toHaveText(hint);
     await page.locator('main').click({ position: { x: 1, y: 200 } });
     await expect(form).toBeHidden();
 
@@ -120,6 +123,7 @@ for (const [path, title, emailLabel, errorMessage, confirmationMessage, resendLa
     await expect(email).toBeFocused();
     await expect(menu).toHaveAttribute('aria-expanded', 'false');
     await expect(form).toHaveCSS('position', 'static');
+    await expect(feedback).toHaveText(hint);
     const mobilePanel = await form.boundingBox();
     expect(mobilePanel.x + mobilePanel.width).toBeLessThan(320);
     await button.click();
@@ -193,7 +197,7 @@ test('resizing keeps the draft, confirmation and resend action in the open form'
   await page.keyboard.press('Escape');
   await page.locator('.account-toggle').click();
   await expect(email).toHaveValue('');
-  await expect(feedback).toBeEmpty();
+  await expect(feedback).toHaveText('Для материалов и консультаций');
   await expect(feedback).not.toHaveAttribute('tabindex');
 });
 
