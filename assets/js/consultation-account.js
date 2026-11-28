@@ -39,9 +39,19 @@
   }
 
   // Only overflowing confirmations need a keyboard stop for scrolling.
+  function updateFeedbackTabStop() {
+    if (feedback.scrollHeight > feedback.clientHeight) {
+      feedback.tabIndex = 0;
+      return feedback;
+    }
+    feedback.removeAttribute('tabindex');
+    return button;
+  }
+
   const feedbackSize = new ResizeObserver(() => {
-    if (feedback.scrollHeight > feedback.clientHeight) feedback.tabIndex = 0;
-    else feedback.removeAttribute('tabindex');
+    const wasFocused = document.activeElement === feedback;
+    const target = updateFeedbackTabStop();
+    if (wasFocused && target !== feedback) target.focus({ preventScroll: true });
   });
   feedbackSize.observe(feedback);
   feedbackSize.observe(messageText);
@@ -85,11 +95,15 @@
     // The localized header supplies the dialog. Its closed mobile nav is inert.
     document.body.append(dialog);
     const dialogBody = dialog.querySelector('.account-dialog-body');
+    function restoreFormFocus(control) {
+      const target = control === feedback ? updateFeedbackTabStop() : control;
+      target.focus({ preventScroll: true });
+    }
     function openMobile(focusTarget) {
       menu.open = false;
       dialogBody.append(form);
       dialog.showModal();
-      focusTarget.focus({ preventScroll: true });
+      restoreFormFocus(focusTarget);
       sizeDialog();
       viewport?.addEventListener('resize', sizeDialog);
       viewport?.addEventListener('scroll', sizeDialog);
@@ -118,7 +132,7 @@
         dialog.close();
         menu.append(form);
         menu.open = true;
-        focusTarget.focus({ preventScroll: true });
+        restoreFormFocus(focusTarget);
       }
     });
     window.addEventListener('pagehide', () => { if (dialog.open) dialog.close(); });
@@ -139,11 +153,17 @@
       event.stopPropagation();
       menu.open = false;
       trigger.focus({ preventScroll: true });
-    } else if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
-        event.target !== email && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
-      // Suppress article shortcuts while retaining native text editing in the input.
-      event.preventDefault();
+      return;
     }
+    // The input owns its editing keys. Elsewhere in the disclosure, keep site
+    // shortcuts from moving focus away and discarding the draft.
+    if (event.target === email) return;
+    const articleKey = event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+      ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key);
+    const searchKey = !event.altKey && ((event.ctrlKey || event.metaKey)
+      ? event.key.toLowerCase() === 'k'
+      : event.key === '/' && !event.shiftKey);
+    if (articleKey || searchKey) event.preventDefault();
   }, true);
   function dismissOutside(event) {
     if (menu.open && !menu.contains(event.target)) menu.open = false;

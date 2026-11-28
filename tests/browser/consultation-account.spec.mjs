@@ -221,6 +221,49 @@ test('the default static 404 offers the English account on an English URL', asyn
   await expect(dialog.getByRole('status')).toHaveText(`A link to your personal page has been sent to ${address}.`);
 });
 
+test('focus returns to the submit button when the confirmation fits after resizing', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 600 });
+  await page.goto('/consultation/');
+  await page.locator('.account-toggle').click();
+  const form = page.locator('.account-form');
+  const email = form.getByRole('textbox');
+  const feedback = form.getByRole('status');
+  const button = form.getByRole('button');
+  const recipient = 'a'.repeat(59) + '@' + 'd'.repeat(51) + '.example.org';
+  await email.fill(recipient);
+  await email.press('Enter');
+  for (const width of [1200, 320]) {
+    await page.setViewportSize({ width, height: 600 });
+    await expect(feedback).toHaveAttribute('tabindex', '0');
+    await feedback.focus();
+    await expect(feedback).toBeFocused();
+    await page.setViewportSize({ width: 760, height: 600 });
+    await expect(feedback).not.toHaveAttribute('tabindex');
+    await expect(button).toBeFocused();
+    await expect(feedback).toContainText(recipient);
+  }
+});
+
+test('the email field keeps its keyboard outline in forced colors', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Forced-colors emulation requires Chromium.');
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/consultation/');
+  await page.locator('.account-toggle').click();
+  const form = page.locator('.account-form');
+  const email = form.getByRole('textbox');
+  await form.getByRole('button').focus();
+  await page.keyboard.press('Shift+Tab');
+  const expectOutline = async () => {
+    await expect(email).toBeFocused();
+    await expect(email).toHaveCSS('outline-style', 'solid');
+    await expect(email).toHaveCSS('outline-width', '2px');
+  };
+  await expectOutline();
+  await email.press('Enter');
+  await expect(email).toHaveAttribute('aria-invalid', 'true');
+  await expectOutline();
+});
+
 test('unavailable account script leaves working navigation and search', async ({ page }) => {
   await page.route('**/js/consultation-account*.js', route => route.abort());
   await page.goto('/consultation/');
@@ -250,6 +293,32 @@ test('the desktop account suspends article shortcuts until it closes', async ({ 
   await expect(page).toHaveURL(next);
 });
 
+test('global search shortcuts preserve the account draft until search is opened explicitly', async ({ page }) => {
+  await page.goto('/consultation/');
+  await page.locator('.account-toggle').click();
+  const form = page.locator('.account-form');
+  const email = form.getByRole('textbox');
+  const button = form.getByRole('button');
+  const search = page.locator('#site-search');
+  await email.fill('reader');
+  await email.press('/');
+  await expect(email).toHaveValue('reader/');
+  await button.focus();
+  for (const key of ['Control+k', 'Meta+k', '/']) {
+    await page.keyboard.press(key);
+    await expect(search).toBeHidden();
+    await expect(button).toBeFocused();
+    await expect(email).toHaveValue('reader/');
+  }
+  await page.locator('.search-toggle-desktop').click();
+  await expect(search).toBeVisible();
+  await expect(form).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(search).toBeHidden();
+  await page.keyboard.press('Control+k');
+  await expect(search).toBeVisible();
+});
+
 test.describe('touch submission', () => {
   test.use({ hasTouch: true, isMobile: true });
 
@@ -264,15 +333,33 @@ test.describe('touch submission', () => {
       const form = page.locator('#account-login form');
       await form.getByRole('textbox').fill(address);
       const button = form.getByRole('button');
-      const background = await button.evaluate(el => getComputedStyle(el).backgroundColor);
-      const ink = await button.evaluate(el => getComputedStyle(el).color);
-      expect(background).not.toBe('rgba(0, 0, 0, 0)');
+      const { background, ink, contrast } = await button.evaluate(el => {
+        const background = getComputedStyle(el).backgroundColor;
+        const ink = getComputedStyle(el.querySelector('.account-arrow')).stroke;
+        const ctx = document.createElement('canvas').getContext('2d');
+        function luminance(color) {
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 1, 1);
+          const [r, g, b, alpha] = ctx.getImageData(0, 0, 1, 1).data;
+          if (alpha !== 255) throw new Error('Expected opaque button colors: ' + color);
+          const linear = [r, g, b].map(n => {
+            const s = n / 255;
+            return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          });
+          return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+        }
+        const [low, high] = [luminance(background), luminance(ink)].sort((a, b) => a - b);
+        return { background, ink, contrast: (high + 0.05) / (low + 0.05) };
+      });
+      expect(contrast).toBeGreaterThanOrEqual(3);
       const expectIcon = async icon => {
         await expect(button).toBeInViewport({ ratio: 1 });
         await expect(button).toHaveCSS('background-color', background);
         await expect(button.locator(icon)).toBeVisible();
         await expect(button.locator(icon)).toHaveCSS('stroke', ink);
       };
+      await expectIcon('.account-arrow');
       await page.clock.pauseAt(60000);
       for (const confirmation of ['отправлена ссылка', 'повторно отправлена ссылка']) {
         await button.tap();

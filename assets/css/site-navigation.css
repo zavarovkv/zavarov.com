@@ -147,9 +147,11 @@ html:has(.account-dialog[open]) { overflow: hidden; }
 .account-field input,
 .account-feedback strong { font-weight: var(--font-weight-bold); }
 .account-field input:focus {
-  outline: none;
   border-color: var(--account-focus, var(--heading-color));
   box-shadow: none;
+}
+@media (forced-colors: none) {
+  .account-field input:focus { outline: none; }
 }
 .account-field input::placeholder {
   color: var(--account-placeholder, var(--color-muted));
@@ -159,8 +161,7 @@ html:has(.account-dialog[open]) { overflow: hidden; }
 @media (prefers-contrast: more) {
   .account-field input::placeholder { color: var(--text-color); }
 }
-/* Keep the submit button's fill even when the shared dialog styles a hovered button. */
-.account-field button[type="submit"] {
+.account-field button {
   display: grid;
   place-items: center;
   flex: none;
