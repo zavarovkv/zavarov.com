@@ -41,7 +41,7 @@ Licensed fonts are not included in Git. See [font setup and deployment](docs/sit
 
 ## Ownership
 
-- **Site:** content, data, configuration, translations, deployment and the [custom CV](docs/operations.md#cv).
+- **Site:** content, data, configuration, translations, deployment, the [consultation account](docs/operations.md#consultation-account) and the [custom CV](docs/operations.md#cv).
 - **Hugo Mini submodule:** layouts, UI, scripts, font loading and integrations.
 - **Beauty.css:** shared typography, forms and tables.
 

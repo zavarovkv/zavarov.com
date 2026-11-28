@@ -88,6 +88,12 @@ export async function checkSite({ root = resolve(dirname(fileURLToPath(import.me
     report("public/ does not exist; run Hugo before this check");
     return errors;
   }
+  for (const file of files) {
+    const name = relative(publicDir, file).split(sep).join("/");
+    if (/^(?:en\/)?profile(?:$|\/|\.html$)/.test(name)) {
+      report(`${name}: /profile is reserved for authenticated responses`);
+    }
+  }
   const documents = new Map();
   const fileStats = new Map();
   const fileHashes = new Map();

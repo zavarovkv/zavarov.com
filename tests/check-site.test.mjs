@@ -6,6 +6,22 @@ import { join } from "node:path";
 import { checkSite } from "../scripts/check-site.mjs";
 import { createHash } from "node:crypto";
 
+test("static output cannot publish the account profile or its files", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "profile-route-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const dir of ["content/ru", "public/en/profile", "public/profile"]) {
+    await mkdir(join(root, dir), { recursive: true });
+  }
+  await writeFile(join(root, "public/index.html"), "<p>Home</p>");
+  await writeFile(join(root, "public/profile-settings.html"), "<p>Public article</p>");
+  const options = { root, baseURL: "https://example.org/" };
+  assert.deepEqual(await checkSite(options), []);
+  const privateFiles = ["en/profile/index.html", "profile.html", "profile/material.pdf"];
+  for (const name of privateFiles) await writeFile(join(root, "public", name), "fixture");
+  const errors = await checkSite(options);
+  assert.deepEqual(errors.sort(), privateFiles.map(name => `${name}: /profile is reserved for authenticated responses`).sort());
+});
+
 test("srcset and CSS references resolve from their own documents, including imports and escaped URLs", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "asset-graph-"));
   t.after(() => rm(root, { recursive: true, force: true }));

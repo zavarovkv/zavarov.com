@@ -29,6 +29,16 @@ npm run translate -- --allow-stale        # Keep existing EN if the API is unava
 Automatic translation requires an `OPENAI_API_KEY`. Building and previewing
 the committed Russian and English pages does not require an API key.
 
+## Consultation account
+
+The blog owns the sign-in form and reserves `https://zavarov.com/profile` for both languages.
+The form currently simulates email delivery. Direct requests to `/profile` and `/profile/` return HTTP 404 on GitHub Pages.
+
+When sign-in goes live, the server must validate the session before serving the profile.
+Missing, expired and revoked sessions receive the ordinary 404 response. A valid session
+opens only that person's consultations. Keep records, recordings and downloads in private
+storage. The deployment check rejects static files at the profile route.
+
 ## Search
 
 Pagefind 1.6.0 indexes the generated HTML after every build. `npm run dev`
