@@ -178,13 +178,13 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.reload();
     await expect(heading).toHaveAccessibleName('Users');
     await expect(page.getByRole('cell', { name: readerEmail })).toBeVisible();
-    await expect(page.getByRole('columnheader')).toHaveText(['User', 'Registered', 'Last visit']);
+    await expect(page.getByRole('columnheader')).toHaveText(['User', 'Joined', 'Last visited']);
     await expect(page.locator('.account-users time')).toHaveText(['29/11/2026', '01/12/2026']);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(page.locator('main .materials-title-mobile')).toHaveCount(0);
     await page.locator('footer .lang-toggle').click();
     await expect(heading).toHaveAccessibleName('Пользователи');
-    await expect(page.getByRole('columnheader')).toHaveText(['Пользователь', 'Зарегистрирован', 'Последнее посещение']);
+    await expect(page.getByRole('columnheader')).toHaveText(['Пользователь', 'Зарегистрировался', 'Посетил']);
     await expect(page.locator('.account-users time')).toHaveText(['29.11.2026', '01.12.2026']);
     await page.locator('footer .lang-toggle').click();
     await expect(heading).toHaveAccessibleName('Users');

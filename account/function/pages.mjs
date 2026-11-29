@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 const text = {
   ru: {
-    users: 'Пользователи', email: 'Пользователь', registered: 'Зарегистрирован', visited: 'Последнее посещение',
+    users: 'Пользователи', email: 'Пользователь', registered: 'Зарегистрировался', visited: 'Посетил',
     title: 'Материалы',
     mobileTitle: 'Личные материалы',
     intro: 'После семинаров и <a href="/consultation/">консультаций</a> я добавляю сюда записи встреч и материалы к ним.',
@@ -14,7 +14,7 @@ const text = {
     reload: 'Попробовать снова',
   },
   en: {
-    users: 'Users', email: 'User', registered: 'Registered', visited: 'Last visit',
+    users: 'Users', email: 'User', registered: 'Joined', visited: 'Last visited',
     title: 'Materials',
     mobileTitle: 'My materials',
     intro: 'After seminars and <a href="/en/consultation/">consultations</a>, I share the recordings and related materials here.',
