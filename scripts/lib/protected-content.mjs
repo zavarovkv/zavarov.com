@@ -23,7 +23,7 @@ function protectedToken(src, type) {
           if (!end) throw new Error("unclosed Mermaid shortcode");
           raw = src.slice(0, raw.length + end.index + end[0].length);
         }
-        return { type, raw };
+        return { type, raw, openingLength: i + 3 };
       }
     }
     throw new Error("unclosed Hugo shortcode");
@@ -46,19 +46,25 @@ const protectedMarkdown = { gfm: true, extensions: ["block", "inline"].map(level
 
 const proseAttributes = new Set(["alt", "title", "aria-label", "placeholder"]);
 
-// CV entries store visible text in named arguments. Keep the shortcode syntax,
-// technical arguments, and Markdown inside each translated field comparable.
-function shortcodeContract(raw) {
-  if (!/^\{\{[<%]\s*resume-(?:entry|item)\s/.test(raw)) return raw;
+const cvLabels = new Set(["title", "role", "period", "detail", "subtitle", "location", "site"]);
+const shortcodeLabels = new Map([
+  ["image", new Set(["alt", "caption"])], ["mermaid", new Set(["caption"])],
+  ["resume-entry", cvLabels], ["resume-item", cvLabels],
+]);
+
+function shortcodeContract({ raw, openingLength }) {
+  const name = /^\{\{[<%]\s*([\w-]+)/.exec(raw)?.[1];
+  const labels = shortcodeLabels.get(name);
+  if (!labels) return raw;
   const fields = [];
-  const shape = raw.replace(/([\w-]+=)?("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`)/gs, (token, key, quoted) => {
-    if (!/^(?:title|role|period|detail|subtitle|location|site)=$/.test(key)) return token;
+  const shape = raw.slice(0, openingLength).replace(/([\w-]+=)?("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`)/gs, (token, key, quoted) => {
+    if (!labels.has(key?.slice(0, -1))) return token;
     const value = quoted.slice(1, -1);
     fields.push([Boolean(value.trim()), protectedContent(value),
       ...(key === "period=" ? [value.match(/\d+/g) || []] : [])]);
     return key + quoted[0] + quoted[0];
   });
-  return { shape, fields };
+  return { shape, fields, body: raw.slice(openingLength) };
 }
 
 function htmlContract(html) {
@@ -71,7 +77,7 @@ function htmlContract(html) {
       while ((match = pattern.exec(node.value))) {
         const token = protectedToken(node.value.slice(match.index), "html_protected");
         if (token) {
-          protectedText.push({ source: shortcodeContract(token.raw) });
+          protectedText.push({ source: shortcodeContract(token) });
           pattern.lastIndex = match.index + token.raw.length;
         }
       }
@@ -106,7 +112,7 @@ export function protectedContent(body) {
     walkTokens(token) {
       if (["code", "codespan"].includes(token.type)) contract.code.push([token.type, token.lang || "", token.text]);
       if (["link", "image"].includes(token.type)) contract.links.push([token.type, token.href]);
-      if (token.type.startsWith("protected_")) contract.opaque.push(shortcodeContract(token.raw));
+      if (token.type.startsWith("protected_")) contract.opaque.push(shortcodeContract(token));
       if (["footnote", "footnoteRef"].includes(token.type)) contract.footnotes.push([token.type, token.label]);
     },
   });

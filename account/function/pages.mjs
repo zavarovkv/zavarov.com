@@ -8,7 +8,7 @@ const text = {
     enter: 'Войти в кабинет',
     logout: 'Выйти',
     expired: 'Ссылка для входа недействительна',
-    retry: 'Запросите новую ссылку через меню кабинета.',
+    retry: 'Запросить новую ссылку',
     unavailable: 'Кабинет временно недоступен',
     reload: 'Попробовать снова',
   },
@@ -19,7 +19,7 @@ const text = {
     enter: 'Sign in to your account',
     logout: 'Sign out',
     expired: 'This sign-in link is no longer valid',
-    retry: 'Request a new sign-in link from the account menu.',
+    retry: 'Request a new sign-in link',
     unavailable: 'Account temporarily unavailable',
     reload: 'Try again',
   },
@@ -40,7 +40,7 @@ export const enterScriptSource = "'sha256-" + createHash('sha256').update(enterS
 
 export function enterPage(lang, token) {
   const label = text[lang].enter;
-  return `<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>${label}</title><form method="post" action="/profile/confirm"><input type="hidden" name="token" value="${escape(token)}"><noscript><button>${label}</button></noscript></form><script>${enterScript}</script></html>`;
+  return `<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>${label}</title><form method="post" action="/profile/confirm?lang=${lang}"><input type="hidden" name="token" value="${escape(token)}"><noscript><button>${label}</button></noscript></form><script>${enterScript}</script></html>`;
 }
 
 export const unavailableMessage = lang => text[lang].unavailable;
@@ -56,10 +56,13 @@ export function accountPage(layouts, lang, view, { items = [], signedIn = false 
   function article(title, content, heading = title) {
     return render(title, `<h1>${heading}</h1><article class="beauty-reading" lang="${lang}">${content}${logout}</article>`);
   }
-  if (view === 'expired') return article(t.expired, `<p>${t.retry}</p>`);
+  if (view === 'expired' || view === 'sign-in-unavailable') {
+    const home = lang === 'en' ? '/en/' : '/';
+    return article(view === 'expired' ? t.expired : t.unavailable, `<p><a href="${home}" data-request-login>${t.retry}</a></p>`);
+  }
   if (view === 'unavailable') return article(t.unavailable, `<p><a href="">${t.reload}</a></p>`);
   if (view !== 'profile') throw new Error('Unknown account page');
-  const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}">${escape(title)}</a></li>`).join('');
+  const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}?lang=${lang}">${escape(title)}</a></li>`).join('');
   const heading = `<span class="materials-title-desktop">${t.title}</span><span class="materials-title-mobile">${t.mobileTitle}</span>`;
   const intro = `<p${items.length ? '' : ' class="materials-empty"'}>${t.intro}</p>`;
   return article(t.title, intro + (links ? `<ul>${links}</ul>` : ''), heading);

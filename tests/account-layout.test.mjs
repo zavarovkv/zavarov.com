@@ -27,4 +27,7 @@ test('parallel layout reads share a refresh and a bad revision preserves the las
   assert.equal(await layout('ru'), first);
   assert.deepEqual(requests.slice(1), Array(2).fill(['/account-layout.html', 'revision-1']));
   await assert.rejects(layout('en'), /unavailable/);
+  now += 24 * 60 * 60 * 1000;
+  response = () => new Response(null, { status: 503 });
+  await assert.rejects(layout('ru'), /unavailable/);
 });

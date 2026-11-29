@@ -4,6 +4,7 @@ import tableSchema from '../account/deploy/table.json' with { type: 'json' };
 import { accountId } from '../account/function/identity.mjs';
 import { materialStore } from '../account/function/materials.mjs';
 import { materialAdmin } from '../account/material-admin.mjs';
+import { PostboxRejection } from '../account/function/mail.mjs';
 import { handleAccount } from '../account/function/server.mjs';
 import { accountStore, documentAPI, sessionLifetime } from '../account/function/store.mjs';
 
@@ -53,7 +54,10 @@ test('the gateway requires a session, validates requests and reports mail delive
   assert.equal(mail.language, 'en');
   assert.equal(mail.recipient, 'Reader+notes@example.org');
   assert.equal(mail.loginURL.href, origin + '/profile/confirm?t=' + token);
-  deps.deliver = async () => { throw new Error('unavailable'); };
+  deps.deliver = async () => { throw new Error('timeout after submission'); };
+  assert.equal((await requestMail(deps, mail.recipient)).statusCode, 504);
+  assert.deepEqual(cancelled, []);
+  deps.deliver = async () => { throw new PostboxRejection('HTTP 403'); };
   assert.equal((await requestMail(deps, mail.recipient)).statusCode, 503);
   assert.deepEqual(cancelled, [token]);
   deps.store.issue = async () => null;
@@ -76,6 +80,13 @@ test('previewing a link is read-only and confirmed sessions open the production 
   assert.match(transition.headers['Content-Security-Policy'], /script-src 'sha256-/);
   assert.equal((await invoke(deps, 'HEAD', path)).body, '');
   assert.equal(redeemed, 0);
+  assert.match(transition.body, /action="\/profile\/confirm\?lang=en"/);
+  const failure = await invoke({ store: { redeem: async () => { throw new Error('temporarily offline'); } } },
+    'POST', '/profile/confirm?lang=en', { headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'token=' + token });
+  assert.equal(failure.statusCode, 503);
+  assert.equal(failure.headers['Content-Language'], 'en');
+  assert.match(failure.body, /href="\/en\/" data-request-login>Request a new sign-in link/);
+  assert.ok(!failure.body.includes(token));
   const response = await confirm(deps, token);
   assert.equal(response.statusCode, 303);
   assert.equal(response.headers.Location, '/profile');
@@ -205,6 +216,12 @@ test('webinar links authorize each attendee on every opening and preserve the se
     assert.equal(result.headers.Location, 'https://storage.example/signed');
     assert.equal(result.headers['Cache-Control'], 'private, no-store');
     assert.equal(result.headers['Set-Cookie'], undefined);
+  }
+  for (const lang of ['en', 'ru']) {
+    const profile = await open('/profile?lang=' + lang, sessions[0]);
+    assert.ok(profile.body.includes('href="' + path + '?lang=' + lang + '"'));
+    const missing = await open('/profile/materials/missing?lang=' + lang, sessions[0]);
+    assert.equal(missing.headers['Content-Language'], lang);
   }
   attendees.delete(sessions[0]);
   for (const token of [sessions[0], sessions[2], undefined]) {

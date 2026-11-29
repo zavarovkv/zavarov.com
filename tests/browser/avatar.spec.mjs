@@ -19,3 +19,11 @@ test('the yellow avatar plays once per hover and respects reduced motion', async
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect.poll(animation).toBe('none');
 });
+
+test('the avatar and visible blog title give the home link one name', async ({ page }) => {
+  for (const [width, name] of [[1280, 'Константин Заваров'], [390, 'Заваров']]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    await expect(page.locator('header a.title')).toHaveAccessibleName(name);
+  }
+});

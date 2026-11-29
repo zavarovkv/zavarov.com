@@ -13,6 +13,8 @@ const copy = {
   },
 };
 
+export class PostboxRejection extends Error {}
+
 export async function sendLoginLink({ iamToken, recipient, loginURL, language }) {
   const { subject, action, expiry, notice } = copy[language] ?? copy.ru;
   const href = loginURL.href.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
@@ -38,5 +40,9 @@ export async function sendLoginLink({ iamToken, recipient, loginURL, language })
     redirect: 'error',
     signal: AbortSignal.timeout(10_000),
   });
-  if (!response.ok) throw new Error('Postbox returned HTTP ' + response.status);
+  if (!response.ok) {
+    const message = 'Postbox returned HTTP ' + response.status;
+    if (response.status >= 400 && response.status < 500 && response.status !== 408) throw new PostboxRejection(message);
+    throw new Error(message);
+  }
 }

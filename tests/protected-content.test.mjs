@@ -116,3 +116,16 @@ test("footnote prose translates while references and nested technical content re
     ['[^brief]', '[^changed]'],
   ]) assert.throws(() => assertProtectedContent(text, translated.replaceAll(before, after), 'notes.md'), /changed protected/);
 });
+
+test("illustration labels translate independently of dimensions, destinations and diagram code", () => {
+  const image = '{{< image src="/images/photo.webp" wide=true alt="Снимок" caption="[Автор](/author/)" >}}';
+  const en = image.replace("Снимок", "Photo").replace("Автор", "Author");
+  assert.doesNotThrow(() => assertProtectedContent(image, en, "image.md"));
+  for (const [a, b] of [["photo.webp", "new.webp"], ["wide=true", "wide=false"], ["Photo", ""], ["/author/", "/else/"]]) {
+    assert.throws(() => assertProtectedContent(image, en.replace(a, b), "image.md"), /protected opaque/);
+  }
+  const diagram = '{{< mermaid wide=true caption="Структура" >}}\ngraph LR\nA[caption="Источник"] --> B\n{{< /mermaid >}}';
+  const translated = diagram.replace("Структура", "Structure");
+  assert.doesNotThrow(() => assertProtectedContent(diagram, translated, "diagram.md"));
+  assert.throws(() => assertProtectedContent(diagram, translated.replace("Источник", "Source"), "diagram.md"), /protected opaque/);
+});

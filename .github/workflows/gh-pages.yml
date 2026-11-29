@@ -150,6 +150,7 @@ jobs:
         run: npm run translate -- --allow-stale
 
       - name: Fetch Telegram reactions
+        timeout-minutes: 3
         continue-on-error: true
         run: npm run fetch-telegram-reactions
 
@@ -237,19 +238,13 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add content/en/ data/github_stars.json
+          git add content/en/ data/github_stars.json data/telegram_reactions.json
           if git diff --cached --quiet; then
             echo "No translation or public counter changes to commit."
           else
             git commit -m "Auto-update EN translations and public counters [skip ci]"
             git push
           fi
-
-      - name: Deploy
-        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./public
 
       - name: Publish Hugo output to the Yandex site bucket
         if: vars.YC_SITE_BUCKET != ''
@@ -258,9 +253,21 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.YC_SITE_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.YC_SITE_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: ru-central1
+        run: node scripts/publish-site.mjs
+
+      - name: Build and check the public GitHub Pages fallback with Inter
         run: |
-          set -euo pipefail
-          # Publish assets before HTML that references them. This credential is
-          # restricted to the dedicated public site bucket.
-          aws --endpoint-url=https://storage.yandexcloud.net s3 sync public/ "s3://$SITE_BUCKET/" --exclude '*.html' --no-follow-symlinks --only-show-errors
-          aws --endpoint-url=https://storage.yandexcloud.net s3 sync public/ "s3://$SITE_BUCKET/" --delete --no-follow-symlinks --only-show-errors
+          pages_dir=pages-inter
+          npm run build:site -- --config config.toml --destination "$pages_dir"
+          npm run check -- --public-dir "$pages_dir"
+          if [[ -n $(find "$pages_dir" -iname '*.otf' -print -quit) ]]; then
+            echo "::error::Unexpected OpenType font in the public Pages build"
+            exit 1
+          fi
+
+      - name: Publish the GitHub Pages fallback
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./pages-inter
+          force_orphan: true

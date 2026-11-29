@@ -1,4 +1,5 @@
 import { accountPage, enterPage, enterScriptSource, unavailableMessage } from './pages.mjs';
+import { PostboxRejection } from './mail.mjs';
 import { normalizeEmail } from './identity.mjs';
 import { materialIdPattern } from './materials.mjs';
 import { sessionLifetime } from './store.mjs';
@@ -79,14 +80,20 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
       loginURL.searchParams.set('t', link);
       try {
         await deliver({ recipient, loginURL, language: lang });
-      } catch {
-        await store.cancel(link);
-        console.error('Account email delivery failed');
-        return send(503);
+      } catch (error) {
+        if (error instanceof PostboxRejection) {
+          await store.cancel(link);
+          console.error('Postbox rejected the email');
+          return send(503);
+        }
+        // Postbox may already have accepted the message before the response was lost.
+        console.error('Postbox delivery could not be confirmed');
+        return send(504);
       }
       return send(202);
     }
     if ((read || post) && path === '/profile/confirm') {
+      pageLang = language(/^en\b/i.test(headers.get('accept-language') ?? '') ? 'en' : 'ru');
       if (post && type !== 'application/x-www-form-urlencoded') return send(415);
       const linkToken = post ? new URLSearchParams(body).get('token') : event.queryStringParameters?.t;
       if (tokenPattern.test(linkToken ?? '')) {
@@ -101,8 +108,7 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
           }
         }
       }
-      const lang = /^en\b/i.test(headers.get('accept-language') ?? '') ? 'en' : 'ru';
-      return await page(410, language(lang), 'expired');
+      return await page(410, pageLang, 'expired');
     }
     if (post && path === '/profile/logout') {
       const sessionLang = token && await store.logout(token);
@@ -138,6 +144,7 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
     }
   } catch {
     console.error('Account service could not complete the request');
+    if (post && path === '/profile/confirm') return page(503, pageLang, 'sign-in-unavailable');
     return read ? page(503, pageLang, 'unavailable') : send(503);
   }
   return page(404, pageLang, 'not-found');

@@ -482,3 +482,14 @@ test('failed mail delivery keeps the address and permits another attempt', async
   await page.locator('.account-form button').click();
   await expect(page.getByRole('status')).toContainText('отправлена ссылка');
 });
+
+test('an uncertain Postbox response asks the reader to check the mailbox', async ({ page }) => {
+  await page.route('**/profile/link', route => route.fulfill({ status: 504 }));
+  await page.goto('/en/consultation/');
+  await page.locator('.account-toggle').click();
+  const email = page.locator('.account-form input');
+  await email.fill(address);
+  await email.press('Enter');
+  await expect(page.locator('.account-feedback')).toContainText('Check your inbox');
+  await expect(email).toHaveValue(address);
+});

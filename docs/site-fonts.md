@@ -177,9 +177,9 @@ Mirta через отдельный профиль `DEMO_FONT_PROFILE` в Produc
 Веб-файлы опубликованного демо доступны посетителям, как и на самом блоге.
 Контракт сборки описан в [документации темы](../themes/hugo-mini/docs/deployment.md#deployment-owned-demo-fonts).
 
-### Основной блог на GitHub Pages
+### Основной блог и резервная копия на GitHub Pages
 
-Доставка настроена через GitHub Actions Secrets и переключатель `BLOG_FONT=als-story`. Публичный Git содержит только
+Основной сайт в Yandex Object Storage получает шрифты через GitHub Actions Secrets при `BLOG_FONT=als-story`. Для резервного сайта GitHub Pages CI отдельно собирает и проверяет сайт с Inter. Ветка `gh-pages` содержит одну такую сборку. В `main` хранятся
 код, описание семейств и SHA-256 оригинальных файлов (`scripts/als-story-manifest.json`
 и `scripts/als-sourdine-manifest.json`; для цитат — `scripts/als-mirta-manifest.json`).
 

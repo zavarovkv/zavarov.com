@@ -71,9 +71,10 @@ export function siteLayouts(base) {
         entry.etag = response.headers.get('etag');
       }
       entry.until = Date.now() + 60_000;
+      entry.staleUntil = Date.now() + 24 * 60 * 60 * 1000;
     } catch (error) {
-      if (!entry.layouts) throw error;
-      entry.until = Date.now() + 10_000;
+      if (!entry.layouts || Date.now() >= entry.staleUntil) throw error;
+      entry.until = Math.min(Date.now() + 10_000, entry.staleUntil);
     }
     return entry.layouts;
   }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { sendLoginLink } from '../account/function/mail.mjs';
+import { PostboxRejection, sendLoginLink } from '../account/function/mail.mjs';
 
 test('Postbox receives one localized email from the blog using the function identity', async t => {
   const loginURL = new URL('https://zavarov.com/profile/confirm?t=fixture');
@@ -24,5 +24,9 @@ test('Postbox receives one localized email from the blog using the function iden
     assert.ok(Text.Data.includes(loginURL.href));
   }
   status = 403;
-  await assert.rejects(sendLoginLink({ iamToken: 'fixture', recipient, loginURL }), /HTTP 403/);
+  const send = () => sendLoginLink({ iamToken: 'fixture', recipient, loginURL });
+  await assert.rejects(send, PostboxRejection);
+  for (status of [408, 500, 504]) {
+    await assert.rejects(send, error => !(error instanceof PostboxRejection) && error.message.includes(String(status)));
+  }
 });

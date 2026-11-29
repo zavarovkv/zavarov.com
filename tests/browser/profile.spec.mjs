@@ -13,11 +13,13 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
   const session = 's'.repeat(43);
   let used = false;
   let loggedOut = false;
+  let confirmOffline = false;
   let libraryAvailable = true;
   let items = [{ id: 'webinar', title: 'Запись вебинара' }];
   const store = {
     link: async token => !used && token === link ? { email: 'reader@example.org', lang: 'ru' } : null,
     redeem: async token => {
+      if (confirmOffline) throw new Error('Confirmation offline');
       if (used || token !== link) return null;
       used = true;
       return session;
@@ -108,6 +110,13 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
       await expect(fallback.getByRole('button', { name: 'Войти в кабинет' })).toBeVisible();
       expect(used).toBe(false);
     } finally { await noScript.close(); }
+    confirmOffline = true;
+    await page.goto(emailURL);
+    const requestNew = page.getByRole('link', { name: 'Запросить новую ссылку' });
+    await expect(requestNew).toBeVisible();
+    await requestNew.click();
+    await expect(page.getByRole('textbox', { name: 'Электронная почта' })).toBeFocused();
+    confirmOffline = false;
     await page.goto(emailURL);
     // The email link lands in the profile without a second click.
     await expect(page).toHaveURL(site + '/profile');
@@ -116,7 +125,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     const heading = page.getByRole('heading', { level: 1 });
     await expect(heading).toHaveAccessibleName('Материалы');
     await expect(page.locator('main').getByRole('link', { name: 'консультаций' })).toHaveAttribute('href', '/consultation/');
-    await expect(page.getByRole('link', { name: 'Запись вебинара' })).toHaveAttribute('href', '/profile/materials/webinar');
+    await expect(page.getByRole('link', { name: 'Запись вебинара' })).toHaveAttribute('href', '/profile/materials/webinar?lang=ru');
     await expect(page.locator('header .title')).toBeVisible();
     const banner = page.getByRole('banner');
     await expect(banner.getByRole('link', { name: 'На главную' })).toHaveAttribute('href', '/');

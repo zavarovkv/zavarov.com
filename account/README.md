@@ -65,8 +65,7 @@ The tests create the table from the deployment schema and use a test identity.
    dots. Enable website hosting, use `index.html` as the index and `404.html` as
    the error document. Publish the checked Hugo output there. Set the GitHub
    Actions variable `YC_SITE_BUCKET` and secrets `YC_SITE_ACCESS_KEY_ID` and
-   `YC_SITE_SECRET_ACCESS_KEY` for a publisher scoped to this bucket. Sync prunes
-   removed site files. Keep this identity separate from the function identity.
+   `YC_SITE_SECRET_ACCESS_KEY` for a publisher scoped to this bucket. The publisher prunes removed pages and keeps retired fingerprinted assets for seven days. Keep this identity separate from the function identity.
 5. Generate the gateway specification and pass it to `yc serverless api-gateway
    create` or `update` with `--spec` and `--no-logging`. Static requests forward
    no account cookies. Dataset downloads go directly to Object Storage to
@@ -113,7 +112,10 @@ is activated, a same-origin HEAD request checks the session. A 404
 opens the sign-in form. An active session opens the profile in the current
 page language. If the check times out or the service is unavailable, the browser
 opens the profile URL and the server checks access there. A temporary data
-service failure returns HTTP 503 with a localized retry link. Closing the menu
+service failure returns HTTP 503 with a localized retry link. A failed confirmation
+offers a fresh sign-in link. A definite Postbox rejection cancels the token. If
+delivery is uncertain, the form asks the reader to check their inbox and the
+link keeps its original expiry. Closing the menu
 or leaving the page cancels a pending action. If the email request receives
 no response, the form keeps the address and allows a manual retry.
 

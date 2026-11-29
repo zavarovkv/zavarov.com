@@ -47,20 +47,19 @@
     dialog.style.setProperty('--search-viewport-top', viewport.offsetTop + 'px');
   }
 
+  function openMobile(focusTarget) {
+    menu.open = false;
+    dialog.querySelector('.account-dialog-body').append(form);
+    dialog.showModal();
+    signIn.focus(focusTarget);
+    sizeDialog();
+    viewport?.addEventListener('resize', sizeDialog);
+    viewport?.addEventListener('scroll', sizeDialog);
+  }
+
   if (entry && typeof dialog?.showModal === 'function') {
     // The localized header supplies the dialog. Its closed mobile nav is inert.
     document.body.append(dialog);
-    const dialogBody = dialog.querySelector('.account-dialog-body');
-    function openMobile(focusTarget) {
-      menu.open = false;
-      dialogBody.append(form);
-      dialog.showModal();
-      signIn.focus(focusTarget);
-      sizeDialog();
-      viewport?.addEventListener('resize', sizeDialog);
-      viewport?.addEventListener('scroll', sizeDialog);
-    }
-
     entry.addEventListener('click', () => {
       openAccount(() => openMobile(email));
     });
@@ -93,6 +92,14 @@
     if (menu.open) return;
     event.preventDefault();
     openAccount(() => { menu.open = true; });
+  });
+  document.querySelector('[data-request-login]')?.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const control = mobile.matches ? entry : trigger;
+    if (!control || control.hidden) return;
+    event.preventDefault();
+    if (mobile.matches) openMobile(email);
+    else menu.open = true;
   });
   mobile.addEventListener('change', cancelSessionCheck);
   window.addEventListener('pagehide', () => {
@@ -215,8 +222,8 @@
         });
         if (delivery !== request) return;
         if (response.status !== 202) {
-          const message = response.status === 429 ? feedback.dataset.limited : feedback.dataset.unavailable;
-          resetFeedback(response.status === 422 ? feedback.dataset.invalid : message);
+          const field = { 422: 'invalid', 429: 'limited', 504: 'unconfirmed' }[response.status] ?? 'unavailable';
+          resetFeedback(feedback.dataset[field]);
           if (response.status === 422) email.setAttribute('aria-invalid', 'true');
           return;
         }
