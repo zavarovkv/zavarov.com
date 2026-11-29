@@ -3,4 +3,4 @@
 family = "ALS Mirta"
 source = "private-fonts/als-mirta/regular.otf"
 weight = 400
-preload = false
+preload = true

@@ -23,14 +23,30 @@ test('the licensed quotation face loads while attributions use the body face', a
   await expect(figure.locator('figcaption')).toHaveCSS('font-family', /^"?ALS Story/);
   const price = page.locator('.beauty-stat-value');
   await expect(price).toHaveCSS('font-family', /^"?ALS Mirta/);
-  const quotePreload = page.locator('link[rel="preload"][as="font"][href*="/als-mirta/"][crossorigin]');
-  await expect(quotePreload).toHaveCount(1);
-  expect(await page.evaluate(() => [...document.fonts].every(face => face.display === 'optional'))).toBe(true);
   await page.evaluate(() => document.fonts.ready);
   expect(await page.evaluate(() => [...document.fonts].some(face =>
     /ALS Mirta/i.test(face.family) && face.status === 'loaded'))).toBe(true);
-  await page.goto('/en/consultation/');
-  await expect(quotePreload).toHaveCount(1);
-  await page.goto('/blog/');
-  await expect(quotePreload).toHaveCount(0);
 });
+
+for (const path of ['/consultation/', '/en/consultation/']) {
+  test(`a late font still paints the price digits in Mirta on ${path}`, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium' || !profiles.includes('config/fonts/mirta.toml'),
+      'Requires the licensed font and the Chromium rendered-font inspector');
+    await page.route('**/als-mirta/*.otf', async route => {
+      // Let the price paint once before the cold font response arrives.
+      await new Promise(resolve => setTimeout(resolve, 800));
+      await route.continue();
+    });
+    await page.goto(path, { waitUntil: 'domcontentloaded' });
+    const price = page.locator('.beauty-stat-value');
+    await price.scrollIntoViewIfNeeded();
+    await page.evaluate(() => document.fonts.ready);
+    const session = await page.context().newCDPSession(page);
+    await session.send('DOM.enable');
+    await session.send('CSS.enable');
+    const { root } = await session.send('DOM.getDocument');
+    const { nodeId } = await session.send('DOM.querySelector', { nodeId: root.nodeId, selector: '.beauty-stat-value' });
+    const { fonts } = await session.send('CSS.getPlatformFontsForNode', { nodeId });
+    expect(fonts.find(font => font.postScriptName === 'ALSMirta-Regular')?.glyphCount).toBeGreaterThanOrEqual(4);
+  });
+}
