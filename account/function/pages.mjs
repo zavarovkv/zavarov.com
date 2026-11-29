@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto';
 
 const text = {
   ru: {
-    title: 'Личный кабинет',
+    title: 'Материалы',
+    mobileTitle: 'Личные материалы',
+    intro: 'После семинаров и <a href="/consultation/">консультаций</a> я добавляю сюда записи встреч и материалы к ним.',
     enter: 'Войти в кабинет',
     logout: 'Выйти',
     expired: 'Ссылка для входа недействительна',
@@ -11,7 +13,9 @@ const text = {
     reload: 'Попробовать снова',
   },
   en: {
-    title: 'My account',
+    title: 'Materials',
+    mobileTitle: 'My materials',
+    intro: 'After seminars and <a href="/en/consultation/">consultations</a>, I share the recordings and related materials here.',
     enter: 'Sign in to your account',
     logout: 'Sign out',
     expired: 'This sign-in link is no longer valid',
@@ -49,12 +53,14 @@ export function accountPage(layouts, lang, view, { items = [], signedIn = false 
   const logout = signedIn && !layouts.profile
     ? `<form method="post" action="/profile/logout"><input type="hidden" name="lang" value="${lang}"><button class="account-signout">${t.logout}</button></form>`
     : '';
-  function article(title, content) {
-    return render(title, `<h1>${title}</h1><article class="beauty-reading" lang="${lang}">${content}${logout}</article>`);
+  function article(title, content, heading = title) {
+    return render(title, `<h1>${heading}</h1><article class="beauty-reading" lang="${lang}">${content}${logout}</article>`);
   }
   if (view === 'expired') return article(t.expired, `<p>${t.retry}</p>`);
   if (view === 'unavailable') return article(t.unavailable, `<p><a href="">${t.reload}</a></p>`);
   if (view !== 'profile') throw new Error('Unknown account page');
   const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}">${escape(title)}</a></li>`).join('');
-  return article(t.title, links ? '<ul>' + links + '</ul>' : '');
+  const heading = `<span class="materials-title-desktop">${t.title}</span><span class="materials-title-mobile">${t.mobileTitle}</span>`;
+  const intro = `<p${items.length ? '' : ' class="materials-empty"'}>${t.intro}</p>`;
+  return article(t.title, intro + (links ? `<ul>${links}</ul>` : ''), heading);
 }

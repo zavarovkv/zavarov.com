@@ -83,7 +83,7 @@ test('previewing a link is read-only and confirmed sessions open the production 
   for (const s of ['__Host-', 'HttpOnly', 'SameSite=Lax', 'Path=/', 'Secure']) assert.ok(cookie.includes(s));
   assert.equal((await confirm(deps, token)).statusCode, 410);
   const cookies = [cookie.split(';')[0]];
-  assert.match((await invoke(deps, 'GET', '/profile', { cookies })).body, /My account/);
+  assert.match((await invoke(deps, 'GET', '/profile', { cookies })).body, /My materials/);
   const headOnly = { store: deps.store, layout: () => assert.fail('HEAD must not load the layout') };
   for (const input of [
     { cookies },

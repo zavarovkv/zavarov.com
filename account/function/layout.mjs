@@ -1,7 +1,7 @@
 import { parse, serialize, serializeOuter } from 'parse5';
 
 const slot = '<template id="account-content"></template>';
-const attr = (node, name) => node.attrs?.find(a => a.name === name)?.value;
+const attr = (node, name) => node?.attrs?.find(a => a.name === name)?.value;
 const local = path => path?.startsWith('/') && !path.startsWith('//');
 const script = node => node.tagName === 'script' && local(attr(node, 'src')) && attr(node, 'integrity');
 
@@ -14,6 +14,15 @@ export function prepareLayout(html, lang) {
   root.attrs = root.attrs.filter(a => a.name !== 'data-language-preference-entry');
   const head = root.childNodes.find(n => n.tagName === 'head');
   const body = root.childNodes.find(n => n.tagName === 'body');
+  // Hugo emits absolute favicon URLs. Use the same assets on the origin serving the profile.
+  const canonical = head.childNodes.find(n => n.tagName === 'link' && attr(n, 'rel') === 'canonical');
+  const site = URL.parse(attr(canonical, 'href'));
+  for (const node of head.childNodes) {
+    if (node.tagName !== 'link' || !['icon', 'apple-touch-icon'].includes(attr(node, 'rel'))) continue;
+    const href = node.attrs.find(a => a.name === 'href');
+    const url = URL.parse(href?.value);
+    if (site && url?.origin === site.origin) href.value = url.pathname + url.search + url.hash;
+  }
   const preferences = head.childNodes.find(n => script(n) && attr(n, 'data-account-preferences') !== undefined);
   if (!preferences) throw new Error('Missing theme preferences');
   head.childNodes = head.childNodes.filter(n =>

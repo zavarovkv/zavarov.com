@@ -277,11 +277,15 @@ html:has(.account-dialog[open]) { overflow: hidden; }
     justify-self: start;
     min-block-size: 44px;
   }
+  main:has(.materials-empty) + footer {
+    margin-block-start: clamp(var(--footer-gap), 28svh, 18rem);
+  }
 }
 @media screen and (width > 48rem) {
   .profile-header { column-gap: 12px; }
 }
-.profile-title-short { display: none; }
+.profile-title-short,
+.materials-title-mobile { display: none; }
 .profile-header form { margin: 0; }
 .profile-exit {
   display: grid;
@@ -299,8 +303,10 @@ html:has(.account-dialog[open]) { overflow: hidden; }
   .profile-exit:hover { color: var(--color-accent); }
 }
 @media screen and (max-width: 48rem) {
-  .profile-title-full { display: none; }
-  .profile-title-short { display: inline; }
+  .profile-title-full,
+  .materials-title-desktop { display: none; }
+  .profile-title-short,
+  .materials-title-mobile { display: inline; }
   .profile-exit { inline-size: 44px; }
   .profile-exit svg { width: 22px; height: 22px; }
 }

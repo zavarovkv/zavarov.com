@@ -14,6 +14,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
   let used = false;
   let loggedOut = false;
   let libraryAvailable = true;
+  let items = [{ id: 'webinar', title: 'Запись вебинара' }];
   const store = {
     link: async token => !used && token === link ? { email: 'reader@example.org', lang: 'ru' } : null,
     redeem: async token => {
@@ -55,7 +56,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         headers: req.headers, body: Buffer.concat(chunks).toString(),
       }, { store, layout, materials: { list: async () => {
         if (!libraryAvailable) throw new Error('Library offline');
-        return [{ id: 'webinar', title: 'Запись вебинара' }];
+        return items;
       } }, origin: site });
       res.writeHead(result.statusCode, result.headers);
       res.end(result.body);
@@ -65,6 +66,14 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     site = 'https://127.0.0.1:' + server.address().port;
     context = await launch();
     let page = await context.newPage();
+    const readIcons = () => page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll(links =>
+      links.map(link => {
+        const url = new URL(link.href);
+        return { rel: link.rel, sizes: link.sizes.value, path: url.pathname + url.search, local: url.origin === location.origin };
+      }));
+    await page.goto(baseURL);
+    const blogIcons = await readIcons();
+    expect(blogIcons.length).toBeGreaterThan(0);
     for (const [lang, home, path] of [['ru', '/', '/profile'], ['en', '/en/', '/profile/materials/webinar?lang=en']]) {
       await page.goto(new URL(home + '404.html', baseURL).href);
       const standardMessage = await page.locator('.not-found-message').innerText();
@@ -102,7 +111,11 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.goto(emailURL);
     // The email link lands in the profile without a second click.
     await expect(page).toHaveURL(site + '/profile');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Личный кабинет');
+    expect(await readIcons()).toEqual(blogIcons);
+    for (const icon of blogIcons) expect((await context.request.get(site + icon.path)).ok()).toBe(true);
+    const heading = page.getByRole('heading', { level: 1 });
+    await expect(heading).toHaveAccessibleName('Материалы');
+    await expect(page.locator('main').getByRole('link', { name: 'консультаций' })).toHaveAttribute('href', '/consultation/');
     await expect(page.getByRole('link', { name: 'Запись вебинара' })).toHaveAttribute('href', '/profile/materials/webinar');
     await expect(page.locator('header .title')).toBeVisible();
     const banner = page.getByRole('banner');
@@ -113,6 +126,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(page.locator('#main-navigation, .mobile-menu-toggle, .account-menu, #site-search, script[data-account-login]')).toHaveCount(0);
     await expect(page.locator('form[action="/profile/logout"]')).toHaveCount(1);
     await page.setViewportSize({ width: 390, height: 844 });
+    await expect(heading).toHaveAccessibleName('Личные материалы');
     await expect(profileTitle).toHaveAccessibleName('Кабинет');
     await profileTitle.click();
     await expect(page).toHaveURL(site + '/profile?lang=ru');
@@ -122,7 +136,8 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await themeToggle.click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', previousTheme === 'dark' ? 'light' : 'dark');
     await page.locator('footer .lang-toggle').click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('My account');
+    await expect(heading).toHaveAccessibleName('Materials');
+    await expect(page.locator('main').getByRole('link', { name: 'consultations' })).toHaveAttribute('href', '/en/consultation/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(profileTitle).toHaveAccessibleName('My account');
     await expect(page.locator('script[src*="yandex.ru"],script[src*="googletagmanager"],script:not([src])')).toHaveCount(0);
@@ -132,8 +147,16 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(banner.getByRole('button', { name: 'Sign out' })).toBeVisible();
     libraryAvailable = true;
     await page.getByRole('link', { name: 'Try again' }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('My account');
+    await expect(heading).toHaveAccessibleName('Materials');
     await page.setViewportSize({ width: 390, height: 844 });
+    await expect(heading).toHaveAccessibleName('My materials');
+    const footerGap = () => page.locator('footer').evaluate(el => parseFloat(getComputedStyle(el).marginBlockStart));
+    const populatedGap = await footerGap();
+    items = [];
+    await page.reload();
+    await expect(page.locator('main ul')).toHaveCount(0);
+    await expect(page.locator('main').getByRole('link', { name: 'consultations' })).toBeVisible();
+    expect(await footerGap()).toBeGreaterThan(populatedGap);
     await expect(profileTitle).toHaveAccessibleName('Account');
     await expect(profileTitle).toHaveAttribute('href', '/profile?lang=en');
     await expect(banner.getByRole('button', { name: 'Sign out' })).toBeVisible();
@@ -148,7 +171,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.goto(site + '/consultation/');
     await page.locator('.account-toggle').click();
     await expect(page).toHaveURL(site + '/profile');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Личный кабинет');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('Материалы');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('banner').getByRole('button', { name: 'Выйти' }).click();
     await expect(page).toHaveURL(site + '/');
