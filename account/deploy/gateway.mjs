@@ -40,6 +40,12 @@ const paths = {
       content: { '*': '' },
     }),
   },
+  '/{path+}/': { parameters: pathParameter('path'), ...read({ type: 'http', url: site + '{path}/index.html' }) },
   '/{path+}': { parameters: pathParameter('path'), ...read({ type: 'http', url: site + '{path}' }) },
 };
-console.log(JSON.stringify({ openapi: '3.0.0', info: { title: 'zavarov.com', version: '1.0.0' }, paths }, null, 2));
+console.log(JSON.stringify({
+  openapi: '3.0.0',
+  info: { title: 'zavarov.com', version: '1.0.0' },
+  'x-yc-apigateway': { ignoreTrailingSlashes: false },
+  paths,
+}, null, 2));
