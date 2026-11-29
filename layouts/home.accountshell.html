@@ -10,11 +10,14 @@
 {{ define "header" }}
   {{ partial "header.html" (dict "Site" .Site "IsHome" false "RelPermalink" "/profile") }}
 {{ end }}
-{{ define "main" }}<template id="account-content"></template>{{ end }}
+{{ define "main" }}
+  <template id="account-content"></template>
+  <template id="account-not-found">{{ partial "not-found.html" . }}</template>
+{{ end }}
 {{ define "footer" }}
   {{- $translations := slice -}}
   {{- range .Translations -}}
-    {{- $translations = $translations | append (dict "Language" .Language "Permalink" (printf "/profile?lang=%s" .Language.Lang)) -}}
+    {{- $translations = $translations | append (dict "Language" .Language "Permalink" (printf "?lang=%s" .Language.Lang)) -}}
   {{- end -}}
   {{- $page := dict "Site" .Site "Sites" .Sites "Language" .Language "Permalink" "/profile" "Translations" $translations -}}
   {{ partial "footer.html" $page }}

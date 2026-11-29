@@ -24,6 +24,7 @@ export function enterPage(lang, token) {
 }
 
 export function accountPage(render, lang, view, items = []) {
+  if (view === 'not-found') return render('404');
   const t = text[lang];
   const title = view === 'profile' ? t.title : t.expired;
   let content = `<p>${t.retry}</p>`;
@@ -31,5 +32,5 @@ export function accountPage(render, lang, view, items = []) {
     const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}">${escape(title)}</a></li>`).join('');
     content = `${links ? '<ul>' + links + '</ul>' : ''}<form method="post" action="/profile/logout"><input type="hidden" name="lang" value="${lang}"><button class="account-signout">${t.logout}</button></form>`;
   }
-  return render(title, `<h1>${title}</h1><article class="beauty-reading" lang="${lang}">${content}</article>`, view);
+  return render(title, `<h1>${title}</h1><article class="beauty-reading" lang="${lang}">${content}</article>`);
 }

@@ -24,12 +24,15 @@ export function prepareLayout(html, lang) {
   const title = head.childNodes.find(n => n.tagName === 'title');
   const titleSlot = serializeOuter(title);
   body.childNodes = body.childNodes.filter(n => ['header', 'main', 'footer', 'dialog'].includes(n.tagName) || script(n));
+  const main = body.childNodes.find(n => n.tagName === 'main');
+  const notFound = main?.childNodes.find(n => n.tagName === 'template' && attr(n, 'id') === 'account-not-found');
+  if (!notFound) throw new Error('Missing account 404 template');
+  const notFoundContent = serialize(notFound.content);
+  main.childNodes = main.childNodes.filter(n => n !== notFound);
   const [before, after, extra] = serialize(document).split(slot);
   if (after === undefined || extra !== undefined) throw new Error('Missing or duplicate account content slot');
-  return (pageTitle, content, view) => {
-    const footer = view === 'expired' ? after.replaceAll('href="/profile?lang=', 'href="/profile/confirm?lang=') : after;
-    return before.replace(titleSlot, () => '<title>' + pageTitle + ' · zavarov.com</title>') + content + footer;
-  };
+  return (pageTitle, content = notFoundContent) =>
+    before.replace(titleSlot, () => '<title>' + pageTitle + ' · zavarov.com</title>') + content + after;
 }
 
 export function siteLayouts(base) {

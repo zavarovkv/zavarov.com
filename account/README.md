@@ -93,9 +93,10 @@ Hugo emits one public design template per language (`account-layout.html`).
 The function loads the template from the public site bucket and applies the
 shared styles, header, footer and local scripts to the private response. Each
 instance revalidates its layout after one minute. Material lists and session
-data are rendered per request and stay outside the public build. The profile
-and expired-link pages omit analytics. The footer switches language via
-`/profile?lang=en` or `/profile?lang=ru`.
+data are rendered per request and stay outside the public build. Guests and
+unavailable materials receive the blog's standard Hugo 404 at the requested
+URL. All account pages omit analytics. The footer switches the language of
+the current page with `?lang=en` or `?lang=ru`.
 
 ## Consultation files
 

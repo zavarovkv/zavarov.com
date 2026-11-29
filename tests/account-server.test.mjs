@@ -15,7 +15,7 @@ function invoke(deps, method, path, options = {}) {
     headers: { origin, ...options.headers }, cookies: options.cookies, body: options.body,
     isBase64Encoded: options.base64 ?? false,
   };
-  return handleAccount(event, { layout: async () => (_title, content) => content, ...deps });
+  return handleAccount(event, { layout: async () => (_title, content = '') => content, ...deps });
 }
 const requestMail = (deps, email, lang = 'ru') => invoke(deps, 'POST', '/profile/link', {
   headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, lang }),
@@ -35,6 +35,15 @@ test('the gateway requires a session, validates requests and reports mail delive
     assert.equal(guest.statusCode, 404);
     assert.equal(guest.headers['Cache-Control'], 'private, no-store');
   }
+  let layoutReads = 0;
+  const offline = { layout: async () => { layoutReads++; throw new Error('Layout offline'); } };
+  const head = await invoke(offline, 'HEAD', '/profile');
+  assert.equal(head.statusCode, 404);
+  assert.equal(head.body, '');
+  assert.equal(head.headers['X-Account-Session'], undefined);
+  assert.equal(layoutReads, 0);
+  assert.equal((await invoke(offline, 'GET', '/profile')).statusCode, 404);
+  assert.equal(layoutReads, 1);
   assert.equal((await invoke(deps, 'POST', '/profile/link', { headers: { origin: '' } })).statusCode, 403);
   assert.equal((await requestMail(deps, 'two@example.org,three@example.org')).statusCode, 422);
   assert.equal((await requestMail(deps, 'Reader+notes@EXAMPLE.ORG', 'en')).statusCode, 202);

@@ -61,7 +61,26 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     site = 'https://127.0.0.1:' + server.address().port;
     context = await launch();
     let page = await context.newPage();
-    expect((await page.goto(site + '/profile')).status()).toBe(404);
+    for (const [lang, home, path] of [['ru', '/', '/profile'], ['en', '/en/', '/profile/materials/webinar?lang=en']]) {
+      await page.goto(new URL(home + '404.html', baseURL).href);
+      const standardMessage = await page.locator('.not-found-message').innerText();
+      const response = await page.goto(site + path);
+      expect(response.status()).toBe(404);
+      expect(response.headers()['cache-control']).toContain('no-store');
+      await expect(page).toHaveURL(site + path);
+      await expect(page.locator('html')).toHaveAttribute('lang', lang);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('404');
+      await expect(page.locator('.not-found-message')).toHaveText(standardMessage);
+      await expect(page.locator('.not-found-art')).toBeVisible();
+      await expect(page.locator('.not-found-content > p a')).toHaveAttribute('href', home);
+      await expect(page.locator('header .title')).toBeVisible();
+      await expect(page.locator('footer .lang-toggle')).toBeVisible();
+    }
+    const switchLanguage = page.waitForNavigation();
+    await page.locator('footer .lang-toggle').click();
+    expect((await switchLanguage).status()).toBe(404);
+    await expect(page).toHaveURL(site + '/profile/materials/webinar?lang=ru');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
     const emailURL = site + '/profile/confirm?t=' + link;
     for (const method of ['HEAD', 'GET']) {
       expect((await context.request.fetch(emailURL, { method })).status()).toBe(200);

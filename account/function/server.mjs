@@ -38,6 +38,8 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
   const language = fallback => ['ru', 'en'].includes(requestedLang) ? requestedLang : fallback;
   async function page(status, lang, view, items) {
     responseHeaders['Content-Security-Policy'] = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+    responseHeaders['Content-Type'] = 'text/html; charset=utf-8';
+    if (method === 'HEAD') return send(status);
     return send(status, accountPage(await layout(lang), lang, view, items));
   }
   const read = method === 'GET' || method === 'HEAD';
@@ -121,9 +123,14 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
         }
       }
     }
-    return send(404, '<!doctype html><title>404</title><h1>404</h1><a href="/">zavarov.com</a>');
   } catch {
     console.error('Account service could not complete the request');
     return send(503);
+  }
+  try {
+    return await page(404, language('ru'), 'not-found');
+  } catch {
+    console.error('Account 404 layout unavailable');
+    return send(404);
   }
 }
