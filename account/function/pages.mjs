@@ -32,8 +32,21 @@ function usersTable(users, lang) {
   const t = text[lang];
   const format = new Intl.DateTimeFormat(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
   const date = day => day ? `<time datetime="${escape(day)}">${format.format(new Date(day + 'T00:00:00Z'))}</time>` : '—';
-  const rows = users.map(user => `<tr><td>${escape(user.email) || '—'}</td><td>${date(user.registeredOn)}</td><td>${date(user.lastVisitedOn)}</td></tr>`);
-  return `<div class="beauty-scroll" role="region" aria-label="${t.users}" tabindex="0"><table class="account-users"><thead><tr><th scope="col">${t.email}</th><th scope="col" aria-sort="descending">${t.registered}</th><th scope="col">${t.visited}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+  const rows = users.map(user => `<tr>
+    <td class="beauty-nowrap">${escape(user.email) || '—'}</td>
+    <td class="beauty-align-end">${date(user.registeredOn)}</td>
+    <td class="beauty-align-end">${date(user.lastVisitedOn)}</td>
+  </tr>`);
+  return `<div class="beauty-scroll" role="region" aria-label="${t.users}" tabindex="0">
+    <table class="account-users">
+      <thead><tr>
+        <th scope="col">${t.email}</th>
+        <th scope="col" class="beauty-align-end" aria-sort="descending">${t.registered}</th>
+        <th scope="col" class="beauty-align-end">${t.visited}</th>
+      </tr></thead>
+      <tbody>${rows.join('')}</tbody>
+    </table>
+  </div>`;
 }
 
 // Read-only email previews never submit a form. A background tab waits until
@@ -71,7 +84,7 @@ export function accountPage(layouts, lang, view, { items = [], users = [], signe
     return article(view === 'expired' ? t.expired : t.unavailable, `<p><a href="${home}" data-request-login>${t.retry}</a></p>`);
   }
   if (view === 'unavailable') return article(t.unavailable, `<p><a href="">${t.reload}</a></p>`);
-  if (view === 'users') return article(t.users, usersTable(users, lang));
+  if (view === 'users') return article(t.users, usersTable(users, lang), `${t.users} (${users.length})`);
   if (view !== 'profile') throw new Error('Unknown account page');
   const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}?lang=${lang}">${escape(title)}</a></li>`).join('');
   const heading = `<span class="materials-title-desktop">${t.title}</span><span class="materials-title-mobile">${t.mobileTitle}</span>`;

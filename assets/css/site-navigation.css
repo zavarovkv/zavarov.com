@@ -316,6 +316,3 @@ html:has(.account-dialog[open]) { overflow: hidden; }
 @media print {
   .profile-header form { display: none; }
 }
-
-.account-users td:first-child { overflow-wrap: anywhere; }
-.account-users time { white-space: nowrap; font-variant-numeric: tabular-nums; }
