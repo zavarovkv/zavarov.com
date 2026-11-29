@@ -9,7 +9,9 @@ Opening an emailed link signs the user in and opens the profile. GET and HEAD
 are read-only so ordinary email link previews preserve the token. A visible
 browser tab submits a same-origin POST automatically. A button is available
 when JavaScript is disabled. YDB atomically consumes it, invalidates
-other outstanding links for the address and creates a session. The cookie is
+other outstanding links for the address and creates a session. Issuing a link
+checks the same account generation when storing it so a concurrent sign-in
+cannot leave a newly issued link invalid at the time of writing. The cookie is
 host-only, Secure and HttpOnly. Session expiry is checked on every request;
 logout revokes it immediately. All account responses are private and uncached.
 
@@ -85,15 +87,22 @@ Verify a Hugo article, Pagefind search, a large CSV download and a missing page.
 Check that a guest gets HTTP 404 at both `/profile` and `/profile/`. On the
 canonical origin, open a sign-in email link, revisit the cabinet,
 sign out, and confirm the same link is spent. When the desktop icon or mobile
-menu entry is activated, it checks the session before opening the profile or
-the sign-in form. A failed mail request keeps the address available for retry.
+menu entry is activated, a same-origin HEAD request checks the session. A 404
+opens the sign-in form. An active session opens the profile in the current
+page language. If the check times out or the service is unavailable, the browser
+opens the profile URL and the server checks access there. Closing the menu
+or leaving the page cancels a pending action. If the email request receives
+no response, the form keeps the address and allows a manual retry.
 
 ## Blog layout
 
 Hugo emits one public design template per language (`account-layout.html`).
 The function loads the template from the public site bucket and applies the
 shared styles, header, footer and local scripts to the private response. Each
-instance revalidates its layout after one minute. Material lists and session
+instance revalidates its layout after one minute. Concurrent requests in the
+same language share a refresh. If a refresh fails or returns an incomplete
+template, the instance serves the last valid layout and retries after ten
+seconds. Material lists and session
 data are rendered per request and stay outside the public build. Guests and
 unavailable materials receive the blog's standard Hugo 404 at the requested
 URL. All account pages omit analytics. The footer switches the language of

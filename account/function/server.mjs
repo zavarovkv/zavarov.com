@@ -7,9 +7,10 @@ const cookieName = '__Host-zavarov-session';
 const cookieSettings = '; Path=/; HttpOnly; Secure; SameSite=Lax';
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 
-function sessionToken(cookies) {
+function sessionToken(event, headers) {
   const prefix = cookieName + '=';
-  const value = cookies.find(s => s.startsWith(prefix))?.slice(prefix.length);
+  const cookies = event.cookies?.length ? event.cookies.join('; ') : headers.get('cookie') ?? '';
+  const value = cookies.split(/;\s*/).find(s => s.startsWith(prefix))?.slice(prefix.length);
   return tokenPattern.test(value ?? '') ? value : '';
 }
 
@@ -39,12 +40,13 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
   async function page(status, lang, view, items) {
     responseHeaders['Content-Security-Policy'] = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
     responseHeaders['Content-Type'] = 'text/html; charset=utf-8';
+    responseHeaders['Content-Language'] = lang;
     if (method === 'HEAD') return send(status);
     return send(status, accountPage(await layout(lang), lang, view, items));
   }
   const read = method === 'GET' || method === 'HEAD';
   const post = method === 'POST';
-  const token = sessionToken(event.cookies ?? headers.get('cookie')?.split(/;\s*/) ?? []);
+  const token = sessionToken(event, headers);
   try {
     let body = '';
     if (post) {
@@ -96,19 +98,18 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
       return await page(410, language(lang), 'expired');
     }
     if (post && path === '/profile/logout') {
-      const session = token && await store.session(token);
-      if (token) await store.logout(token);
-      const lang = new URLSearchParams(body).get('lang') ?? session?.lang;
+      const sessionLang = token && await store.logout(token);
+      const lang = new URLSearchParams(body).get('lang') ?? sessionLang;
       return redirect(lang === 'en' ? '/en/' : '/');
     }
     if (read && token && (path === '/profile' || path === '/profile/')) {
       const session = await store.session(token);
       if (session) {
-        responseHeaders['X-Account-Session'] = 'active';
-        if (method === 'HEAD') return send(200);
         const lang = language(session.lang);
-        const items = await materials.list(session.owner, lang);
-        return await page(200, lang, 'profile', items);
+        const items = method === 'GET' ? await materials.list(session.owner, lang) : undefined;
+        const response = await page(200, lang, 'profile', items);
+        response.headers['X-Account-Session'] = 'active';
+        return response;
       }
     }
     if (method === 'GET' && token && path.startsWith('/profile/materials/')) {

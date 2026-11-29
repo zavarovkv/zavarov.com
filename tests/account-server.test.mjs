@@ -65,7 +65,7 @@ test('previewing a link is read-only and confirmed sessions open the production 
     link: async () => ({ email: 'user@example.org', lang: 'en' }),
     redeem: async () => { redeemed++; return redeemed === 1 ? token : null; },
     session: async id => id === token && !signedOut ? { owner: 'test-owner', lang: 'en' } : null,
-    logout: async () => { signedOut = true; },
+    logout: async () => { signedOut = true; return 'en'; },
   }, materials: { list: async () => [] } };
   const path = '/profile/confirm?t=' + token;
   const transition = await invoke(deps, 'GET', path);
@@ -82,9 +82,25 @@ test('previewing a link is read-only and confirmed sessions open the production 
   assert.equal((await confirm(deps, token)).statusCode, 410);
   const cookies = [cookie.split(';')[0]];
   assert.match((await invoke(deps, 'GET', '/profile', { cookies })).body, /My account/);
-  assert.equal((await invoke(deps, 'HEAD', '/profile', { cookies })).headers['X-Account-Session'], 'active');
-  const logout = await invoke(deps, 'POST', '/profile/logout', { cookies });
+  const headOnly = { store: deps.store, layout: () => assert.fail('HEAD must not load the layout') };
+  for (const input of [
+    { cookies },
+    { cookies: ['other=1; ' + cookies[0]] },
+    { cookies: [], headers: { cookie: 'other=1; ' + cookies[0] } },
+  ]) {
+    const head = await invoke(headOnly, 'HEAD', '/profile', input);
+    assert.equal(head.statusCode, 200);
+    assert.equal(head.headers['X-Account-Session'], 'active');
+    assert.equal(head.headers['Content-Language'], 'en');
+    assert.equal(head.body, '');
+  }
+  const offline = { store: { session: async () => { throw new Error('Unavailable'); }, logout: deps.store.logout } };
+  const unavailable = await invoke(offline, 'HEAD', '/profile', { cookies });
+  assert.equal(unavailable.statusCode, 503);
+  assert.equal(unavailable.headers['X-Account-Session'], undefined);
+  const logout = await invoke(offline, 'POST', '/profile/logout', { cookies });
   assert.match(logout.headers['Set-Cookie'], /Max-Age=0/);
+  assert.equal(logout.headers.Location, '/en/');
   assert.equal((await invoke(deps, 'GET', '/profile', { cookies })).statusCode, 404);
 });
 
@@ -116,6 +132,29 @@ test('Document API atomically redeems one link across instances, expires session
     assert.ok(await store().issue(email, 'en', ip));
     now += sessionLifetime;
     assert.equal(await store().session(sessions[0]), null);
+    assert.equal(await store().logout(sessions[0]), 'en');
+    assert.equal(await store().logout(sessions[0]), undefined);
+  });
+
+test('a link issued while an earlier email is redeemed uses the new account generation',
+  { skip: !endpoint }, async () => {
+    assert.ok(['localhost', '127.0.0.1'].includes(new URL(endpoint).hostname));
+    const call = documentAPI(endpoint, 'local-test');
+    const store = accountStore(call);
+    const email = crypto.randomUUID() + '@example.org';
+    const ip = crypto.randomUUID();
+    const first = await store.issue(email, 'ru', ip);
+    let overlap = true;
+    const concurrent = accountStore(async (action, input) => {
+      if (overlap && action === 'TransactWriteItems') {
+        overlap = false;
+        assert.ok(await store.redeem(first));
+      }
+      return call(action, input);
+    });
+    const next = await concurrent.issue(email, 'en', ip);
+    assert.equal((await store.link(next)).lang, 'en');
+    assert.ok(await store.redeem(next));
   });
 
 test('webinar links authorize each attendee on every opening and preserve the session', async () => {

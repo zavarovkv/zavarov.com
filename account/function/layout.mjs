@@ -37,29 +37,34 @@ export function prepareLayout(html, lang) {
 
 export function siteLayouts(base) {
   const cache = new Map();
-  return async lang => {
-    const saved = cache.get(lang);
-    if (saved && Date.now() < saved.until) return saved.render;
+  async function refresh(lang, entry) {
     const path = (lang === 'en' ? 'en/' : '') + 'account-layout.html';
-    let response;
     try {
-      response = await fetch(new URL(path, base), {
+      const response = await fetch(new URL(path, base), {
         redirect: 'error', signal: AbortSignal.timeout(5000),
-        headers: saved?.etag ? { 'If-None-Match': saved.etag } : {},
+        headers: entry.etag ? { 'If-None-Match': entry.etag } : {},
       });
-      if (!response.ok && response.status !== 304) throw new Error('Account layout unavailable');
+      if (response.status !== 304 || !entry.render) {
+        if (!response.ok) throw new Error('Account layout unavailable');
+        entry.render = prepareLayout(await response.text(), lang);
+        entry.etag = response.headers.get('etag');
+      }
+      entry.until = Date.now() + 60_000;
     } catch (error) {
-      if (!saved) throw error;
-      saved.until = Date.now() + 10_000;
-      return saved.render;
+      if (!entry.render) throw error;
+      entry.until = Date.now() + 10_000;
     }
-    if (response.status === 304 && saved) {
-      saved.until = Date.now() + 60_000;
-      return saved.render;
+    return entry.render;
+  }
+  return async lang => {
+    let entry = cache.get(lang);
+    if (!entry) {
+      entry = {};
+      cache.set(lang, entry);
     }
-    const render = prepareLayout(await response.text(), lang);
-    cache.set(lang, { render, etag: response.headers.get('etag'), until: Date.now() + 60_000 });
-    return render;
+    if (Date.now() < entry.until) return entry.render;
+    entry.pending ??= refresh(lang, entry).finally(() => { entry.pending = undefined; });
+    return entry.pending;
   };
 }
 

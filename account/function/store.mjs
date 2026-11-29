@@ -36,14 +36,22 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
     const { Item } = await call('GetItem', { TableName: table, Key: key(id), ConsistentRead: true });
     return Item;
   }
-  function remove(id) {
-    return call('DeleteItem', { TableName: table, Key: key(id) });
+  function remove(id, ReturnValues = 'NONE') {
+    return call('DeleteItem', { TableName: table, Key: key(id), ReturnValues });
   }
   function put(id, fields) {
     return { Put: { TableName: table, Item: { ...key(id), ...fields } } };
   }
   function transact(TransactItems) { return call('TransactWriteItems', { TransactItems }); }
   const generation = async email => Number((await get(accountId(email)))?.generation.N ?? 0);
+  function generationCondition(email, version, values = {}) {
+    return {
+      TableName: table, Key: key(accountId(email)),
+      ConditionExpression: version === 0 ? 'attribute_not_exists(#version) OR #version = :old' : '#version = :old',
+      ExpressionAttributeNames: { '#version': 'generation' },
+      ExpressionAttributeValues: { ':old': number(version), ...values },
+    };
+  }
 
   async function validLink(token) {
     const item = await get('link:' + hash(token));
@@ -70,18 +78,29 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
         ExpressionAttributeNames: { '#uses': 'uses', '#expires': 'expires' },
         ExpressionAttributeValues: { ':max': number(max), ':end': number(end), ':one': number(1) },
       } }));
-      const version = await generation(email);
-      try {
-        await transact([...updates, put('link:' + hash(token), {
-          email: string(email), lang: string(lang), generation: number(version), expires: number(time + linkLifetime),
-        })]);
-      } catch (error) {
-        if (error.code !== 'TransactionCanceledException') throw error;
-        const counts = await Promise.all(budgets.map(bucket => get(bucket.id)));
-        if (counts.some((item, i) => Number(item?.uses.N ?? 0) >= budgets[i].max)) return null;
-        throw error;
+      let version = await generation(email);
+      for (let attempt = 0; ; attempt++) {
+        try {
+          await transact([
+            { ConditionCheck: generationCondition(email, version) },
+            ...updates,
+            put('link:' + hash(token), {
+              email: string(email), lang: string(lang), generation: number(version), expires: number(time + linkLifetime),
+            }),
+          ]);
+          return token;
+        } catch (error) {
+          if (error.code !== 'TransactionCanceledException') throw error;
+          const counts = await Promise.all(budgets.map(bucket => get(bucket.id)));
+          if (counts.some((item, i) => Number(item?.uses.N ?? 0) >= budgets[i].max)) return null;
+          // A previous email was redeemed while issuing this one. Retry once
+          // against the new generation; the cancelled write used no mail budget.
+          if (attempt > 0) throw error;
+          const current = await generation(email);
+          if (current === version) throw error;
+          version = current;
+        }
       }
-      return token;
     },
     link: validLink,
     cancel(token) { return remove('link:' + hash(token)); },
@@ -96,11 +115,9 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
             ConditionExpression: '#expires > :now', ExpressionAttributeNames: { '#expires': 'expires' },
             ExpressionAttributeValues: { ':now': number(time) },
           } },
-          { Update: { TableName: table, Key: key(accountId(link.email)),
-            ConditionExpression: 'attribute_not_exists(#version) OR #version = :old',
+          { Update: {
+            ...generationCondition(link.email, link.generation, { ':next': number(link.generation + 1) }),
             UpdateExpression: 'SET #version = :next',
-            ExpressionAttributeNames: { '#version': 'generation' },
-            ExpressionAttributeValues: { ':old': number(link.generation), ':next': number(link.generation + 1) },
           } },
           put('session:' + hash(session), {
             owner: string(accountId(link.email)), lang: string(link.lang), expires: number(time + sessionLifetime),
@@ -116,6 +133,9 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
       const item = await get('session:' + hash(token));
       return item && Number(item.expires.N) > now() ? { owner: item.owner.S, lang: item.lang.S } : null;
     },
-    logout(token) { return remove('session:' + hash(token)); },
+    async logout(token) {
+      const { Attributes } = await remove('session:' + hash(token), 'ALL_OLD');
+      return Attributes?.lang?.S;
+    },
   };
 }

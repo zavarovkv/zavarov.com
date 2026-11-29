@@ -397,7 +397,7 @@ for (const mobile of [false, true]) {
     await page.route(url => url.pathname === '/profile', async route => {
       if (route.request().method() === 'HEAD') {
         await pending;
-        await route.fulfill({ status: 200, headers: { 'X-Account-Session': 'active' } });
+        await route.fulfill({ status: 200, headers: { 'Content-Language': mobile ? 'ru' : 'en', 'X-Account-Session': 'active' } });
       } else {
         await route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Account</h1>' });
       }
@@ -411,10 +411,67 @@ for (const mobile of [false, true]) {
     await expect(page.locator('.account-menu')).toHaveJSProperty('open', false);
     await expect(page.locator('#account-login')).toHaveJSProperty('open', false);
     respond();
-    await expect(page).toHaveURL(mobile ? /\/profile\?lang=en$/ : /\/profile$/);
+    await expect(page).toHaveURL(mobile ? /\/profile\?lang=en$/ : /\/profile\?lang=ru$/);
     await expect(page.getByRole('heading')).toHaveText('Account');
   });
 }
+
+test('a failed session check continues to the localized profile without asking for an email', async ({ page }) => {
+  await page.route(url => url.pathname === '/profile', route => route.request().method() === 'HEAD'
+    ? route.fulfill({ status: 503 })
+    : route.fulfill({ contentType: 'text/html', body: '<h1>Account</h1>' }));
+  await page.goto('/en/consultation/');
+  await page.locator('.account-toggle').click();
+  await expect(page).toHaveURL(/\/profile\?lang=en$/);
+  await expect(page.getByRole('heading')).toHaveText('Account');
+});
+
+test('repeated activation shares one session check and Escape cancels its result', async ({ page }) => {
+  const pending = Promise.withResolvers();
+  let checks = 0;
+  await page.route('**/profile', async route => {
+    checks++;
+    await pending.promise;
+    await route.fulfill({ status: 404 });
+  });
+  await page.goto('/consultation/');
+  const trigger = page.locator('.account-toggle');
+  await trigger.click();
+  await expect.poll(() => checks).toBe(1);
+  await trigger.click();
+  const cancelled = page.waitForEvent('requestfailed', req => new URL(req.url()).pathname === '/profile');
+  await page.keyboard.press('Escape');
+  pending.resolve();
+  await cancelled;
+  await expect(page.locator('.account-form')).toBeHidden();
+  await expect(page).toHaveURL(/\/consultation\/$/);
+  expect(checks).toBe(1);
+  await trigger.click();
+  await expect(page.locator('.account-form')).toBeVisible();
+});
+
+test('a missing mail response releases the submit button and preserves the address for a manual retry', async ({ page }) => {
+  await page.clock.install();
+  const pending = Promise.withResolvers();
+  await page.route('**/profile/link', async route => {
+    await pending.promise;
+    await route.fulfill({ status: 202 });
+  }, { times: 1 });
+  await page.goto('/consultation/');
+  await page.locator('.account-toggle').click();
+  const form = page.locator('.account-form');
+  const email = form.getByRole('textbox');
+  await email.fill(address);
+  const sending = page.waitForRequest(req => new URL(req.url()).pathname === '/profile/link');
+  await email.press('Enter');
+  await sending;
+  await page.clock.fastForward(35_001);
+  pending.resolve();
+  await expect(form.getByRole('status')).toContainText('Проверьте почту');
+  await expect(email).toHaveValue(address);
+  await form.getByRole('button').click();
+  await expect(form.getByRole('status')).toContainText('отправлена ссылка');
+});
 
 test('failed mail delivery keeps the address and permits another attempt', async ({ page }) => {
   await page.route('**/profile/link', route => route.fulfill({ status: 503 }), { times: 1 });

@@ -21,6 +21,8 @@ other = "Resend link"
 other = "Invalid email format"
 [account_unavailable]
 other = "Could not send the email. Please try again."
+[account_unconfirmed]
+other = "Could not confirm the email was sent. Check your inbox before requesting another link."
 [account_rate_limit]
 other = "Too many requests. Please try again later."
 [account_link_sent]
