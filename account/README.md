@@ -108,8 +108,8 @@ Keep the previous Pages deployment available for rollback.
 Verify a Hugo article, Pagefind search, a large CSV download and a missing page.
 Check that a guest gets HTTP 404 at both `/profile` and `/profile/`. On the
 canonical origin, open a sign-in email link, revisit the cabinet,
-sign out, and confirm the same link is spent. When the desktop icon or mobile
-menu entry is activated, a same-origin HEAD request checks the session. A 404
+sign out, and confirm the same link is spent. When the header account icon
+is activated, a same-origin HEAD request checks the session. A 404
 opens the sign-in form. An active session opens the profile in the current
 page language. If the check times out or the service is unavailable, the browser
 opens the profile URL and the server checks access there. A temporary data

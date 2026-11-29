@@ -123,6 +123,9 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(page.locator('#search-results a').first()).toBeVisible();
     await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 390, height: 844 });
+    const profileIcon = page.getByRole('banner').getByRole('link', { name: 'My account', exact: true });
+    await expect(profileIcon).toHaveAttribute('aria-current', 'page');
+    await expect(profileIcon).toHaveAttribute('href', '/profile?lang=en');
     await page.locator('.mobile-menu-toggle').click();
     await expect(page.locator('nav a[href="/en/blog/"]')).toBeVisible();
     await page.locator('.mobile-menu-toggle').click();

@@ -12,7 +12,7 @@ for (const [path, title, emailLabel, errorMessage, confirmationMessage, resendLa
 ]) {
   test(`the account form stays anchored and requests a localized sign-in link at ${path}`, async ({ page }) => {
     await page.goto(path);
-    const trigger = page.getByLabel(title, { exact: true });
+    const trigger = page.locator('.account-menu').getByLabel(title, { exact: true });
     const form = page.locator('.account-form');
     const email = form.getByRole('textbox', { name: emailLabel });
     await trigger.focus();
@@ -117,10 +117,9 @@ for (const [path, title, emailLabel, errorMessage, confirmationMessage, resendLa
     await page.evaluate(() => window.scrollTo(0, 180));
     const scrollBeforeOpen = await page.evaluate(() => window.scrollY);
     const menu = page.locator('.mobile-menu-toggle');
-    // Open the menu from a scrolled article without scrolling the header into view.
-    await menu.evaluate(el => el.click());
-    const entry = page.getByRole('navigation').getByRole('button', { name: title, exact: true });
-    await entry.click();
+    const entry = page.getByRole('button', { name: title, exact: true });
+    // Open from a scrolled article without first scrolling the header into view.
+    await entry.evaluate(el => el.click());
     const dialog = page.locator('#account-login');
     await expect(dialog.getByRole('form')).toBeVisible();
     await expect(dialog.locator('.search-form')).toHaveCSS('border-bottom-width', '0px');
@@ -151,15 +150,16 @@ for (const [path, title, emailLabel, errorMessage, confirmationMessage, resendLa
     expect(await form.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(await form.evaluate(el => el.clientWidth));
     await dialog.locator('.search-close').click();
     await expect(dialog).toBeHidden();
-    await expect(menu).toBeFocused();
+    await expect(entry).toBeFocused();
     expect(await page.evaluate(() => window.scrollY)).toBe(scrollBeforeOpen);
     await expect(page).toHaveURL(url);
     await menu.click();
     await entry.click();
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
     await expect(email).toHaveValue('');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await expect(menu).toBeFocused();
+    await expect(entry).toBeFocused();
   });
 }
 
@@ -216,13 +216,12 @@ test('the default static 404 offers the English account on an English URL', asyn
     status: 404, contentType: 'text/html', body: html,
   }));
   await page.goto('/en/missing-account-page/');
-  await page.getByLabel('My account', { exact: true }).click();
+  await page.locator('.account-menu').getByLabel('My account', { exact: true }).click();
   const email = page.getByRole('textbox', { name: 'Email address' });
   await email.press('Enter');
   await expect(page.getByRole('status')).toHaveText('Invalid email format');
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('.mobile-menu-toggle').click();
   await page.getByRole('button', { name: 'My account' }).click();
   const dialog = page.getByRole('dialog', { name: 'Sign in' });
   await expect(dialog).toBeVisible();
@@ -339,7 +338,6 @@ test.describe('touch submission', () => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.clock.install({ time: 0 });
       await page.goto('/consultation/');
-      await page.locator('.mobile-menu-toggle').tap();
       await page.locator('.account-mobile-entry').tap();
       const form = page.locator('#account-login form');
       await form.getByRole('textbox').fill(address);
@@ -404,7 +402,6 @@ for (const mobile of [false, true]) {
     });
     if (mobile) await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(mobile ? '/en/consultation/' : '/consultation/');
-    if (mobile) await page.locator('.mobile-menu-toggle').click();
     const check = page.waitForRequest(req => req.method() === 'HEAD' && new URL(req.url()).pathname === '/profile');
     await page.locator(mobile ? '.account-mobile-entry' : '.account-toggle').click();
     await check;

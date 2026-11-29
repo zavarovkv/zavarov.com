@@ -62,7 +62,7 @@ ignoreErrors = ["error-disable-taxonomy"]
   [[module.mounts]]
     source = "themes/hugo-mini/layouts/_partials"
     target = "layouts/_partials/mini"
-    includeFiles = ["nav.html", "search-button.html"]
+    includeFiles = ["menu-toggle.html", "nav.html", "search-button.html"]
   [[module.mounts]]
     source = "assets"
     target = "assets"

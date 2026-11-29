@@ -20,9 +20,9 @@ for (const [path, label, colorScheme] of [['/blog/', 'Личный кабине�
     const theme = await page.locator('footer .theme-toggle').boundingBox();
     const accountBox = await account.boundingBox();
     const searchBox = await search.boundingBox();
-    expect(accountBox.x - searchBox.x - searchBox.width).toBeCloseTo(theme.x - language.x - language.width, 1);
+    expect(searchBox.x - accountBox.x - accountBox.width).toBeCloseTo(theme.x - language.x - language.width, 1);
     await search.focus();
-    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
     await expect(account).toBeFocused();
     expect(icon.y).toBeCloseTo(loupe.y, 0);
     await expectTrailingPlane();
@@ -41,14 +41,24 @@ for (const [path, label, colorScheme] of [['/blog/', 'Личный кабине�
 
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(account).toBeHidden();
-    await page.locator('.mobile-menu-toggle').click();
-    const entry = page.getByRole('navigation').getByRole('button', { name: label, exact: true });
+    const entry = page.getByRole('button', { name: label, exact: true });
+    const menu = page.locator('.mobile-menu-toggle');
     await expect(entry).toBeVisible();
-    await expect(account).toBeHidden();
-    await expect(entry.locator('svg')).toHaveCount(0);
-    await expect(entry).toHaveCSS('color', await telegram.evaluate(el => getComputedStyle(el).color));
-    expect(await entry.evaluate(el => el.previousElementSibling.getAttribute('href'))).toMatch(/\/consultation\/$/);
-    await expect(page.locator('#main-navigation .account-form')).toBeHidden();
+    await expect(entry.locator('svg')).toBeVisible();
+    await expect(entry).toHaveAccessibleName(label);
+    const title = await page.locator('header .title-text').boundingBox();
+    const avatar = await page.locator('header .title-avatar-container').boundingBox();
+    const profile = await entry.boundingBox();
+    const burger = await menu.boundingBox();
+    const headerGap = await page.locator('.header-container').evaluate(el => parseFloat(getComputedStyle(el).columnGap));
+    expect(title.x - avatar.x - avatar.width).toBeCloseTo(headerGap, 0);
+    expect(profile.width).toBeGreaterThanOrEqual(44);
+    expect(profile.height).toBeGreaterThanOrEqual(44);
+    expect(profile.x + profile.width).toBeLessThanOrEqual(burger.x);
+    expect(profile.y).toBeCloseTo(burger.y, 0);
+    await menu.click();
+    await expect(page.locator('#main-navigation').getByRole('button', { name: label, exact: true })).toHaveCount(0);
+    await expect(page.locator('.search-toggle-mobile')).toBeVisible();
     await expectTrailingPlane();
   });
 }

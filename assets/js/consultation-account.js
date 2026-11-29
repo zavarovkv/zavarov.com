@@ -7,7 +7,6 @@
   const mobile = matchMedia('(max-width: 48rem)');
   const entry = document.querySelector('.account-mobile-entry');
   const dialog = document.getElementById('account-login');
-  const burger = document.querySelector('.mobile-menu-toggle');
   // In the signed-in profile the two navigation controls point to the current page.
   if (document.querySelector('main .account-signout')) {
     for (const control of [trigger, entry]) {
@@ -16,7 +15,8 @@
       link.href = location.pathname + location.search;
       link.className = control.className;
       link.setAttribute('aria-current', 'page');
-      if (control === trigger) link.setAttribute('aria-label', trigger.getAttribute('aria-label'));
+      link.setAttribute('aria-label', control.getAttribute('aria-label'));
+      link.title = control.title;
       link.append(...control.childNodes);
       (control === trigger ? menu : control).replaceWith(link);
     }
@@ -88,7 +88,7 @@
       if (!dialog.contains(form)) return;
       signIn.reset();
       menu.append(form);
-      (mobile.matches ? burger : trigger).focus({ preventScroll: true });
+      (mobile.matches ? entry : trigger).focus({ preventScroll: true });
     });
     mobile.addEventListener('change', () => {
       if (mobile.matches && menu.open) {

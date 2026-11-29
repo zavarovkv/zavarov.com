@@ -10,7 +10,8 @@
   border: 0;
 }
 
-.account-toggle {
+.account-toggle,
+.account-mobile-entry:not([hidden]) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -23,12 +24,14 @@
   color: var(--color-muted);
   opacity: 1;
   cursor: pointer;
+  text-decoration: none;
 }
 
+.mobile-header-tools { display: none; }
 .account-toggle::-webkit-details-marker { display: none; }
 .account-menu[open] > .account-toggle,
 .main-nav .account-toggle[aria-current],
-.main-nav .account-mobile-entry[aria-current] { color: var(--color-accent); }
+.mobile-header-tools .account-mobile-entry[aria-current] { color: var(--color-accent); }
 
 @media screen and (width > 48rem) {
   :root {
@@ -45,18 +48,16 @@
     justify-content: flex-end;
     margin-inline-start: auto;
   }
-  /* Reserve search in its own group while the theme initializes the trigger. */
+  /* Keep both controls in their slots as their scripts initialize. */
   html.hugo-mini-js .header-tools:has(.search-toggle-desktop) {
-    min-width: calc(56px + var(--site-control-gap));
+    display: grid;
+    grid-template-columns: 28px 28px;
   }
-  .search-toggle-desktop:has(+ .account-menu[hidden]) {
-    margin-inline-end: auto;
+  .header-tools .search-toggle-desktop {
+    grid-column: 2;
   }
   html.hugo-mini-js .header-container:has(.search-toggle-desktop[hidden])::after {
     content: none;
-  }
-  .search-dialog .search-close {
-    translate: calc(-28px - var(--site-control-gap)) 0;
   }
 
   /* The desktop navigation transition creates a stacking context below article headings. */
@@ -67,37 +68,40 @@
 }
 
 @media (hover: hover) {
-  .account-toggle:hover {
+  :is(.account-toggle, .account-mobile-entry):hover {
     color: var(--color-accent);
   }
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .account-toggle {
+  .account-toggle, .account-mobile-entry {
     transition: color 0.2s ease;
   }
 }
 
-@media (max-width: 48rem) {
+@media screen and (max-width: 48rem) {
   .header-tools { display: none; }
-  .main-nav > .account-mobile-entry:not([hidden]) {
+  .header-container .title-text {
+    justify-self: start;
+    text-align: start;
+  }
+  .mobile-header-tools {
     display: flex;
     align-items: center;
-    flex: none;
-    min-block-size: var(--header-nav-target-small);
-    width: 100%;
-    margin: 0;
-    padding: 1rem 20px;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: var(--color-primary);
-    font: var(--font-weight-medium) var(--header-nav-size-small)/1.35 var(--font-main);
-    cursor: pointer;
+    grid-column: 3;
+    justify-self: end;
+    position: relative;
+    z-index: 1001;
+  }
+  .account-mobile-entry:not([hidden]) {
+    width: 44px;
+    height: 44px;
+  }
+  .account-mobile-entry svg {
+    width: 20px;
+    height: 20px;
   }
 }
-.account-mobile-entry { display: none; }
-.account-mobile-entry:focus-visible { outline-offset: calc(-1 * var(--beauty-focus-offset)); }
 
 .account-form {
   margin: 0;

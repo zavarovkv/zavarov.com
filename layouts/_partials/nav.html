@@ -1,13 +1,12 @@
 {{- partial "mini/nav.html" . -}}
 {{- $label := i18n "consultation_account" -}}
-{{- if not .Site.Params.showSearchButton }}{{ partial "account-menu-button.html" . }}{{ end -}}
 <div class="header-tools">
-  {{- if .Site.Params.showSearchButton -}}
-    {{- partial "mini/search-button.html" (dict "variant" "desktop") -}}
-  {{- end -}}
   <details class="account-menu" hidden>
     <summary class="account-toggle" aria-label="{{ $label }}" title="{{ $label }}">{{ (resources.Get "icons/account.svg").Content | safeHTML }}</summary>
     {{ partial "account-form.html" . }}
   </details>
+  {{- if .Site.Params.showSearchButton -}}
+    {{- partial "mini/search-button.html" (dict "variant" "desktop") -}}
+  {{- end -}}
   {{ partial "account-dialog.html" . }}
 </div>
