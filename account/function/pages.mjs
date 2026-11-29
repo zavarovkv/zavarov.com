@@ -84,7 +84,10 @@ export function accountPage(layouts, lang, view, { items = [], users = [], signe
     return article(view === 'expired' ? t.expired : t.unavailable, `<p><a href="${home}" data-request-login>${t.retry}</a></p>`);
   }
   if (view === 'unavailable') return article(t.unavailable, `<p><a href="">${t.reload}</a></p>`);
-  if (view === 'users') return article(t.users, usersTable(users, lang), `${t.users} (${users.length})`);
+  if (view === 'users') {
+    const content = `${usersTable(users, lang)}<h2>${t.title} (0)</h2>`;
+    return article(t.users, content, `${t.users} (${users.length})`);
+  }
   if (view !== 'profile') throw new Error('Unknown account page');
   const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}?lang=${lang}">${escape(title)}</a></li>`).join('');
   const heading = `<span class="materials-title-desktop">${t.title}</span><span class="materials-title-mobile">${t.mobileTitle}</span>`;

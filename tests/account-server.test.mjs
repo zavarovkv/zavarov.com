@@ -278,15 +278,16 @@ test('only a verified owner session can read the directory and HEAD never loads 
   for (const adminOwner of [undefined, admin]) {
     const page = await invoke({ ...deps, adminOwner }, 'GET', path, { cookies });
     assert.match(page.body, /Материалы/);
-    assert.doesNotMatch(page.body, /reader&amp;one|account-users/);
+    assert.doesNotMatch(page.body, /reader&amp;one|account-users|Материалы \(0\)/);
   }
   owner = admin;
   await invoke(deps, 'HEAD', '/profile', { cookies });
   assert.deepEqual([reads, visits, lists], [0, 2, 2]);
-  for (const [lang, title] of [['ru', 'Пользователи'], ['en', 'Users']]) {
+  for (const [lang, title, materials] of [['ru', 'Пользователи', 'Материалы'], ['en', 'Users', 'Materials']]) {
     const page = await invoke(deps, 'GET', '/profile?lang=' + lang, { cookies });
     assert.equal(page.headers['Cache-Control'], 'private, no-store');
     assert.ok(page.body.includes('<h1>' + title + ' (1)</h1>'));
+    assert.ok(page.body.includes('</div><h2>' + materials + ' (0)</h2>'));
     assert.match(page.body, /reader&amp;one@example.org/);
     assert.match(page.body, /<time datetime="2026-11-29">/);
     assert.doesNotMatch(page.body, /materials-empty|materials-title-desktop/);
