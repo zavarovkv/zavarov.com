@@ -277,6 +277,9 @@ html:has(.account-dialog[open]) { overflow: hidden; }
     justify-self: start;
     min-block-size: 44px;
   }
+  .beauty-scroll:has(> .account-users) + h1 {
+    margin-block-start: clamp(2.5rem, 6vw, var(--section-gap-large));
+  }
   main:has(.materials-title-desktop) + footer {
     margin-block-start: max(var(--footer-gap), min(20svh, 12rem));
   }
