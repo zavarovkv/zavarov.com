@@ -286,8 +286,8 @@ test('only a verified owner session can read the directory and HEAD never loads 
   for (const [lang, title, materials] of [['ru', 'Пользователи', 'Материалы'], ['en', 'Users', 'Materials']]) {
     const page = await invoke(deps, 'GET', '/profile?lang=' + lang, { cookies });
     assert.equal(page.headers['Cache-Control'], 'private, no-store');
-    assert.ok(page.body.includes('<h2>' + title + ' (1)</h2>'));
-    assert.ok(page.body.includes('</div><h2>' + materials + ' (0)</h2>'));
+    assert.ok(page.body.includes('<h1>' + title + ' (1)</h1>'));
+    assert.ok(page.body.includes('</div><h1>' + materials + ' (0)</h1>'));
     assert.match(page.body, /reader&amp;one@example.org/);
     assert.match(page.body, /<time datetime="2026-11-29">/);
     assert.doesNotMatch(page.body, /materials-empty|materials-title-desktop/);

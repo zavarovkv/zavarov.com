@@ -174,17 +174,18 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(profileTitle).toHaveAttribute('href', '/profile?lang=en');
     await expect(banner.getByRole('button', { name: 'Sign out' })).toBeVisible();
     const titleFont = await heading.evaluate(el => {
-      const { fontFamily, fontWeight } = getComputedStyle(el);
-      return { fontFamily, fontWeight };
+      const { fontFamily, fontWeight, fontSize } = getComputedStyle(el);
+      return { fontFamily, fontWeight, fontSize };
     });
     directoryOwner = true;
     await page.setViewportSize({ width: 320, height: 640 });
     await page.reload();
-    const sections = page.getByRole('main').getByRole('heading', { level: 2 });
+    const sections = page.getByRole('main').getByRole('heading', { level: 1 });
     await expect(sections).toHaveText(['Users (1)', 'Materials (0)']);
     for (const section of await sections.all()) {
       await expect(section).toHaveCSS('font-family', titleFont.fontFamily);
       await expect(section).toHaveCSS('font-weight', titleFont.fontWeight);
+      await expect(section).toHaveCSS('font-size', titleFont.fontSize);
     }
     const emailCell = page.getByRole('cell', { name: readerEmail });
     await expect(emailCell).toHaveCSS('white-space', 'nowrap');

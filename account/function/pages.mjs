@@ -76,8 +76,8 @@ export function accountPage(layouts, lang, view, { items = [], users = [], signe
   const logout = signedIn && !layouts.profile
     ? `<form method="post" action="/profile/logout"><input type="hidden" name="lang" value="${lang}"><button class="account-signout">${t.logout}</button></form>`
     : '';
-  function reading(content, classes = 'beauty-reading') {
-    return `<article class="${classes}" lang="${lang}">${content}${logout}</article>`;
+  function reading(content) {
+    return `<article class="beauty-reading" lang="${lang}">${content}${logout}</article>`;
   }
   function article(title, content, heading = title) {
     return render(title, `<h1>${heading}</h1>` + reading(content));
@@ -88,8 +88,8 @@ export function accountPage(layouts, lang, view, { items = [], users = [], signe
   }
   if (view === 'unavailable') return article(t.unavailable, `<p><a href="">${t.reload}</a></p>`);
   if (view === 'users') {
-    const content = `<h2>${t.users} (${users.length})</h2>${usersTable(users, lang)}<h2>${t.title} (0)</h2>`;
-    return render(t.users, reading(content, 'beauty-reading article-title-headings'));
+    const content = `<h1>${t.users} (${users.length})</h1>${usersTable(users, lang)}<h1>${t.title} (0)</h1>`;
+    return render(t.users, reading(content));
   }
   if (view !== 'profile') throw new Error('Unknown account page');
   const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}?lang=${lang}">${escape(title)}</a></li>`).join('');
