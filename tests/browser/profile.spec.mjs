@@ -16,7 +16,11 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
   let confirmOffline = false;
   let libraryAvailable = true;
   let items = [{ id: 'webinar', title: 'Запись вебинара' }];
+  let directoryOwner = false;
+  const readerEmail = 'reader-with-a-long-address-to-check-the-table-on-small-phones@example.org';
   const store = {
+    recordVisit: async () => {},
+    listUsers: async () => [{ email: readerEmail, registeredOn: '2026-11-29', lastVisitedOn: '2026-12-01' }],
     link: async token => !used && token === link ? { email: 'reader@example.org', lang: 'ru' } : null,
     redeem: async token => {
       if (confirmOffline) throw new Error('Confirmation offline');
@@ -24,7 +28,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
       used = true;
       return session;
     },
-    session: async token => token === session && !loggedOut ? { owner: 'test-owner', lang: 'ru' } : null,
+    session: async token => token === session && !loggedOut ? { owner: directoryOwner ? 'test-admin' : 'test-owner', lang: 'ru' } : null,
     logout: async token => { loggedOut = token === session; },
   };
   const dir = await mkdtemp(join(tmpdir(), 'zavarov-profile-'));
@@ -56,7 +60,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         requestContext: { http: { method: req.method, sourceIp: req.socket.remoteAddress } },
         rawPath: url.pathname, queryStringParameters: Object.fromEntries(url.searchParams),
         headers: req.headers, body: Buffer.concat(chunks).toString(),
-      }, { store, layout, materials: { list: async () => {
+      }, { store, layout, adminOwner: 'test-admin', materials: { list: async () => {
         if (!libraryAvailable) throw new Error('Library offline');
         return items;
       } }, origin: site });
@@ -169,6 +173,22 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(profileTitle).toHaveAccessibleName('Account');
     await expect(profileTitle).toHaveAttribute('href', '/profile?lang=en');
     await expect(banner.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    directoryOwner = true;
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.reload();
+    await expect(heading).toHaveAccessibleName('Users');
+    await expect(page.getByRole('cell', { name: readerEmail })).toBeVisible();
+    await expect(page.getByRole('columnheader')).toHaveText(['User', 'Registered', 'Last visit']);
+    await expect(page.locator('.account-users time')).toHaveText(['29/11/2026', '01/12/2026']);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect(page.locator('main .materials-title-mobile')).toHaveCount(0);
+    await page.locator('footer .lang-toggle').click();
+    await expect(heading).toHaveAccessibleName('Пользователи');
+    await expect(page.getByRole('columnheader')).toHaveText(['Пользователь', 'Зарегистрирован', 'Последнее посещение']);
+    await expect(page.locator('.account-users time')).toHaveText(['29.11.2026', '01.12.2026']);
+    await page.locator('footer .lang-toggle').click();
+    await expect(heading).toHaveAccessibleName('Users');
+    directoryOwner = false;
     await banner.getByRole('link', { name: 'Go to the homepage' }).click();
     await expect(page).toHaveURL(site + '/en/');
     const cookie = (await context.cookies(site)).find(c => c.name === '__Host-zavarov-session');

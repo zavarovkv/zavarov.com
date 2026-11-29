@@ -277,8 +277,11 @@ html:has(.account-dialog[open]) { overflow: hidden; }
     justify-self: start;
     min-block-size: 44px;
   }
+  main:has(.materials-title-desktop) + footer {
+    margin-block-start: max(var(--footer-gap), min(20svh, 12rem));
+  }
   main:has(.materials-empty) + footer {
-    margin-block-start: clamp(var(--footer-gap), 28svh, 18rem);
+    margin-block-start: clamp(12rem, 48svh, 32rem);
   }
 }
 @media screen and (width > 48rem) {
@@ -313,3 +316,6 @@ html:has(.account-dialog[open]) { overflow: hidden; }
 @media print {
   .profile-header form { display: none; }
 }
+
+.account-users td:first-child { overflow-wrap: anywhere; }
+.account-users time { white-space: nowrap; font-variant-numeric: tabular-nums; }

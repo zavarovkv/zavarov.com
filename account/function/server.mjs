@@ -16,7 +16,7 @@ function sessionToken(event, headers) {
 }
 
 // API Gateway payload format 2.0. Only the gateway identity may invoke this function.
-export async function handleAccount(event, { store, deliver, materials, sign, layout, origin = 'https://zavarov.com' }) {
+export async function handleAccount(event, { store, deliver, materials, sign, layout, adminOwner, origin = 'https://zavarov.com' }) {
   const { method, sourceIp } = event.requestContext.http;
   const path = event.rawPath;
   const headers = new Headers(event.headers);
@@ -40,17 +40,21 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
   const language = fallback => ['ru', 'en'].includes(requestedLang) ? requestedLang : fallback;
   let pageLang = language('ru');
   let signedIn = false;
-  async function page(status, lang, view, items) {
+  async function page(status, lang, view, data) {
     responseHeaders['Content-Security-Policy'] = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
     responseHeaders['Content-Type'] = 'text/html; charset=utf-8';
     responseHeaders['Content-Language'] = lang;
     if (method === 'HEAD') return send(status);
     try {
-      return send(status, accountPage(await layout(lang), lang, view, { items, signedIn }));
+      return send(status, accountPage(await layout(lang), lang, view, { ...data, signedIn }));
     } catch {
       console.error('Account page layout unavailable');
       return status === 404 ? send(404) : send(503, unavailableMessage(lang), 'text/plain; charset=utf-8');
     }
+  }
+  async function recordVisit(owner) {
+    try { await store.recordVisit(owner); }
+    catch { console.error('Could not record account visit'); }
   }
   const read = method === 'GET' || method === 'HEAD';
   const post = method === 'POST';
@@ -120,8 +124,13 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
       if (session) {
         signedIn = true;
         pageLang = language(session.lang);
-        const items = method === 'GET' ? await materials.list(session.owner, pageLang) : undefined;
-        const response = await page(200, pageLang, 'profile', items);
+        const isAdmin = Boolean(adminOwner) && session.owner === adminOwner;
+        let data;
+        if (method === 'GET') {
+          await recordVisit(session.owner);
+          data = isAdmin ? { users: await store.listUsers() } : { items: await materials.list(session.owner, pageLang) };
+        }
+        const response = await page(200, pageLang, isAdmin ? 'users' : 'profile', data);
         if (response.statusCode === 200) response.headers['X-Account-Session'] = 'active';
         return response;
       }
@@ -136,7 +145,9 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
         }
         const objectKey = session && await materials.objectFor(session.owner, id);
         if (objectKey) {
-          responseHeaders.Location = await sign(objectKey);
+          const location = await sign(objectKey);
+          await recordVisit(session.owner);
+          responseHeaders.Location = location;
           responseHeaders['Referrer-Policy'] = 'no-referrer';
           return send(302);
         }

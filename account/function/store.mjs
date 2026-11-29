@@ -3,6 +3,8 @@ import { accountId, hash } from './identity.mjs';
 
 export const sessionLifetime = 30 * 24 * 60 * 60;
 const linkLifetime = 15 * 60;
+const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow', dateStyle: 'short' });
+const dayOf = seconds => calendar.format(seconds * 1000);
 const newToken = () => randomBytes(32).toString('base64url');
 const string = value => ({ S: value });
 const number = value => ({ N: String(value) });
@@ -109,6 +111,14 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
       if (!link) return null;
       const session = newToken();
       const time = now();
+      const firstLogin = link.generation === 0;
+      const values = { ':next': number(link.generation + 1), ':email': string(link.email) };
+      let update = 'SET #version = :next, email = :email';
+      if (firstLogin) {
+        values[':time'] = number(time);
+        values[':day'] = string(dayOf(time));
+        update += ', registeredAt = :time, registeredOn = :day, lastVisitedOn = :day';
+      }
       try {
         await transact([
           { Delete: { TableName: table, Key: key('link:' + hash(token)),
@@ -116,8 +126,8 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
             ExpressionAttributeValues: { ':now': number(time) },
           } },
           { Update: {
-            ...generationCondition(link.email, link.generation, { ':next': number(link.generation + 1) }),
-            UpdateExpression: 'SET #version = :next',
+            ...generationCondition(link.email, link.generation, values),
+            UpdateExpression: update,
           } },
           put('session:' + hash(session), {
             owner: string(accountId(link.email)), lang: string(link.lang), expires: number(time + sessionLifetime),
@@ -132,6 +142,40 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
     async session(token) {
       const item = await get('session:' + hash(token));
       return item && Number(item.expires.N) > now() ? { owner: item.owner.S, lang: item.lang.S } : null;
+    },
+    async recordVisit(owner) {
+      try {
+        await call('UpdateItem', {
+          TableName: table, Key: key(owner),
+          UpdateExpression: 'SET lastVisitedOn = :day',
+          ConditionExpression: 'attribute_exists(#version) AND (attribute_not_exists(lastVisitedOn) OR lastVisitedOn < :day)',
+          ExpressionAttributeNames: { '#version': 'generation' },
+          ExpressionAttributeValues: { ':day': string(dayOf(now())) },
+        });
+      } catch (error) {
+        // Another request may have already recorded this day.
+        if (error.code !== 'ConditionalCheckFailedException') throw error;
+      }
+    },
+    async listUsers() {
+      const users = [];
+      let cursor;
+      do {
+        const page = await call('Scan', {
+          TableName: table, ConsistentRead: true,
+          FilterExpression: 'begins_with(#id, :prefix)',
+          ExpressionAttributeNames: { '#id': 'id' }, ExpressionAttributeValues: { ':prefix': string('account:') },
+          ProjectionExpression: 'email, registeredOn, registeredAt, lastVisitedOn',
+          ...(cursor && { ExclusiveStartKey: cursor }),
+        });
+        for (const row of page.Items) {
+          users.push({ email: row.email?.S ?? '', registeredOn: row.registeredOn?.S ?? '',
+            registeredAt: Number(row.registeredAt?.N ?? 0), lastVisitedOn: row.lastVisitedOn?.S ?? '' });
+        }
+        cursor = page.LastEvaluatedKey;
+      } while (cursor && Object.keys(cursor).length);
+      return users.sort((a, b) => b.registeredOn.localeCompare(a.registeredOn) ||
+        b.registeredAt - a.registeredAt || a.email.localeCompare(b.email));
     },
     async logout(token) {
       const { Attributes } = await remove('session:' + hash(token), 'ALL_OLD');

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 const text = {
   ru: {
+    users: 'Пользователи', email: 'Пользователь', registered: 'Зарегистрирован', visited: 'Последнее посещение',
     title: 'Материалы',
     mobileTitle: 'Личные материалы',
     intro: 'После семинаров и <a href="/consultation/">консультаций</a> я добавляю сюда записи встреч и материалы к ним.',
@@ -13,6 +14,7 @@ const text = {
     reload: 'Попробовать снова',
   },
   en: {
+    users: 'Users', email: 'User', registered: 'Registered', visited: 'Last visit',
     title: 'Materials',
     mobileTitle: 'My materials',
     intro: 'After seminars and <a href="/en/consultation/">consultations</a>, I share the recordings and related materials here.',
@@ -25,6 +27,14 @@ const text = {
   },
 };
 const escape = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+
+function usersTable(users, lang) {
+  const t = text[lang];
+  const format = new Intl.DateTimeFormat(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
+  const date = day => day ? `<time datetime="${escape(day)}">${format.format(new Date(day + 'T00:00:00Z'))}</time>` : '—';
+  const rows = users.map(user => `<tr><td>${escape(user.email) || '—'}</td><td>${date(user.registeredOn)}</td><td>${date(user.lastVisitedOn)}</td></tr>`);
+  return `<div class="beauty-scroll" role="region" aria-label="${t.users}" tabindex="0"><table class="account-users"><thead><tr><th scope="col">${t.email}</th><th scope="col" aria-sort="descending">${t.registered}</th><th scope="col">${t.visited}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+}
 
 // Read-only email previews never submit a form. A background tab waits until
 // it is visible. Keep the link token out of the address bar and browser history.
@@ -45,7 +55,7 @@ export function enterPage(lang, token) {
 
 export const unavailableMessage = lang => text[lang].unavailable;
 
-export function accountPage(layouts, lang, view, { items = [], signedIn = false } = {}) {
+export function accountPage(layouts, lang, view, { items = [], users = [], signedIn = false } = {}) {
   if (view === 'not-found') return layouts.blog('404');
   const t = text[lang];
   const render = signedIn && layouts.profile ? layouts.profile : layouts.blog;
@@ -61,6 +71,7 @@ export function accountPage(layouts, lang, view, { items = [], signedIn = false 
     return article(view === 'expired' ? t.expired : t.unavailable, `<p><a href="${home}" data-request-login>${t.retry}</a></p>`);
   }
   if (view === 'unavailable') return article(t.unavailable, `<p><a href="">${t.reload}</a></p>`);
+  if (view === 'users') return article(t.users, usersTable(users, lang));
   if (view !== 'profile') throw new Error('Unknown account page');
   const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}?lang=${lang}">${escape(title)}</a></li>`).join('');
   const heading = `<span class="materials-title-desktop">${t.title}</span><span class="materials-title-mobile">${t.mobileTitle}</span>`;

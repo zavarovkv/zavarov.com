@@ -70,6 +70,7 @@ test('previewing a link is read-only and confirmed sessions open the production 
   const deps = { store: {
     link: async () => ({ email: 'user@example.org', lang: 'en' }),
     redeem: async () => { redeemed++; return redeemed === 1 ? token : null; },
+    recordVisit: async () => {},
     session: async id => id === token && !signedOut ? { owner: 'test-owner', lang: 'en' } : null,
     logout: async () => { signedOut = true; return 'en'; },
   }, materials: { list: async () => [] } };
@@ -200,7 +201,7 @@ test('webinar links authorize each attendee on every opening and preserve the se
   const sessions = ['a', 'b', 'c'].map(c => c.repeat(43));
   const attendees = new Set(sessions.slice(0, 2));
   const deps = {
-    store: { session: async owner => sessions.includes(owner) && { owner, lang: 'ru' } },
+    store: { recordVisit: async () => {}, session: async owner => sessions.includes(owner) && { owner, lang: 'ru' } },
     materials: {
       list: async owner => attendees.has(owner) ? [{ id: 'strategy', title: 'Стратегия <2026>' }] : [],
       objectFor: async (owner, id) => attendees.has(owner) && id === 'strategy' ? 'webinars/strategy.mp4' : null,
@@ -254,3 +255,76 @@ test('one catalog item can be independently granted, renamed and revoked across 
     assert.equal(await library.objectFor(a, id), null);
     assert.equal(await library.objectFor(b, id), item.objectKey);
   });
+
+
+test('only a verified owner session can read the directory and HEAD never loads it or counts a visit', async () => {
+  const admin = accountId('owner@example.org');
+  const reader = accountId('reader@example.org');
+  let owner = reader;
+  let reads = 0;
+  let visits = 0;
+  let lists = 0;
+  const deps = { adminOwner: admin, store: {
+    session: async () => ({ owner, lang: 'ru' }),
+    recordVisit: async who => { assert.equal(who, owner); visits++; },
+    listUsers: async () => {
+      reads++;
+      return [{ email: 'reader&one@example.org', registeredOn: '2026-11-29', lastVisitedOn: '2026-12-01' }];
+    },
+  }, materials: { list: async () => { lists++; return []; } } };
+  const cookies = ['__Host-zavarov-session=' + token];
+  const path = '/profile?admin=true&email=owner@example.org';
+  assert.equal((await invoke(deps, 'GET', path)).statusCode, 404);
+  for (const adminOwner of [undefined, admin]) {
+    const page = await invoke({ ...deps, adminOwner }, 'GET', path, { cookies });
+    assert.match(page.body, /Материалы/);
+    assert.doesNotMatch(page.body, /reader&amp;one|account-users/);
+  }
+  owner = admin;
+  await invoke(deps, 'HEAD', '/profile', { cookies });
+  assert.deepEqual([reads, visits, lists], [0, 2, 2]);
+  for (const [lang, title] of [['ru', 'Пользователи'], ['en', 'Users']]) {
+    const page = await invoke(deps, 'GET', '/profile?lang=' + lang, { cookies });
+    assert.equal(page.headers['Cache-Control'], 'private, no-store');
+    assert.ok(page.body.includes('<h1>' + title + '</h1>'));
+    assert.match(page.body, /reader&amp;one@example.org/);
+    assert.match(page.body, /<time datetime="2026-11-29">/);
+    assert.doesNotMatch(page.body, /materials-empty|materials-title-desktop/);
+  }
+  assert.deepEqual([reads, visits, lists], [2, 4, 2]);
+});
+
+test('the directory includes only confirmed accounts, newest first, and visits advance by Moscow calendar day',
+  { skip: !endpoint }, async () => {
+    let time = Date.parse('2026-11-28T20:59:58Z') / 1000;
+    const store = accountStore(call, () => time);
+    const suffix = crypto.randomUUID() + '@example.org';
+    const first = 'first-' + suffix, second = 'second-' + suffix, pending = 'pending-' + suffix;
+    await store.issue(pending, 'ru', suffix);
+    const login = async email => assert.ok(await store.redeem(await store.issue(email, 'ru', suffix)));
+    await login(first);
+    time += 1;
+    await login(second);
+    time += 2;
+    await login(first);
+    await store.recordVisit(accountId(first));
+    time -= 3;
+    await store.recordVisit(accountId(first));
+    const rows = (await store.listUsers()).filter(user => user.email.endsWith(suffix));
+    assert.deepEqual(rows.map(user => user.email), [second, first]);
+    assert.deepEqual(rows.map(user => user.registeredOn), ['2026-11-28', '2026-11-28']);
+    assert.deepEqual(rows.map(user => user.lastVisitedOn), ['2026-11-28', '2026-11-29']);
+  });
+
+test('directory scans continue after a filtered page with no accounts', async () => {
+  const cursor = { id: { S: 'rate:fixture' } };
+  let calls = 0;
+  const store = accountStore(async (method, args) => {
+    assert.equal(method, 'Scan');
+    if (calls++ === 0) return { Items: [], LastEvaluatedKey: cursor };
+    assert.deepEqual(args.ExclusiveStartKey, cursor);
+    return { Items: [{ email: { S: 'reader@example.org' } }] };
+  });
+  assert.equal((await store.listUsers())[0].email, 'reader@example.org');
+  assert.equal(calls, 2);
+});

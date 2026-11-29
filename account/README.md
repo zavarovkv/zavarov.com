@@ -5,7 +5,7 @@ posts to the same origin. API Gateway sends `/profile` and its child paths to a
 private Node.js 22 function. The function uses its service account's short-lived
 IAM token for YDB Document API, Postbox and Object Storage. The function package pins its gRPC client for Object Storage.
 
-Opening an emailed link signs the user in and opens the profile. GET and HEAD
+Opening an emailed link signs the user in and opens the profile. Confirmation GET and HEAD
 are read-only so ordinary email link previews preserve the token. A visible
 browser tab submits a same-origin POST automatically. A button is available
 when JavaScript is disabled. YDB atomically consumes it, invalidates
@@ -14,6 +14,14 @@ checks the same account generation when storing it so a concurrent sign-in
 cannot leave a newly issued link invalid at the time of writing. The cookie is
 host-only, Secure and HttpOnly. Session expiry is checked on every request;
 logout revokes it immediately. All account responses are private and uncached.
+
+The private function grants the user directory to the verified account matching
+`ACCOUNT_ADMIN_EMAIL`. Set this variable only on the function. Without it every
+account gets the ordinary materials view. Existing sessions use the same rule.
+A confirmed first sign-in records the email and registration time in the existing
+account row. Opening the profile or an authorized material updates the last visit
+by Moscow calendar day. Header session probes do not count. The owner view reads
+all pages of confirmed account rows and sorts by registration, newest first.
 
 ## Local checks
 
@@ -57,7 +65,7 @@ The tests create the table from the deployment schema and use a test identity.
    yc serverless function version create \
      --function-id "$FUNCTION_ID" --runtime nodejs22 --entrypoint index.handler \
      --source-path "$package_dir/function.zip" --service-account-id "$FUNCTION_SA_ID" \
-     --environment "DOCUMENT_API_ENDPOINT=$DOCUMENT_API_ENDPOINT,MATERIALS_BUCKET=$MATERIALS_BUCKET,SITE_LAYOUT_ORIGIN=https://storage.yandexcloud.net/$YC_SITE_BUCKET/" \
+     --environment "DOCUMENT_API_ENDPOINT=$DOCUMENT_API_ENDPOINT,MATERIALS_BUCKET=$MATERIALS_BUCKET,SITE_LAYOUT_ORIGIN=https://storage.yandexcloud.net/$YC_SITE_BUCKET/,ACCOUNT_ADMIN_EMAIL=$ACCOUNT_ADMIN_EMAIL" \
      --execution-timeout 30s --memory 128m
    ```
 
