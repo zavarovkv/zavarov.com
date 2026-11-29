@@ -1,11 +1,25 @@
 const copy = {
-  ru: { subject: 'Вход в кабинет на zavarov.com', action: 'Войти в кабинет', note: 'Ссылка действует 15 минут. Если вы ее не запрашивали, просто пропустите это письмо.' },
-  en: { subject: 'Sign in to your account on zavarov.com', action: 'Sign in to your account', note: 'This link expires in 15 minutes. If you did not request it, you can ignore this email.' },
+  ru: {
+    subject: 'Вход в кабинет на zavarov.com',
+    action: 'Войти в кабинет',
+    expiry: 'Ссылка действует 15 минут.',
+    notice: 'Если вы ее не запрашивали, пропустите это письмо.',
+  },
+  en: {
+    subject: 'Sign in to your account on zavarov.com',
+    action: 'Sign in to your account',
+    expiry: 'This link expires in 15 minutes.',
+    notice: 'If you didn’t request it, you can ignore this email.',
+  },
 };
 
 export async function sendLoginLink({ iamToken, recipient, loginURL, language }) {
-  const { subject, action, note } = copy[language] ?? copy.ru;
+  const { subject, action, expiry, notice } = copy[language] ?? copy.ru;
   const href = loginURL.href.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif">
+<p style="margin:0 0 12px"><a href="${href}" style="color:#005ea3;font-size:18px;line-height:24px;font-weight:700;text-decoration:underline">${action}</a></p>
+<p style="margin:0;color:#727272;font-size:13px;line-height:17px">${expiry}<br>${notice}</p>
+</div>`;
   const field = Data => ({ Data, Charset: 'UTF-8' });
   const response = await fetch('https://postbox.cloud.yandex.net/v2/email/outbound-emails', {
     method: 'POST',
@@ -16,8 +30,8 @@ export async function sendLoginLink({ iamToken, recipient, loginURL, language })
       Content: { Simple: {
         Subject: field(subject),
         Body: {
-          Text: field(`${action}: ${loginURL.href}\n\n${note}`),
-          Html: field(`<p><a href="${href}">${action}</a></p><p>${note}</p>`),
+          Text: field(`${action}: ${loginURL.href}\n\n${expiry}\n${notice}`),
+          Html: field(html),
         },
       } },
     }),

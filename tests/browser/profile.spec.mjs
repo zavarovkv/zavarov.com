@@ -7,9 +7,7 @@ import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
 import { handleAccount } from '../../account/function/server.mjs';
 
-test.use({ ignoreHTTPSErrors: true });
-
-test('the browser confirms a same-origin login and discards the session on logout', async ({ page }) => {
+test('sign-in lasts 30 days, survives a browser restart and ends on logout', async ({ playwright, browserName, channel }) => {
   const link = 'l'.repeat(43);
   const session = 's'.repeat(43);
   let used = false;
@@ -25,6 +23,8 @@ test('the browser confirms a same-origin login and discards the session on logou
     logout: async token => { loggedOut = token === session; },
   };
   const dir = await mkdtemp(join(tmpdir(), 'zavarov-profile-'));
+  const launch = () => playwright[browserName].launchPersistentContext(join(dir, 'browser'), { channel, ignoreHTTPSErrors: true });
+  let context;
   let server;
   try {
     const cert = join(dir, 'cert.pem');
@@ -51,15 +51,26 @@ test('the browser confirms a same-origin login and discards the session on logou
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     site = 'https://127.0.0.1:' + server.address().port;
+    context = await launch();
+    let page = await context.newPage();
     expect((await page.goto(site + '/profile')).status()).toBe(404);
     await page.goto(site + '/profile/confirm?t=' + link);
     await page.getByRole('button', { name: 'Подтвердить вход' }).click();
     await expect(page).toHaveURL(site + '/profile');
     await expect(page.getByRole('heading')).toHaveText('Личный кабинет');
+    const cookie = (await context.cookies(site)).find(c => c.name === '__Host-zavarov-session');
+    const remainingDays = (cookie.expires - Date.now() / 1000) / 86_400;
+    expect(remainingDays).toBeCloseTo(30, 2);
+    await context.close();
+    context = await launch();
+    page = await context.newPage();
+    expect((await page.goto(site + '/profile')).status()).toBe(200);
+    await expect(page.getByRole('heading')).toHaveText('Личный кабинет');
     await page.getByRole('button', { name: 'Выйти' }).click();
     await expect(page).toHaveURL(site + '/');
     expect((await page.goto(site + '/profile')).status()).toBe(404);
   } finally {
+    await context?.close();
     if (server?.listening) {
       const closed = once(server, 'close');
       server.close();

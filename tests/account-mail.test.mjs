@@ -16,8 +16,12 @@ test('Postbox receives one localized email from the blog using the function iden
     const letter = JSON.parse(request.body);
     assert.equal(letter.FromEmailAddress, 'info@zavarov.com');
     assert.deepEqual(letter.Destination.ToAddresses, [recipient]);
-    assert.ok(letter.Content.Simple.Body.Html.Data.includes('>' + action + '</a>'));
-    assert.ok(letter.Content.Simple.Body.Text.Data.includes(loginURL.href));
+    const { Html, Text } = letter.Content.Simple.Body;
+    const [firstLine, secondLine] = Text.Data.split('\n\n')[1].split('\n');
+    assert.ok(Html.Data.includes('>' + action + '</a>'));
+    assert.ok(Html.Data.includes('href="' + loginURL.href + '"'));
+    assert.ok(firstLine && secondLine && Html.Data.includes(firstLine + '<br>' + secondLine));
+    assert.ok(Text.Data.includes(loginURL.href));
   }
   status = 403;
   await assert.rejects(sendLoginLink({ iamToken: 'fixture', recipient, loginURL }), /HTTP 403/);
