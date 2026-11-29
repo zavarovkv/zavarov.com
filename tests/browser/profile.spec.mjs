@@ -13,6 +13,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
   const session = 's'.repeat(43);
   let used = false;
   let loggedOut = false;
+  let libraryAvailable = true;
   const store = {
     link: async token => !used && token === link ? { email: 'reader@example.org', lang: 'ru' } : null,
     redeem: async token => {
@@ -52,7 +53,10 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         requestContext: { http: { method: req.method, sourceIp: req.socket.remoteAddress } },
         rawPath: url.pathname, queryStringParameters: Object.fromEntries(url.searchParams),
         headers: req.headers, body: Buffer.concat(chunks).toString(),
-      }, { store, layout, materials: { list: async () => [{ id: 'webinar', title: 'Запись вебинара' }] }, origin: site });
+      }, { store, layout, materials: { list: async () => {
+        if (!libraryAvailable) throw new Error('Library offline');
+        return [{ id: 'webinar', title: 'Запись вебинара' }];
+      } }, origin: site });
       res.writeHead(result.statusCode, result.headers);
       res.end(result.body);
     });
@@ -108,6 +112,12 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('My account');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.locator('script[src*="yandex.ru"],script[src*="googletagmanager"],script:not([src])')).toHaveCount(0);
+    libraryAvailable = false;
+    expect((await page.reload()).status()).toBe(503);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Account temporarily unavailable');
+    libraryAvailable = true;
+    await page.getByRole('link', { name: 'Try again' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('My account');
     await page.locator('.search-toggle-desktop').click();
     await page.locator('#search-query').fill('product');
     await expect(page.locator('#search-results a').first()).toBeVisible();

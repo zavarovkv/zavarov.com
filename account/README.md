@@ -90,7 +90,8 @@ sign out, and confirm the same link is spent. When the desktop icon or mobile
 menu entry is activated, a same-origin HEAD request checks the session. A 404
 opens the sign-in form. An active session opens the profile in the current
 page language. If the check times out or the service is unavailable, the browser
-opens the profile URL and the server checks access there. Closing the menu
+opens the profile URL and the server checks access there. A temporary data
+service failure returns HTTP 503 with a localized retry link. Closing the menu
 or leaving the page cancels a pending action. If the email request receives
 no response, the form keeps the address and allows a manual retry.
 

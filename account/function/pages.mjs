@@ -1,8 +1,24 @@
 import { createHash } from 'node:crypto';
 
 const text = {
-  ru: { title: 'Личный кабинет', enter: 'Войти в кабинет', logout: 'Выйти', expired: 'Ссылка для входа недействительна', retry: 'Запросите новую ссылку через меню кабинета.' },
-  en: { title: 'My account', enter: 'Sign in to your account', logout: 'Sign out', expired: 'This sign-in link is no longer valid', retry: 'Request a new sign-in link from the account menu.' },
+  ru: {
+    title: 'Личный кабинет',
+    enter: 'Войти в кабинет',
+    logout: 'Выйти',
+    expired: 'Ссылка для входа недействительна',
+    retry: 'Запросите новую ссылку через меню кабинета.',
+    unavailable: 'Кабинет временно недоступен',
+    reload: 'Попробовать снова',
+  },
+  en: {
+    title: 'My account',
+    enter: 'Sign in to your account',
+    logout: 'Sign out',
+    expired: 'This sign-in link is no longer valid',
+    retry: 'Request a new sign-in link from the account menu.',
+    unavailable: 'Account temporarily unavailable',
+    reload: 'Try again',
+  },
 };
 const escape = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
@@ -23,14 +39,17 @@ export function enterPage(lang, token) {
   return `<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>${label}</title><form method="post" action="/profile/confirm"><input type="hidden" name="token" value="${escape(token)}"><noscript><button>${label}</button></noscript></form><script>${enterScript}</script></html>`;
 }
 
+export const unavailableMessage = lang => text[lang].unavailable;
+
 export function accountPage(render, lang, view, items = []) {
   if (view === 'not-found') return render('404');
   const t = text[lang];
-  const title = view === 'profile' ? t.title : t.expired;
-  let content = `<p>${t.retry}</p>`;
-  if (view === 'profile') {
-    const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}">${escape(title)}</a></li>`).join('');
-    content = `${links ? '<ul>' + links + '</ul>' : ''}<form method="post" action="/profile/logout"><input type="hidden" name="lang" value="${lang}"><button class="account-signout">${t.logout}</button></form>`;
+  function article(title, content) {
+    return render(title, `<h1>${title}</h1><article class="beauty-reading" lang="${lang}">${content}</article>`);
   }
-  return render(title, `<h1>${title}</h1><article class="beauty-reading" lang="${lang}">${content}</article>`);
+  if (view === 'expired') return article(t.expired, `<p>${t.retry}</p>`);
+  if (view === 'unavailable') return article(t.unavailable, `<p><a href="">${t.reload}</a></p>`);
+  if (view !== 'profile') throw new Error('Unknown account page');
+  const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}">${escape(title)}</a></li>`).join('');
+  return article(t.title, `${links ? '<ul>' + links + '</ul>' : ''}<form method="post" action="/profile/logout"><input type="hidden" name="lang" value="${lang}"><button class="account-signout">${t.logout}</button></form>`);
 }

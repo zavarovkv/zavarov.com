@@ -98,6 +98,16 @@ test('previewing a link is read-only and confirmed sessions open the production 
   const unavailable = await invoke(offline, 'HEAD', '/profile', { cookies });
   assert.equal(unavailable.statusCode, 503);
   assert.equal(unavailable.headers['X-Account-Session'], undefined);
+  const retry = await invoke(offline, 'GET', '/profile?lang=en', { cookies });
+  assert.equal(retry.statusCode, 503);
+  assert.match(retry.body, /<h1>Account temporarily unavailable<\/h1>/);
+  assert.match(retry.body, /<a href="">Try again<\/a>/);
+  const brokenLayout = { ...deps, layout: async () => { throw new Error('No valid template'); } };
+  const degraded = await invoke(brokenLayout, 'GET', '/profile', { cookies });
+  assert.equal(degraded.statusCode, 503);
+  assert.equal(degraded.headers['Content-Type'], 'text/plain; charset=utf-8');
+  assert.equal(degraded.headers['X-Account-Session'], undefined);
+  assert.equal(degraded.body, 'Account temporarily unavailable');
   const logout = await invoke(offline, 'POST', '/profile/logout', { cookies });
   assert.match(logout.headers['Set-Cookie'], /Max-Age=0/);
   assert.equal(logout.headers.Location, '/en/');

@@ -1,4 +1,4 @@
-import { accountPage, enterPage, enterScriptSource } from './pages.mjs';
+import { accountPage, enterPage, enterScriptSource, unavailableMessage } from './pages.mjs';
 import { normalizeEmail } from './identity.mjs';
 import { materialIdPattern } from './materials.mjs';
 import { sessionLifetime } from './store.mjs';
@@ -26,9 +26,9 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
     'X-Content-Type-Options': 'nosniff',
     'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   };
-  function send(statusCode, html = '') {
-    if (html) responseHeaders['Content-Type'] = 'text/html; charset=utf-8';
-    return { statusCode, headers: responseHeaders, body: method === 'HEAD' ? '' : html };
+  function send(statusCode, body = '', contentType = 'text/html; charset=utf-8') {
+    if (body) responseHeaders['Content-Type'] = contentType;
+    return { statusCode, headers: responseHeaders, body: method === 'HEAD' ? '' : body };
   }
   function redirect(location, session = '') {
     responseHeaders.Location = location;
@@ -37,12 +37,18 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
   }
   const requestedLang = event.queryStringParameters?.lang;
   const language = fallback => ['ru', 'en'].includes(requestedLang) ? requestedLang : fallback;
+  let pageLang = language('ru');
   async function page(status, lang, view, items) {
     responseHeaders['Content-Security-Policy'] = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
     responseHeaders['Content-Type'] = 'text/html; charset=utf-8';
     responseHeaders['Content-Language'] = lang;
     if (method === 'HEAD') return send(status);
-    return send(status, accountPage(await layout(lang), lang, view, items));
+    try {
+      return send(status, accountPage(await layout(lang), lang, view, items));
+    } catch {
+      console.error('Account page layout unavailable');
+      return status === 404 ? send(404) : send(503, unavailableMessage(lang), 'text/plain; charset=utf-8');
+    }
   }
   const read = method === 'GET' || method === 'HEAD';
   const post = method === 'POST';
@@ -105,10 +111,10 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
     if (read && token && (path === '/profile' || path === '/profile/')) {
       const session = await store.session(token);
       if (session) {
-        const lang = language(session.lang);
-        const items = method === 'GET' ? await materials.list(session.owner, lang) : undefined;
-        const response = await page(200, lang, 'profile', items);
-        response.headers['X-Account-Session'] = 'active';
+        pageLang = language(session.lang);
+        const items = method === 'GET' ? await materials.list(session.owner, pageLang) : undefined;
+        const response = await page(200, pageLang, 'profile', items);
+        if (response.statusCode === 200) response.headers['X-Account-Session'] = 'active';
         return response;
       }
     }
@@ -116,6 +122,7 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
       const id = path.slice('/profile/materials/'.length);
       if (materialIdPattern.test(id)) {
         const session = await store.session(token);
+        if (session) pageLang = language(session.lang);
         const objectKey = session && await materials.objectFor(session.owner, id);
         if (objectKey) {
           responseHeaders.Location = await sign(objectKey);
@@ -126,12 +133,7 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
     }
   } catch {
     console.error('Account service could not complete the request');
-    return send(503);
+    return read ? page(503, pageLang, 'unavailable') : send(503);
   }
-  try {
-    return await page(404, language('ru'), 'not-found');
-  } catch {
-    console.error('Account 404 layout unavailable');
-    return send(404);
-  }
+  return page(404, pageLang, 'not-found');
 }
