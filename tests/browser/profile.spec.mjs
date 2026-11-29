@@ -196,8 +196,18 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.locator('footer .lang-toggle').click();
     await expect(heading).toHaveAccessibleName('Users (1)');
     directoryOwner = false;
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.addInitScript(() => {
+      addEventListener('pagereveal', event => {
+        document.documentElement.dataset.profileTransition = event.viewTransition ? 'animated' : 'immediate';
+      }, { once: true });
+    });
     await banner.getByRole('link', { name: 'Go to the homepage' }).click();
     await expect(page).toHaveURL(site + '/en/');
+    await expect(page.locator('html')).toHaveAttribute('data-profile-transition', 'immediate');
+    await page.locator('.account-toggle').click();
+    await expect(page).toHaveURL(site + '/profile?lang=en');
+    await expect(page.locator('html')).toHaveAttribute('data-profile-transition', 'immediate');
     const cookie = (await context.cookies(site)).find(c => c.name === '__Host-zavarov-session');
     const remainingDays = (cookie.expires - Date.now() / 1000) / 86_400;
     expect(remainingDays).toBeCloseTo(30, 2);

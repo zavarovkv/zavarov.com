@@ -3,6 +3,7 @@
 {{ define "bodyClass" }}reading-layout{{ end }}
 {{ define "head" }}
   <meta name="robots" content="noindex,nofollow">
+  <style>@view-transition { navigation: none; }</style>
   {{- with resources.Get "js/theme-init.js" | minify | fingerprint "sha256" }}
   <script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" data-account-preferences></script>
   {{- end }}
