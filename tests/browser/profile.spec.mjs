@@ -191,6 +191,15 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(emailCell).toHaveCSS('white-space', 'nowrap');
     const directory = page.getByRole('region', { name: 'Users' });
     expect(await directory.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+    const gaps = await directory.evaluate(region => {
+      const label = document.createRange();
+      label.selectNodeContents(region.querySelector('th'));
+      return {
+        above: label.getBoundingClientRect().top - region.previousElementSibling.getBoundingClientRect().bottom,
+        below: region.nextElementSibling.getBoundingClientRect().top - region.getBoundingClientRect().bottom,
+      };
+    });
+    expect(gaps.below).toBeGreaterThan(gaps.above);
     for (const selector of ['th', 'td']) {
       const cells = directory.locator(selector);
       for (const column of [1, 2]) await expect(cells.nth(column)).toHaveCSS('text-align', 'end');
