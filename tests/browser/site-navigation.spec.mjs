@@ -1,5 +1,32 @@
 import { test, expect } from './site-test.mjs';
 
+async function expectCenteredHeader(page, mobile) {
+  const offsets = await page.locator('.header-container').evaluate(async (header, mobile) => {
+    await document.fonts.ready;
+    const center = element => {
+      const { top, height } = element.getBoundingClientRect();
+      return top + height / 2;
+    };
+    const axis = center(header.querySelector('.title-avatar-default'));
+    const icons = mobile
+      ? ['.account-mobile-entry svg', '.mobile-menu-icon']
+      : ['.account-toggle svg', '.search-toggle-desktop svg', '.nav-icon'];
+    const offsets = icons.map(selector => [selector, center(header.querySelector(selector)) - axis]);
+    const labels = [header.querySelector('.title-last-name')];
+    if (!mobile) labels.push(...header.querySelectorAll('.main-nav > a .beauty-link-label'));
+    // A baseline-aligned 1ex probe measures lowercase height in the rendered font.
+    const probe = document.createElement('span');
+    probe.style.cssText = 'display:inline-block; height:1ex; width:0; vertical-align:baseline';
+    for (const label of labels) {
+      label.append(probe);
+      offsets.push([label.textContent, center(probe) - axis]);
+      probe.remove();
+    }
+    return offsets;
+  }, mobile);
+  for (const [label, offset] of offsets) expect(Math.abs(offset), label).toBeLessThan(0.1);
+}
+
 for (const [path, label, colorScheme] of [['/blog/', 'Личный кабинет', 'light'], ['/en/blog/', 'My account', 'dark']]) {
   test(`the account and Telegram icons follow the blog menu at ${path}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
@@ -14,8 +41,7 @@ for (const [path, label, colorScheme] of [['/blog/', 'Личный кабине�
     };
     await expect(account).toBeEnabled();
     await expect(search).toBeVisible();
-    const icon = await account.locator('svg').boundingBox();
-    const loupe = await search.locator('svg').boundingBox();
+    await expectCenteredHeader(page, false);
     const language = await page.locator('footer .lang-toggle').boundingBox();
     const theme = await page.locator('footer .theme-toggle').boundingBox();
     const accountBox = await account.boundingBox();
@@ -24,7 +50,6 @@ for (const [path, label, colorScheme] of [['/blog/', 'Личный кабине�
     await search.focus();
     await page.keyboard.press('Shift+Tab');
     await expect(account).toBeFocused();
-    expect(icon.y).toBeCloseTo(loupe.y, 0);
     await expectTrailingPlane();
     await expect(account).toHaveAttribute('title', label);
     const restingColor = await account.evaluate(el => getComputedStyle(el).color);
@@ -56,9 +81,11 @@ for (const [path, label, colorScheme] of [['/blog/', 'Личный кабине�
     expect(profile.height).toBeGreaterThanOrEqual(44);
     expect(profile.x + profile.width).toBeLessThanOrEqual(burger.x);
     expect(profile.y).toBeCloseTo(burger.y, 0);
+    await expectCenteredHeader(page, true);
     await menu.click();
     await expect(page.locator('#main-navigation').getByRole('button', { name: label, exact: true })).toHaveCount(0);
     await expect(page.locator('.search-toggle-mobile')).toBeVisible();
     await expectTrailingPlane();
+    await expectCenteredHeader(page, true);
   });
 }

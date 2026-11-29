@@ -2,6 +2,28 @@
   order: 1;
 }
 
+/* Center lowercase letters on the icons while preserving the full link hit area. */
+@supports (text-box: trim-both ex alphabetic) {
+  @media screen {
+    .header-container .title-text {
+      text-box: trim-both ex alphabetic;
+      padding-block: calc((1lh - 1ex) / 2);
+    }
+  }
+
+  @media screen and (width > 48rem) {
+    .main-nav > a {
+      display: flex;
+      align-items: center;
+    }
+    .main-nav > a .beauty-link-label {
+      display: block;
+      text-box: trim-both ex alphabetic;
+      padding-block: calc((1lh - 1ex) / 2);
+    }
+  }
+}
+
 .account-menu {
   position: relative;
   flex: none;
