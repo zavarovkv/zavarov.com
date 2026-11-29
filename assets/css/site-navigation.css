@@ -51,9 +51,7 @@
 
 .mobile-header-tools { display: none; }
 .account-toggle::-webkit-details-marker { display: none; }
-.account-menu[open] > .account-toggle,
-.main-nav .account-toggle[aria-current],
-.mobile-header-tools .account-mobile-entry[aria-current] { color: var(--color-accent); }
+.account-menu[open] > .account-toggle { color: var(--color-accent); }
 
 @media screen and (width > 48rem) {
   :root {
@@ -269,16 +267,43 @@ html:has(.account-dialog[open]) { overflow: hidden; }
   [data-theme="dark"] .account-feedback { line-height: 1.25rem; }
 }
 
-/* A secondary action in the account's reading column. */
-.account-signout {
+@media screen {
+  .profile-header {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+  }
+  .profile-header .profile-title {
+    display: flex;
+    justify-self: start;
+    min-block-size: 44px;
+  }
+}
+@media screen and (width > 48rem) {
+  .profile-header { column-gap: 12px; }
+}
+.profile-title-short { display: none; }
+.profile-header form { margin: 0; }
+.profile-exit {
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 44px;
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--beauty-link);
-  font: inherit;
-  text-decoration: underline;
-  text-decoration-color: var(--beauty-link-decoration-color);
-  text-underline-offset: var(--beauty-link-offset);
+  color: var(--color-muted);
   cursor: pointer;
 }
-.account-signout:hover { color: var(--color-accent); }
+.profile-exit:focus-visible { color: var(--color-accent); }
+@media (hover: hover) {
+  .profile-exit:hover { color: var(--color-accent); }
+}
+@media screen and (max-width: 48rem) {
+  .profile-title-full { display: none; }
+  .profile-title-short { display: inline; }
+  .profile-exit { inline-size: 44px; }
+  .profile-exit svg { width: 22px; height: 22px; }
+}
+@media print {
+  .profile-header form { display: none; }
+}

@@ -41,15 +41,20 @@ export function enterPage(lang, token) {
 
 export const unavailableMessage = lang => text[lang].unavailable;
 
-export function accountPage(render, lang, view, items = []) {
-  if (view === 'not-found') return render('404');
+export function accountPage(layouts, lang, view, { items = [], signedIn = false } = {}) {
+  if (view === 'not-found') return layouts.blog('404');
   const t = text[lang];
+  const render = signedIn && layouts.profile ? layouts.profile : layouts.blog;
+  // Until the new shell reaches the site bucket, keep sign-out available in the page.
+  const logout = signedIn && !layouts.profile
+    ? `<form method="post" action="/profile/logout"><input type="hidden" name="lang" value="${lang}"><button class="account-signout">${t.logout}</button></form>`
+    : '';
   function article(title, content) {
-    return render(title, `<h1>${title}</h1><article class="beauty-reading" lang="${lang}">${content}</article>`);
+    return render(title, `<h1>${title}</h1><article class="beauty-reading" lang="${lang}">${content}${logout}</article>`);
   }
   if (view === 'expired') return article(t.expired, `<p>${t.retry}</p>`);
   if (view === 'unavailable') return article(t.unavailable, `<p><a href="">${t.reload}</a></p>`);
   if (view !== 'profile') throw new Error('Unknown account page');
   const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}">${escape(title)}</a></li>`).join('');
-  return article(t.title, `${links ? '<ul>' + links + '</ul>' : ''}<form method="post" action="/profile/logout"><input type="hidden" name="lang" value="${lang}"><button class="account-signout">${t.logout}</button></form>`);
+  return article(t.title, links ? '<ul>' + links + '</ul>' : '');
 }

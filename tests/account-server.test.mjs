@@ -17,7 +17,7 @@ function invoke(deps, method, path, options = {}) {
     headers: { origin, ...options.headers }, cookies: options.cookies, body: options.body,
     isBase64Encoded: options.base64 ?? false,
   };
-  return handleAccount(event, { layout: async () => (_title, content = '') => content, ...deps });
+  return handleAccount(event, { layout: async () => ({ blog: (_title, content = '') => content }), ...deps });
 }
 const requestMail = (deps, email, lang = 'ru') => invoke(deps, 'POST', '/profile/link', {
   headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, lang }),
@@ -104,6 +104,13 @@ test('previewing a link is read-only and confirmed sessions open the production 
   assert.equal(retry.statusCode, 503);
   assert.match(retry.body, /<h1>Account temporarily unavailable<\/h1>/);
   assert.match(retry.body, /<a href="">Try again<\/a>/);
+  assert.doesNotMatch(retry.body, /\/profile\/logout/);
+  // A confirmed reader can still sign out on a failed material read with an older site shell.
+  const oldShell = await invoke({
+    ...deps, materials: { objectFor: async () => { throw new Error('Unavailable'); } },
+  }, 'GET', '/profile/materials/webinar', { cookies });
+  assert.equal(oldShell.statusCode, 503);
+  assert.match(oldShell.body, /<form method="post" action="\/profile\/logout">/);
   const brokenLayout = { ...deps, layout: async () => { throw new Error('No valid template'); } };
   const degraded = await invoke(brokenLayout, 'GET', '/profile', { cookies });
   assert.equal(degraded.statusCode, 503);

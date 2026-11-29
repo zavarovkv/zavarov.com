@@ -38,13 +38,14 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
   const requestedLang = event.queryStringParameters?.lang;
   const language = fallback => ['ru', 'en'].includes(requestedLang) ? requestedLang : fallback;
   let pageLang = language('ru');
+  let signedIn = false;
   async function page(status, lang, view, items) {
     responseHeaders['Content-Security-Policy'] = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
     responseHeaders['Content-Type'] = 'text/html; charset=utf-8';
     responseHeaders['Content-Language'] = lang;
     if (method === 'HEAD') return send(status);
     try {
-      return send(status, accountPage(await layout(lang), lang, view, items));
+      return send(status, accountPage(await layout(lang), lang, view, { items, signedIn }));
     } catch {
       console.error('Account page layout unavailable');
       return status === 404 ? send(404) : send(503, unavailableMessage(lang), 'text/plain; charset=utf-8');
@@ -111,6 +112,7 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
     if (read && token && (path === '/profile' || path === '/profile/')) {
       const session = await store.session(token);
       if (session) {
+        signedIn = true;
         pageLang = language(session.lang);
         const items = method === 'GET' ? await materials.list(session.owner, pageLang) : undefined;
         const response = await page(200, pageLang, 'profile', items);
@@ -122,7 +124,10 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
       const id = path.slice('/profile/materials/'.length);
       if (materialIdPattern.test(id)) {
         const session = await store.session(token);
-        if (session) pageLang = language(session.lang);
+        if (session) {
+          signedIn = true;
+          pageLang = language(session.lang);
+        }
         const objectKey = session && await materials.objectFor(session.owner, id);
         if (objectKey) {
           responseHeaders.Location = await sign(objectKey);

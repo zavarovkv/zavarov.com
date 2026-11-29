@@ -20,7 +20,7 @@ test('parallel layout reads share a refresh and a bad revision preserves the las
   now += 60_001;
   response = () => new Response('<html lang="ru"><title>Incomplete</title></html>', { headers: { ETag: 'broken' } });
   assert.equal(await layout('ru'), first);
-  assert.match(first('404'), /<main>404<\/main>/);
+  assert.match(first.blog('404'), /<main>404<\/main>/);
   assert.equal(await layout('ru'), first);
   now += 10_001;
   response = () => new Response(null, { status: 304 });

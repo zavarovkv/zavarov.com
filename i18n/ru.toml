@@ -2,6 +2,10 @@
 
 [consultation_account]
 other = "Личный кабинет"
+[account_short]
+other = "Кабинет"
+[account_logout]
+other = "Выйти"
 
 [account_sign_in]
 other = "Вход в кабинет"

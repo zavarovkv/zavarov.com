@@ -1,0 +1,18 @@
+{{- $lang := .Language.Lang -}}
+<div class="header-container profile-header">
+  <a class="title-avatar-container" href="{{ .Site.Home.RelPermalink }}" aria-label="{{ i18n "back_home" }}">
+    <img class="title-avatar title-avatar-default" src="{{ partial "static-asset-url.html" .Site.Params.avatar }}" width="45" height="45" alt="" decoding="sync">
+    {{- with .Site.Params.avatarHoverSprite }}
+      {{- if and .src (gt (int .frames) 1) }}
+      <span class="title-avatar-motion" aria-hidden="true" style="--avatar-strip: url('{{ partial "static-asset-url.html" .src }}'); --avatar-steps: {{ sub (int .frames) 1 }}"></span>
+      {{- end }}
+    {{- end }}
+  </a>
+  <a class="title title-selected profile-title" href="/profile?lang={{ $lang }}" aria-current="page">
+    <span class="title-text beauty-link-label"><span class="profile-title-full">{{ i18n "consultation_account" }}</span><span class="profile-title-short">{{ i18n "account_short" }}</span></span>
+  </a>
+  <form method="post" action="/profile/logout">
+    <input type="hidden" name="lang" value="{{ $lang }}">
+    <button type="submit" class="profile-exit" aria-label="{{ i18n "account_logout" }}" title="{{ i18n "account_logout" }}">{{ (resources.Get "icons/logout.svg").Content | safeHTML }}</button>
+  </form>
+</div>

@@ -9,6 +9,7 @@
 {{ end }}
 {{ define "header" }}
   {{ partial "header.html" (dict "Site" .Site "IsHome" false "RelPermalink" "/profile") }}
+  <template id="profile-header">{{ partial "profile-header.html" . }}</template>
 {{ end }}
 {{ define "main" }}
   <template id="account-content"></template>

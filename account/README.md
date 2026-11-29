@@ -120,8 +120,10 @@ no response, the form keeps the address and allows a manual retry.
 ## Blog layout
 
 Hugo emits one public design template per language (`account-layout.html`).
-The function loads the template from the public site bucket and applies the
-shared styles, header, footer and local scripts to the private response. Each
+The function loads the template from the public site bucket. Signed-in profiles
+use the blog avatar linking home, a localized profile link and a sign-out
+button that posts to `/profile/logout`. Guest and expired-link pages use the
+blog header. Both share the blog styles, footer and local scripts. Each
 instance revalidates its layout after one minute. Concurrent requests in the
 same language share a refresh. If a refresh fails or returns an incomplete
 template, the instance serves the last valid layout and retries after ten

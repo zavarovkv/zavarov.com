@@ -2,6 +2,10 @@
 
 [consultation_account]
 other = "My account"
+[account_short]
+other = "Account"
+[account_logout]
+other = "Sign out"
 
 [account_sign_in]
 other = "Sign in"

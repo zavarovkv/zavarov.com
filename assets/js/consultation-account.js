@@ -7,21 +7,6 @@
   const mobile = matchMedia('(max-width: 48rem)');
   const entry = document.querySelector('.account-mobile-entry');
   const dialog = document.getElementById('account-login');
-  // In the signed-in profile the two navigation controls point to the current page.
-  if (document.querySelector('main .account-signout')) {
-    for (const control of [trigger, entry]) {
-      if (!control) continue;
-      const link = document.createElement('a');
-      link.href = location.pathname + location.search;
-      link.className = control.className;
-      link.setAttribute('aria-current', 'page');
-      link.setAttribute('aria-label', control.getAttribute('aria-label'));
-      link.title = control.title;
-      link.append(...control.childNodes);
-      (control === trigger ? menu : control).replaceWith(link);
-    }
-    return;
-  }
   const viewport = window.visualViewport;
   const email = form.querySelector('input');
   const signIn = initSignInForm(form, email);

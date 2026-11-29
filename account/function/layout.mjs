@@ -29,10 +29,22 @@ export function prepareLayout(html, lang) {
   if (!notFound) throw new Error('Missing account 404 template');
   const notFoundContent = serialize(notFound.content);
   main.childNodes = main.childNodes.filter(n => n !== notFound);
-  const [before, after, extra] = serialize(document).split(slot);
-  if (after === undefined || extra !== undefined) throw new Error('Missing or duplicate account content slot');
-  return (pageTitle, content = notFoundContent) =>
-    before.replace(titleSlot, () => '<title>' + pageTitle + ' · zavarov.com</title>') + content + after;
+  function compile() {
+    const [before, after, extra] = serialize(document).split(slot);
+    if (after === undefined || extra !== undefined) throw new Error('Missing or duplicate account content slot');
+    return (pageTitle, content = notFoundContent) =>
+      before.replace(titleSlot, () => '<title>' + pageTitle + ' · zavarov.com</title>') + content + after;
+  }
+  const header = body.childNodes.find(n => n.tagName === 'header');
+  const profile = header?.childNodes.find(n => n.tagName === 'template' && attr(n, 'id') === 'profile-header');
+  // The static site and function deploy independently. Older shells only have the blog header.
+  if (!profile) return { blog: compile() };
+  header.childNodes = header.childNodes.filter(n => n !== profile);
+  const blog = compile();
+  if (!profile.content.childNodes.some(n => n.tagName)) throw new Error('Empty profile header');
+  header.childNodes = profile.content.childNodes;
+  body.childNodes = body.childNodes.filter(n => n.tagName !== 'dialog' && attr(n, 'data-account-login') === undefined);
+  return { blog, profile: compile() };
 }
 
 export function siteLayouts(base) {
@@ -44,17 +56,17 @@ export function siteLayouts(base) {
         redirect: 'error', signal: AbortSignal.timeout(5000),
         headers: entry.etag ? { 'If-None-Match': entry.etag } : {},
       });
-      if (response.status !== 304 || !entry.render) {
+      if (response.status !== 304 || !entry.layouts) {
         if (!response.ok) throw new Error('Account layout unavailable');
-        entry.render = prepareLayout(await response.text(), lang);
+        entry.layouts = prepareLayout(await response.text(), lang);
         entry.etag = response.headers.get('etag');
       }
       entry.until = Date.now() + 60_000;
     } catch (error) {
-      if (!entry.render) throw error;
+      if (!entry.layouts) throw error;
       entry.until = Date.now() + 10_000;
     }
-    return entry.render;
+    return entry.layouts;
   }
   return async lang => {
     let entry = cache.get(lang);
@@ -62,7 +74,7 @@ export function siteLayouts(base) {
       entry = {};
       cache.set(lang, entry);
     }
-    if (Date.now() < entry.until) return entry.render;
+    if (Date.now() < entry.until) return entry.layouts;
     entry.pending ??= refresh(lang, entry).finally(() => { entry.pending = undefined; });
     return entry.pending;
   };
