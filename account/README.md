@@ -15,6 +15,26 @@ cannot leave a newly issued link invalid at the time of writing. The cookie is
 host-only, Secure and HttpOnly. Session expiry is checked on every request;
 logout revokes it immediately. All account responses are private and uncached.
 
+## Local checks
+
+CI installs and audits the function's own lockfile and runs all account tests
+against a disposable Moto server before site deployment. To run the same tests
+locally, start the emulator in a separate terminal:
+
+```sh
+docker run --rm -p 127.0.0.1:5187:5000 motoserver/moto:5.1.17
+```
+
+From the repository root:
+
+```sh
+npm ci --prefix account/function
+npm audit --prefix account/function --audit-level=moderate
+ACCOUNT_TEST_DOCAPI=http://127.0.0.1:5187 node --test tests/account-*.test.mjs
+```
+
+The tests create the table from the deployment schema and use a test identity.
+
 ## Provision once in the selected Yandex Cloud folder
 
 1. Create a **serverless YDB database** and copy its *Document API endpoint*
@@ -28,13 +48,15 @@ logout revokes it immediately. All account responses are private and uncached.
    identity `postbox.sender` in the Postbox folder. Leave link tracking off
    for sign-in messages.
 3. Create a **private function**. Give the gateway's separate identity
-   `functions.functionInvoker` on that function. Publish the function version
-   from the repository root:
+   `functions.functionInvoker` on that function. Package the committed function
+   files and their lockfile from the repository root:
 
    ```sh
+   package_dir=$(mktemp -d)
+   git archive --format=zip --output="$package_dir/function.zip" HEAD:account/function
    yc serverless function version create \
      --function-id "$FUNCTION_ID" --runtime nodejs22 --entrypoint index.handler \
-     --source-path account/function --service-account-id "$FUNCTION_SA_ID" \
+     --source-path "$package_dir/function.zip" --service-account-id "$FUNCTION_SA_ID" \
      --environment "DOCUMENT_API_ENDPOINT=$DOCUMENT_API_ENDPOINT,MATERIALS_BUCKET=$MATERIALS_BUCKET,SITE_LAYOUT_ORIGIN=https://storage.yandexcloud.net/$YC_SITE_BUCKET/" \
      --execution-timeout 30s --memory 128m
    ```
@@ -128,9 +150,9 @@ address per line. Keep attendee lists and uploads outside the public repository.
 ```sh
 export MATERIALS_BUCKET=zavarov-com-profile-materials
 yc storage s3 cp ~/Movies/webinar.mp4 "s3://$MATERIALS_BUCKET/webinars/strategy.mp4" --content-type video/mp4
-node account/materials.mjs publish strategy webinars/strategy.mp4 'Вебинар о стратегии' 'Strategy webinar'
-node account/materials.mjs grant strategy ~/Documents/participants.txt
-node account/materials.mjs revoke strategy ~/Documents/withdrawn.txt
+node account/manage-materials.mjs publish strategy webinars/strategy.mp4 'Вебинар о стратегии' 'Strategy webinar'
+node account/manage-materials.mjs grant strategy ~/Documents/participants.txt
+node account/manage-materials.mjs revoke strategy ~/Documents/withdrawn.txt
 ```
 
 Repeat `grant` with just the new attendees. `revoke` affects only the listed

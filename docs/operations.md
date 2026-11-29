@@ -163,11 +163,15 @@ Homepage projects show their GitHub link and stars in a separate compact `beauty
 ```text
 content/                 Russian sources and English translations
 data/                    Shared book records and saved public counters
+account/function/        Private profile, sign-in links and material downloads
+account/deploy/          API Gateway routes and YDB table schema
+account/manage-materials.mjs  Operator CLI for publishing files and managing access
+assets/css/, assets/js/  Account navigation, sign-in form behavior and CV styles
 assets/private-fonts/    Ignored licensed fonts for the optional site profile
 static/                  Images, datasets, and CNAME
 scripts/                 Translation and asset-vendoring scripts
-layouts/                 Search-engine verification and the custom CV
-i18n/                    Category name overrides
+layouts/                 Account form and profile shell, custom CV, consultation price and site hooks
+i18n/                    Account UI strings and category name overrides
 themes/hugo-mini/        Theme submodule
 docs/                    Site content maintenance notes
 tests/                   Site integration and script tests

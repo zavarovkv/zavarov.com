@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { before } from 'node:test';
+import tableSchema from '../account/deploy/table.json' with { type: 'json' };
 import { accountId } from '../account/function/identity.mjs';
-import { materialAdmin, materialStore } from '../account/function/materials.mjs';
+import { materialStore } from '../account/function/materials.mjs';
+import { materialAdmin } from '../account/material-admin.mjs';
 import { handleAccount } from '../account/function/server.mjs';
 import { accountStore, documentAPI, sessionLifetime } from '../account/function/store.mjs';
 
@@ -116,10 +118,21 @@ test('previewing a link is read-only and confirmed sessions open the production 
 
 // Run against a disposable DynamoDB-compatible table, never the production identity table.
 const endpoint = process.env.ACCOUNT_TEST_DOCAPI;
+let call;
+before(async () => {
+  if (!endpoint) return;
+  assert.ok(['localhost', '127.0.0.1'].includes(new URL(endpoint).hostname), 'Use a disposable local database');
+  // Moto uses the credential scope to route localhost requests to DynamoDB.
+  call = documentAPI(endpoint, 'local-test/20200101/us-east-1/dynamodb/aws4_request');
+  try {
+    await call('CreateTable', tableSchema);
+  } catch (error) {
+    if (error.code !== 'ResourceInUseException') throw error;
+  }
+});
+
 test('Document API atomically redeems one link across instances, expires sessions and enforces mail budgets',
   { skip: !endpoint }, async () => {
-    assert.ok(['localhost', '127.0.0.1'].includes(new URL(endpoint).hostname), 'Use a disposable local database');
-    const call = documentAPI(endpoint, 'local-test');
     let now = Math.floor(Date.now() / 1000);
     const store = () => accountStore(call, () => now);
     const email = 'test-' + crypto.randomUUID() + '@example.org';
@@ -148,8 +161,6 @@ test('Document API atomically redeems one link across instances, expires session
 
 test('a link issued while an earlier email is redeemed uses the new account generation',
   { skip: !endpoint }, async () => {
-    assert.ok(['localhost', '127.0.0.1'].includes(new URL(endpoint).hostname));
-    const call = documentAPI(endpoint, 'local-test');
     const store = accountStore(call);
     const email = crypto.randomUUID() + '@example.org';
     const ip = crypto.randomUUID();
@@ -200,8 +211,6 @@ test('webinar links authorize each attendee on every opening and preserve the se
 
 test('one catalog item can be independently granted, renamed and revoked across accounts',
   { skip: !endpoint }, async () => {
-    assert.ok(['localhost', '127.0.0.1'].includes(new URL(endpoint).hostname));
-    const call = documentAPI(endpoint, 'local-test');
     const admin = materialAdmin(call);
     const library = materialStore(call);
     const id = crypto.randomUUID();

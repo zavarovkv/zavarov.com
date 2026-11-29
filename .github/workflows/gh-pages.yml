@@ -11,6 +11,35 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  account:
+    name: Account function
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      moto:
+        image: motoserver/moto@sha256:0361ac8f0cc6687dcf3835da1d60e31cf457fb0d49229d56586f2aa5c510f170 # 5.1.17
+        ports:
+          - 127.0.0.1:5187:5000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: account/function/package-lock.json
+      - name: Install and audit the function package
+        working-directory: account/function
+        run: |
+          npm ci
+          npm audit --audit-level=moderate
+      - name: Test sign-in and material access
+        env:
+          ACCOUNT_TEST_DOCAPI: http://127.0.0.1:5187
+        run: |
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 "$ACCOUNT_TEST_DOCAPI/" --output /dev/null
+          node --test tests/account-*.test.mjs
+
   validate:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -69,6 +98,7 @@ jobs:
         run: npm run test:browser
 
   deploy:
+    needs: account
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
