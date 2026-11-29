@@ -5,19 +5,20 @@ const text = {
 };
 const escape = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
-export function accountPage(lang, view, link) {
+export function accountPage(lang, view, data) {
   const t = text[lang];
   const title = view === 'profile' ? t.title : view === 'confirm' ? t.confirm : t.expired;
   const home = lang === 'en' ? '/en/' : '/';
   let content;
   if (view === 'profile') {
-    content = `<form method="post" action="/profile/logout"><button>${t.logout}</button></form>`;
+    const links = data.items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}">${escape(title)}</a></li>`).join('');
+    content = `${links ? '<ul>' + links + '</ul>' : ''}<form method="post" action="/profile/logout"><button>${t.logout}</button></form>`;
   } else if (view === 'confirm') {
-    content = `<p>${escape(link.email)}</p><form method="post" action="/profile/confirm"><input type="hidden" name="token" value="${escape(link.token)}"><button>${t.confirm}</button></form>`;
+    content = `<p>${escape(data.email)}</p><form method="post" action="/profile/confirm"><input type="hidden" name="token" value="${escape(data.token)}"><button>${t.confirm}</button></form>`;
   } else {
     content = `<p>${t.retry}</p>`;
   }
   return `<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>${title} · zavarov.com</title>
-<style>body{max-width:45rem;margin:clamp(2rem,8vh,6rem) auto;padding:0 1.25rem;font:1.125rem/1.55 system-ui,sans-serif}h1{line-height:1.15}p{overflow-wrap:anywhere}button{font:inherit;cursor:pointer;padding:.25em .75em}</style>
+<style>body{max-width:45rem;margin:clamp(2rem,8vh,6rem) auto;padding:0 1.25rem;font:1.125rem/1.55 system-ui,sans-serif}h1{line-height:1.15}p,li{overflow-wrap:anywhere}li+li{margin-top:.5em}button{font:inherit;cursor:pointer;padding:.25em .75em}</style>
 <main><a href="${home}">${t.home}</a><h1>${title}</h1>${content}</main></html>`;
 }

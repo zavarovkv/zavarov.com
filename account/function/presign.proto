@@ -1,0 +1,19 @@
+// Wire-compatible subset of yandex/cloud/storage/v1/presign_service.proto.
+// https://github.com/yandex-cloud/cloudapi/blob/master/yandex/cloud/storage/v1/presign_service.proto
+syntax = "proto3";
+package yandex.cloud.storage.v1;
+service PresignService {
+  rpc Create (PresignURLsRequest) returns (PresignURLsResponse);
+}
+message PresignURLsRequest {
+  string bucket_name = 1;
+  repeated PresignObjectRequest objects = 3;
+}
+message PresignObjectRequest {
+  int64 expires = 1;
+  string name = 2;
+  string method = 3;
+}
+message PresignURLsResponse {
+  repeated string urls = 1;
+}

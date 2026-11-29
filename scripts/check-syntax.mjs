@@ -13,7 +13,7 @@ function checkFile(file) {
 async function check(directory) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const file = join(directory, entry.name);
-    if (entry.isDirectory()) await check(file);
+    if (entry.isDirectory() && entry.name !== 'node_modules') await check(file);
     else if (entry.isFile() && /\.(?:js|mjs)$/.test(entry.name)) checkFile(file);
   }
 }

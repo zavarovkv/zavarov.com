@@ -1,8 +1,8 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
+import { accountId, hash } from './identity.mjs';
 
 export const sessionLifetime = 30 * 24 * 60 * 60;
 const linkLifetime = 15 * 60;
-const hash = value => createHash('sha256').update(value).digest('hex');
 const newToken = () => randomBytes(32).toString('base64url');
 const string = value => ({ S: value });
 const number = value => ({ N: String(value) });
@@ -43,7 +43,6 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
     return { Put: { TableName: table, Item: { ...key(id), ...fields } } };
   }
   function transact(TransactItems) { return call('TransactWriteItems', { TransactItems }); }
-  const accountId = email => 'account:' + hash(email);
   const generation = async email => Number((await get(accountId(email)))?.generation.N ?? 0);
 
   async function validLink(token) {

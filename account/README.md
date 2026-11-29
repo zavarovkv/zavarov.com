@@ -3,7 +3,7 @@
 Production URL: `https://zavarov.com/profile` (RU and EN). The existing Hugo form
 posts to the same origin. API Gateway sends `/profile` and its child paths to a
 private Node.js 22 function. The function uses its service account's short-lived
-IAM token for YDB Document API and Postbox. It has no npm dependencies.
+IAM token for YDB Document API, Postbox and Object Storage. The function package pins its gRPC client for Object Storage.
 
 Opening an emailed link displays the recipient and a confirmation button. Only
 the confirmation POST redeems the link. YDB atomically consumes it, invalidates
@@ -31,7 +31,7 @@ logout revokes it immediately. All account responses are private and uncached.
    yc serverless function version create \
      --function-id "$FUNCTION_ID" --runtime nodejs22 --entrypoint index.handler \
      --source-path account/function --service-account-id "$FUNCTION_SA_ID" \
-     --environment "DOCUMENT_API_ENDPOINT=$DOCUMENT_API_ENDPOINT" \
+     --environment "DOCUMENT_API_ENDPOINT=$DOCUMENT_API_ENDPOINT,MATERIALS_BUCKET=$MATERIALS_BUCKET" \
      --execution-timeout 30s --memory 128m
    ```
 
@@ -87,12 +87,38 @@ directly. A failed mail request keeps the address available for retry.
 
 ## Consultation files
 
-The first release contains the empty account page. Recordings and prepared
-materials belong in a **separate private Object Storage bucket**. When materials
-are added, store the owner's account ID and object key in YDB. Authorize each
-request against the session, then issue a short-lived signed GET URL. Video and
-downloads go directly from storage to the browser. Anyone holding a signed URL
-can use it until expiry. The public bucket publisher needs no access to this bucket.
+A recording or handout has one catalog entry and one object in the private
+`zavarov-com-profile-materials` bucket. Its audience can be one client or an
+entire webinar. The profile lists only items granted to the signed-in address.
+Granting access works before someone's first sign-in and sends no email.
+
+Upload the file once with your Object Storage client or the Yandex CLI. For MP4
+set the content type to `video/mp4` so the browser can play and seek in the video.
+The bucket has a 10 GiB size cap. Give the function identity read access only
+to this bucket and keep all anonymous access settings off.
+
+Set `DOCUMENT_API_ENDPOINT` to the same endpoint as the function. Use your
+configured operator `yc` identity and a private text file containing one email
+address per line. Keep attendee lists and uploads outside the public repository.
+
+```sh
+export MATERIALS_BUCKET=zavarov-com-profile-materials
+yc storage s3 cp ~/Movies/webinar.mp4 "s3://$MATERIALS_BUCKET/webinars/strategy.mp4" --content-type video/mp4
+node account/materials.mjs publish strategy webinars/strategy.mp4 'Вебинар о стратегии' 'Strategy webinar'
+node account/materials.mjs grant strategy ~/Documents/participants.txt
+node account/materials.mjs revoke strategy ~/Documents/withdrawn.txt
+```
+
+Repeat `grant` with just the new attendees. `revoke` affects only the listed
+addresses. Both operations can be retried. Repeating `publish` with the same
+ID and key updates the title for everyone. Use a new key and ID for a different
+recording. An English title is optional and defaults to the original title.
+
+The stable link `/profile/materials/strategy` checks the session and current
+grant on each opening. Guests and unassigned accounts receive HTTP 404. The
+function obtains a two-hour signed GET URL using its runtime identity. The browser
+reads the private object directly, including byte-range requests for video.
+A previously issued storage URL remains usable until expiry, even after revocation.
 
 [Postbox identity setup](https://yandex.cloud/ru/docs/postbox/quickstart) ·
 [API Gateway custom domains](https://yandex.cloud/ru/docs/api-gateway/operations/api-gw-domains) ·

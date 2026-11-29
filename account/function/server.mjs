@@ -1,10 +1,11 @@
 import { accountPage } from './pages.mjs';
+import { normalizeEmail } from './identity.mjs';
+import { materialIdPattern } from './materials.mjs';
 import { sessionLifetime } from './store.mjs';
 
 const cookieName = '__Host-zavarov-session';
 const cookieSettings = '; Path=/; HttpOnly; Secure; SameSite=Lax';
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
-const emailPattern = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i;
 
 function sessionToken(cookies) {
   const prefix = cookieName + '=';
@@ -13,7 +14,7 @@ function sessionToken(cookies) {
 }
 
 // API Gateway payload format 2.0. Only the gateway identity may invoke this function.
-export async function handleAccount(event, { store, deliver, origin = 'https://zavarov.com' }) {
+export async function handleAccount(event, { store, deliver, materials, sign, origin = 'https://zavarov.com' }) {
   const { method, sourceIp } = event.requestContext.http;
   const path = event.rawPath;
   const headers = new Headers(event.headers);
@@ -51,10 +52,8 @@ export async function handleAccount(event, { store, deliver, origin = 'https://z
       if (type !== 'application/json') return send(415);
       let input;
       try { input = JSON.parse(body); } catch { return send(400); }
-      const email = typeof input?.email === 'string' ? input.email.trim() : '';
-      const [local, domain] = email.split('@');
-      if (email.length > 254 || local.length > 64 || !emailPattern.test(email)) return send(422);
-      const recipient = local + '@' + domain.toLowerCase();
+      const recipient = normalizeEmail(input?.email);
+      if (!recipient) return send(422);
       const lang = input.lang === 'en' ? 'en' : 'ru';
       if (!sourceIp) return send(503);
       const link = await store.issue(recipient, lang, sourceIp);
@@ -94,7 +93,21 @@ export async function handleAccount(event, { store, deliver, origin = 'https://z
       const session = await store.session(token);
       if (session) {
         responseHeaders['X-Account-Session'] = 'active';
-        return send(200, accountPage(session.lang, 'profile'));
+        if (method === 'HEAD') return send(200);
+        const items = await materials.list(session.owner, session.lang);
+        return send(200, accountPage(session.lang, 'profile', { items }));
+      }
+    }
+    if (method === 'GET' && token && path.startsWith('/profile/materials/')) {
+      const id = path.slice('/profile/materials/'.length);
+      if (materialIdPattern.test(id)) {
+        const session = await store.session(token);
+        const objectKey = session && await materials.objectFor(session.owner, id);
+        if (objectKey) {
+          responseHeaders.Location = await sign(objectKey);
+          responseHeaders['Referrer-Policy'] = 'no-referrer';
+          return send(302);
+        }
       }
     }
     return send(404, '<!doctype html><title>404</title><h1>404</h1><a href="/">zavarov.com</a>');

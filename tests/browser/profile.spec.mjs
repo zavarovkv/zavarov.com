@@ -19,7 +19,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
       used = true;
       return session;
     },
-    session: async token => token === session && !loggedOut ? { lang: 'ru' } : null,
+    session: async token => token === session && !loggedOut ? { owner: 'test-owner', lang: 'ru' } : null,
     logout: async token => { loggedOut = token === session; },
   };
   const dir = await mkdtemp(join(tmpdir(), 'zavarov-profile-'));
@@ -44,7 +44,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         requestContext: { http: { method: req.method, sourceIp: req.socket.remoteAddress } },
         rawPath: url.pathname, queryStringParameters: Object.fromEntries(url.searchParams),
         headers: req.headers, body: Buffer.concat(chunks).toString(),
-      }, { store, origin: site });
+      }, { store, materials: { list: async () => [{ id: 'webinar', title: 'Запись вебинара' }] }, origin: site });
       res.writeHead(result.statusCode, result.headers);
       res.end(result.body);
     });
@@ -58,6 +58,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.getByRole('button', { name: 'Подтвердить вход' }).click();
     await expect(page).toHaveURL(site + '/profile');
     await expect(page.getByRole('heading')).toHaveText('Личный кабинет');
+    await expect(page.getByRole('link', { name: 'Запись вебинара' })).toHaveAttribute('href', '/profile/materials/webinar');
     const cookie = (await context.cookies(site)).find(c => c.name === '__Host-zavarov-session');
     const remainingDays = (cookie.expires - Date.now() / 1000) / 86_400;
     expect(remainingDays).toBeCloseTo(30, 2);

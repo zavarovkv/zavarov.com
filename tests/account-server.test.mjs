@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { accountId } from '../account/function/identity.mjs';
+import { materialAdmin, materialStore } from '../account/function/materials.mjs';
 import { handleAccount } from '../account/function/server.mjs';
 import { accountStore, documentAPI, sessionLifetime } from '../account/function/store.mjs';
 
@@ -53,9 +55,9 @@ test('previewing a link is read-only and confirmed sessions open the production 
   const deps = { store: {
     link: async () => ({ email: 'user@example.org', lang: 'en' }),
     redeem: async () => { redeemed++; return redeemed === 1 ? token : null; },
-    session: async id => id === token && !signedOut ? { lang: 'en' } : null,
+    session: async id => id === token && !signedOut ? { owner: 'test-owner', lang: 'en' } : null,
     logout: async () => { signedOut = true; },
-  } };
+  }, materials: { list: async () => [] } };
   const path = '/profile/confirm?t=' + token;
   assert.match((await invoke(deps, 'GET', path)).body, /Confirm sign-in/);
   assert.equal((await invoke(deps, 'HEAD', path)).body, '');
@@ -102,4 +104,59 @@ test('Document API atomically redeems one link across instances, expires session
     assert.ok(await store().issue(email, 'en', ip));
     now += sessionLifetime;
     assert.equal(await store().session(sessions[0]), null);
+  });
+
+test('webinar links authorize each attendee on every opening and preserve the session', async () => {
+  const sessions = ['a', 'b', 'c'].map(c => c.repeat(43));
+  const attendees = new Set(sessions.slice(0, 2));
+  const deps = {
+    store: { session: async owner => sessions.includes(owner) && { owner, lang: 'ru' } },
+    materials: {
+      list: async owner => attendees.has(owner) ? [{ id: 'strategy', title: 'Стратегия <2026>' }] : [],
+      objectFor: async (owner, id) => attendees.has(owner) && id === 'strategy' ? 'webinars/strategy.mp4' : null,
+    },
+    sign: async key => { assert.equal(key, 'webinars/strategy.mp4'); return 'https://storage.example/signed'; },
+  };
+  const open = (path, token) => invoke(deps, 'GET', path, { cookies: token ? ['__Host-zavarov-session=' + token] : [] });
+  const path = '/profile/materials/strategy';
+  for (const member of attendees) {
+    assert.match((await open('/profile', member)).body, /Стратегия &lt;2026&gt;/);
+    const result = await open(path, member);
+    assert.equal(result.statusCode, 302);
+    assert.equal(result.headers.Location, 'https://storage.example/signed');
+    assert.equal(result.headers['Cache-Control'], 'private, no-store');
+    assert.equal(result.headers['Set-Cookie'], undefined);
+  }
+  attendees.delete(sessions[0]);
+  for (const token of [sessions[0], sessions[2], undefined]) {
+    const response = await open(path, token);
+    assert.equal(response.statusCode, 404);
+    assert.equal(response.headers.Location, undefined);
+    assert.doesNotMatch((await open('/profile', token)).body, /Стратегия/);
+  }
+  assert.equal((await open(path, sessions[1])).statusCode, 302);
+});
+
+test('one catalog item can be independently granted, renamed and revoked across accounts',
+  { skip: !endpoint }, async () => {
+    assert.ok(['localhost', '127.0.0.1'].includes(new URL(endpoint).hostname));
+    const call = documentAPI(endpoint, 'local-test');
+    const admin = materialAdmin(call);
+    const library = materialStore(call);
+    const id = crypto.randomUUID();
+    const a = accountId(id + 'a@example.org');
+    const b = accountId(id + 'b@example.org');
+    const item = { id, objectKey: id + '.mp4', title: 'Запись', titleEn: 'Recording' };
+    await assert.rejects(admin.changeAccess(id, a, true));
+    await admin.publish(item);
+    for (const owner of [a, b, a]) await admin.changeAccess(id, owner, true);
+    assert.deepEqual(await library.list(a, 'en'), [{ id, title: 'Recording' }]);
+    assert.deepEqual(await library.list(b, 'ru'), [{ id, title: 'Запись' }]);
+    await assert.rejects(admin.publish({ ...item, objectKey: 'unrelated.mp4' }));
+    await admin.publish({ ...item, title: 'Вебинар', titleEn: undefined });
+    assert.deepEqual(await library.list(b, 'en'), [{ id, title: 'Вебинар' }]);
+    for (let i = 0; i < 2; i++) await admin.changeAccess(id, a, false);
+    assert.deepEqual(await library.list(a, 'ru'), []);
+    assert.equal(await library.objectFor(a, id), null);
+    assert.equal(await library.objectFor(b, id), item.objectKey);
   });
