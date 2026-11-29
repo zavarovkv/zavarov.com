@@ -390,16 +390,31 @@ test.describe('touch submission', () => {
   }
 });
 
-test('opening the account with an existing session goes directly to /profile', async ({ page }) => {
-  await page.route('**/profile', route => route.fulfill({
-    status: 200, contentType: 'text/html; charset=utf-8', headers: { 'X-Account-Session': 'active' },
-    body: route.request().method() === 'HEAD' ? '' : '<meta charset="utf-8"><h1>Личный кабинет</h1>',
-  }));
-  await page.goto('/consultation/');
-  await page.locator('.account-toggle').click();
-  await expect(page).toHaveURL(/\/profile$/);
-  await expect(page.getByRole('heading')).toHaveText('Личный кабинет');
-});
+for (const mobile of [false, true]) {
+  test(`signed-in ${mobile ? 'mobile' : 'desktop'} account navigation never opens the sign-in form`, async ({ page }) => {
+    let respond;
+    const pending = new Promise(resolve => { respond = resolve; });
+    await page.route(url => url.pathname === '/profile', async route => {
+      if (route.request().method() === 'HEAD') {
+        await pending;
+        await route.fulfill({ status: 200, headers: { 'X-Account-Session': 'active' } });
+      } else {
+        await route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Account</h1>' });
+      }
+    });
+    if (mobile) await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(mobile ? '/en/consultation/' : '/consultation/');
+    if (mobile) await page.locator('.mobile-menu-toggle').click();
+    const check = page.waitForRequest(req => req.method() === 'HEAD' && new URL(req.url()).pathname === '/profile');
+    await page.locator(mobile ? '.account-mobile-entry' : '.account-toggle').click();
+    await check;
+    await expect(page.locator('.account-menu')).toHaveJSProperty('open', false);
+    await expect(page.locator('#account-login')).toHaveJSProperty('open', false);
+    respond();
+    await expect(page).toHaveURL(mobile ? /\/profile\?lang=en$/ : /\/profile$/);
+    await expect(page.getByRole('heading')).toHaveText('Account');
+  });
+}
 
 test('failed mail delivery keeps the address and permits another attempt', async ({ page }) => {
   await page.route('**/profile/link', route => route.fulfill({ status: 503 }), { times: 1 });

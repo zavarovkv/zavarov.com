@@ -84,8 +84,9 @@ Keep the previous Pages deployment available for rollback.
 Verify a Hugo article, Pagefind search, a large CSV download and a missing page.
 Check that a guest gets HTTP 404 at both `/profile` and `/profile/`. On the
 canonical origin, open a sign-in email link, revisit the cabinet,
-sign out, and confirm the same link is spent. The form opens an existing session
-directly. A failed mail request keeps the address available for retry.
+sign out, and confirm the same link is spent. When the desktop icon or mobile
+menu entry is activated, it checks the session before opening the profile or
+the sign-in form. A failed mail request keeps the address available for retry.
 
 ## Blog layout
 

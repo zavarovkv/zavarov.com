@@ -122,11 +122,15 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await context.close();
     context = await launch();
     page = await context.newPage();
-    expect((await page.goto(site + '/profile')).status()).toBe(200);
+    await page.goto(site + '/consultation/');
+    await page.locator('.account-toggle').click();
+    await expect(page).toHaveURL(site + '/profile');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Личный кабинет');
     await page.getByRole('button', { name: 'Выйти' }).click();
     await expect(page).toHaveURL(site + '/');
     expect((await page.goto(site + '/profile')).status()).toBe(404);
+    await page.locator('.account-toggle').click();
+    await expect(page.locator('.account-form input')).toBeVisible();
   } finally {
     await context?.close();
     if (server?.listening) {

@@ -34,18 +34,29 @@
   let delivery;
   let sessionCheck;
 
-  async function openExistingProfile() {
+  function cancelSessionCheck() {
     sessionCheck?.abort();
+    sessionCheck = undefined;
+  }
+
+  async function openAccount(showSignIn) {
+    if (sessionCheck) return;
     const check = new AbortController();
     sessionCheck = check;
+    const timeout = setTimeout(() => check.abort(), 5000);
+    let active = false;
     try {
       const response = await fetch('/profile', { method: 'HEAD', cache: 'no-store', signal: check.signal });
-      if (!check.signal.aborted && response.status === 200 && response.headers.get('X-Account-Session') === 'active') {
-        location.assign('/profile');
-      }
+      active = response.status === 200 && response.headers.get('X-Account-Session') === 'active';
     } catch {
-      // The sign-in form remains available when the session check cannot finish.
+      // Guests can still open the form if the session check is unavailable.
+    } finally {
+      clearTimeout(timeout);
     }
+    if (sessionCheck !== check) return;
+    sessionCheck = undefined;
+    if (active) location.assign(form.dataset.lang === 'en' ? '/profile?lang=en' : '/profile');
+    else showSignIn();
   }
 
   function setButtonState(state) {
@@ -64,7 +75,6 @@
   }
 
   function resetForm() {
-    sessionCheck?.abort();
     form.reset();
     resetFeedback();
     lastFormFocus = email;
@@ -151,7 +161,6 @@
       menu.open = false;
       dialogBody.append(form);
       dialog.showModal();
-      openExistingProfile();
       restoreFormFocus(focusTarget);
       sizeDialog();
       viewport?.addEventListener('resize', sizeDialog);
@@ -159,8 +168,10 @@
     }
 
     entry.addEventListener('click', () => {
-      document.dispatchEvent(new Event('hugo-mini:close-menu'));
-      openMobile(email);
+      openAccount(() => {
+        document.dispatchEvent(new Event('hugo-mini:close-menu'));
+        openMobile(email);
+      });
     });
     dialog.querySelector('.search-close').addEventListener('click', () => dialog.close());
     dialog.addEventListener('close', () => {
@@ -188,17 +199,23 @@
     entry.hidden = false;
   }
 
+  trigger.addEventListener('click', event => {
+    if (menu.open) return;
+    event.preventDefault();
+    openAccount(() => { menu.open = true; });
+  });
+  mobile.addEventListener('change', cancelSessionCheck);
+  window.addEventListener('pagehide', cancelSessionCheck);
+  document.addEventListener('hugo-mini:close-menu', cancelSessionCheck);
   menu.addEventListener('toggle', () => {
     if (!menu.contains(form)) return;
     if (!menu.open) resetForm();
-    else {
-      openExistingProfile();
-      if (!form.contains(document.activeElement)) email.focus({ preventScroll: true });
-    }
+    else if (!form.contains(document.activeElement)) email.focus({ preventScroll: true });
   });
 
   // Safari can leave focus on the body after a pointer click on the submit button.
   document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') cancelSessionCheck();
     if (!menu.open || event.isComposing) return;
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -218,6 +235,7 @@
     if (articleKey || searchKey) event.preventDefault();
   }, true);
   function dismissOutside(event) {
+    if (sessionCheck && !menu.contains(event.target) && !entry?.contains(event.target)) cancelSessionCheck();
     if (menu.open && !menu.contains(event.target)) menu.open = false;
   }
   document.addEventListener('pointerdown', dismissOutside);
