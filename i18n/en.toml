@@ -19,6 +19,10 @@ other = "Link sent"
 other = "Resend link"
 [account_email_invalid]
 other = "Invalid email format"
+[account_unavailable]
+other = "Could not send the email. Please try again."
+[account_rate_limit]
+other = "Too many requests. Please try again later."
 [account_link_sent]
 other = "A link to your personal page has been sent to {email}."
 [account_link_resent]

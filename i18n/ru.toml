@@ -19,6 +19,10 @@ other = "Ссылка отправлена"
 other = "Отправить ссылку еще раз"
 [account_email_invalid]
 other = "Неверный формат почты"
+[account_unavailable]
+other = "Не удалось отправить письмо. Попробуйте еще раз."
+[account_rate_limit]
+other = "Слишком много запросов. Попробуйте позже."
 [account_link_sent]
 other = "По адресу {email} отправлена ссылка на вашу личную страницу."
 [account_link_resent]

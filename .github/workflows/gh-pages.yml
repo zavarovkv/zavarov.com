@@ -220,3 +220,17 @@ jobs:
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./public
+
+      - name: Publish Hugo output to the Yandex site bucket
+        if: vars.YC_SITE_BUCKET != ''
+        env:
+          SITE_BUCKET: ${{ vars.YC_SITE_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.YC_SITE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.YC_SITE_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ru-central1
+        run: |
+          set -euo pipefail
+          # Publish assets before HTML that references them. This credential is
+          # restricted to the dedicated public site bucket.
+          aws --endpoint-url=https://storage.yandexcloud.net s3 sync public/ "s3://$SITE_BUCKET/" --exclude '*.html' --no-follow-symlinks --only-show-errors
+          aws --endpoint-url=https://storage.yandexcloud.net s3 sync public/ "s3://$SITE_BUCKET/" --delete --no-follow-symlinks --only-show-errors

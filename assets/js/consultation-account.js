@@ -17,6 +17,22 @@
   const viewport = window.visualViewport;
   let lastFormFocus = email;
   let timer;
+  let delivery;
+  let sessionCheck;
+
+  async function openExistingProfile() {
+    sessionCheck?.abort();
+    const check = new AbortController();
+    sessionCheck = check;
+    try {
+      const response = await fetch('/profile', { method: 'HEAD', cache: 'no-store', signal: check.signal });
+      if (!check.signal.aborted && response.status === 200 && response.headers.get('X-Account-Session') === 'active') {
+        location.assign('/profile');
+      }
+    } catch {
+      // The sign-in form remains available when the session check cannot finish.
+    }
+  }
 
   function setButtonState(state) {
     button.dataset.state = state;
@@ -24,7 +40,8 @@
     button.setAttribute('aria-disabled', String(state === 'sending' || state === 'sent'));
   }
 
-  function resetPreview(message = hint) {
+  function resetFeedback(message = hint) {
+    delivery?.abort();
     clearTimeout(timer);
     setButtonState('ready');
     email.removeAttribute('aria-invalid');
@@ -33,8 +50,9 @@
   }
 
   function resetForm() {
+    sessionCheck?.abort();
     form.reset();
-    resetPreview();
+    resetFeedback();
     lastFormFocus = email;
   }
 
@@ -57,13 +75,13 @@
   feedbackSize.observe(messageText);
 
   form.addEventListener('focusin', event => { lastFormFocus = event.target; });
-  email.addEventListener('input', () => resetPreview());
+  email.addEventListener('input', () => resetFeedback());
 
-  form.addEventListener('submit', event => {
+  form.addEventListener('submit', async event => {
     event.preventDefault();
     if (button.getAttribute('aria-disabled') === 'true') return;
     if (!email.validity.valid) {
-      resetPreview(feedback.dataset.invalid);
+      resetFeedback(feedback.dataset.invalid);
       email.setAttribute('aria-invalid', 'true');
       email.focus();
       return;
@@ -71,8 +89,22 @@
     const message = button.dataset.state === 'resend' ? feedback.dataset.resent : feedback.dataset.confirmation;
     const recipient = email.value;
     setButtonState('sending');
-    // Simulate delivery locally until the blog has a sign-in service.
-    timer = setTimeout(() => {
+    const request = new AbortController();
+    delivery = request;
+    try {
+      const response = await fetch('/profile/link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: recipient, lang: form.dataset.lang }),
+        signal: request.signal,
+      });
+      if (request.signal.aborted) return;
+      if (response.status !== 202) {
+        const message = response.status === 429 ? feedback.dataset.limited : feedback.dataset.unavailable;
+        resetFeedback(response.status === 422 ? feedback.dataset.invalid : message);
+        if (response.status === 422) email.setAttribute('aria-invalid', 'true');
+        return;
+      }
       const [before, after] = message.split('{email}');
       const address = document.createElement('strong');
       address.textContent = recipient;
@@ -80,7 +112,11 @@
       feedback.scrollTop = 0;
       setButtonState('sent');
       timer = setTimeout(() => setButtonState('resend'), 2000);
-    }, 350);
+    } catch {
+      if (!request.signal.aborted) resetFeedback(feedback.dataset.unavailable);
+    } finally {
+      if (delivery === request) delivery = undefined;
+    }
   });
 
   function sizeDialog() {
@@ -101,6 +137,7 @@
       menu.open = false;
       dialogBody.append(form);
       dialog.showModal();
+      openExistingProfile();
       restoreFormFocus(focusTarget);
       sizeDialog();
       viewport?.addEventListener('resize', sizeDialog);
@@ -140,7 +177,10 @@
   menu.addEventListener('toggle', () => {
     if (!menu.contains(form)) return;
     if (!menu.open) resetForm();
-    else if (!form.contains(document.activeElement)) email.focus({ preventScroll: true });
+    else {
+      openExistingProfile();
+      if (!form.contains(document.activeElement)) email.focus({ preventScroll: true });
+    }
   });
 
   // Safari can leave focus on the body after a pointer click on the submit button.

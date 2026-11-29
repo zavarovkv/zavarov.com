@@ -1,7 +1,7 @@
-<form class="account-form" method="dialog" novalidate aria-label="{{ i18n "account_sign_in" }}" data-pagefind-ignore="all">
+<form class="account-form" method="post" action="/profile/link" data-lang="{{ .Site.Language.Lang }}" novalidate aria-label="{{ i18n "account_sign_in" }}" data-pagefind-ignore="all">
   <strong class="account-form-heading">{{ i18n "account_sign_in" }}</strong>
   <div class="account-field">
-    <input type="email" aria-label="{{ i18n "account_email" }}" aria-describedby="account-email-feedback" placeholder="{{ i18n "account_email" }}" autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="go" required>
+    <input type="email" aria-label="{{ i18n "account_email" }}" aria-describedby="account-email-feedback" placeholder="{{ i18n "account_email" }}" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="go" required>
     <button type="submit" aria-label="{{ i18n "account_continue" }}" data-state="ready" data-sending="{{ i18n "account_sending" }}" data-sent="{{ i18n "account_sent" }}" data-resend="{{ i18n "account_resend" }}">
       <svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">
         <path class="account-arrow" d="M4 12h15m-7-7 7 7-7 7"/>
@@ -11,5 +11,5 @@
       </svg>
     </button>
   </div>
-  <p class="account-feedback" id="account-email-feedback" role="status" data-invalid="{{ i18n "account_email_invalid" }}" data-confirmation="{{ i18n "account_link_sent" }}" data-resent="{{ i18n "account_link_resent" }}"><span>{{ i18n "account_hint" }}</span></p>
+  <p class="account-feedback" id="account-email-feedback" role="status" data-invalid="{{ i18n "account_email_invalid" }}" data-unavailable="{{ i18n "account_unavailable" }}" data-limited="{{ i18n "account_rate_limit" }}" data-confirmation="{{ i18n "account_link_sent" }}" data-resent="{{ i18n "account_link_resent" }}"><span>{{ i18n "account_hint" }}</span></p>
 </form>

@@ -1,12 +1,16 @@
 import { test, expect } from './site-test.mjs';
 
+test.beforeEach(async ({ page }) => {
+  await page.route('**/profile/link', route => route.fulfill({ status: 202 }));
+});
+
 // A dollar sign is valid in an email address and must be echoed literally.
 const address = 'reader$&+notes@example.org';
 for (const [path, title, emailLabel, errorMessage, confirmationMessage, resendLabel, resentMessage] of [
   ['/consultation/', 'Личный кабинет', 'Электронная почта', 'Неверный формат почты', `По адресу ${address} отправлена ссылка на вашу личную страницу.`, 'Отправить ссылку еще раз', `По адресу ${address} повторно отправлена ссылка на вашу личную страницу.`],
   ['/en/consultation/', 'My account', 'Email address', 'Invalid email format', `A link to your personal page has been sent to ${address}.`, 'Resend link', `A link to your personal page has been sent again to ${address}.`],
 ]) {
-  test(`the account form stays anchored without validation popups or delivery at ${path}`, async ({ page }) => {
+  test(`the account form stays anchored and requests a localized sign-in link at ${path}`, async ({ page }) => {
     await page.goto(path);
     const trigger = page.getByLabel(title, { exact: true });
     const form = page.locator('.account-form');
@@ -94,7 +98,10 @@ for (const [path, title, emailLabel, errorMessage, confirmationMessage, resendLa
     await email.press('Enter');
     await expect(feedback).toContainText('updated@example.org');
     await expect(form).not.toHaveAttribute('data-invalid-event');
-    expect(requests.filter(request => request.isNavigationRequest() || ['xhr', 'fetch'].includes(request.resourceType()))).toHaveLength(0);
+    expect(requests.filter(request => request.isNavigationRequest())).toHaveLength(0);
+    const deliveries = requests.filter(request => request.url().endsWith('/profile/link'));
+    expect(deliveries.map(request => request.postDataJSON())).toEqual([address, address, 'updated@example.org']
+      .map(email => ({ email, lang: path.startsWith('/en/') ? 'en' : 'ru' })));
     expect(page.url()).toBe(url);
     await page.keyboard.press('Escape');
     await expect(form).toBeHidden();
@@ -364,11 +371,15 @@ test.describe('touch submission', () => {
         await expect(button.locator(icon)).toHaveCSS('stroke', ink);
       };
       await expectIcon('.account-arrow');
+      let pending;
+      await page.route('**/profile/link', route => { pending = route; });
       await page.clock.pauseAt(60000);
       for (const confirmation of ['отправлена ссылка', 'повторно отправлена ссылка']) {
         await button.tap();
         await expectIcon('.account-spinner');
-        await page.clock.fastForward(500);
+        await expect.poll(() => Boolean(pending)).toBe(true);
+        await pending.fulfill({ status: 202 });
+        pending = undefined;
         await expectIcon('.account-check');
         await expect(form.getByRole('status')).toContainText(confirmation);
         await page.clock.fastForward(2000);
@@ -377,4 +388,28 @@ test.describe('touch submission', () => {
       }
     });
   }
+});
+
+test('opening the account with an existing session goes directly to /profile', async ({ page }) => {
+  await page.route('**/profile', route => route.fulfill({
+    status: 200, contentType: 'text/html; charset=utf-8', headers: { 'X-Account-Session': 'active' },
+    body: route.request().method() === 'HEAD' ? '' : '<meta charset="utf-8"><h1>Личный кабинет</h1>',
+  }));
+  await page.goto('/consultation/');
+  await page.locator('.account-toggle').click();
+  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page.getByRole('heading')).toHaveText('Личный кабинет');
+});
+
+test('failed mail delivery keeps the address and permits another attempt', async ({ page }) => {
+  await page.route('**/profile/link', route => route.fulfill({ status: 503 }), { times: 1 });
+  await page.goto('/consultation/');
+  await page.locator('.account-toggle').click();
+  const email = page.locator('.account-form input');
+  await email.fill(address);
+  await email.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Не удалось отправить письмо. Попробуйте еще раз.');
+  await expect(email).toHaveValue(address);
+  await page.locator('.account-form button').click();
+  await expect(page.getByRole('status')).toContainText('отправлена ссылка');
 });

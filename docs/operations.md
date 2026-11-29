@@ -31,13 +31,14 @@ the committed Russian and English pages does not require an API key.
 
 ## Consultation account
 
-The blog owns the sign-in form and reserves `https://zavarov.com/profile` for both languages.
-The form currently simulates email delivery. Direct requests to `/profile` and `/profile/` return HTTP 404 on GitHub Pages.
+Both languages use `https://zavarov.com/profile`. A Yandex Cloud Function sends a
+15-minute sign-in link from `info@zavarov.com` through Postbox. The recipient
+confirms the address before the function creates a 30-day session. Guests receive
+HTTP 404. The first release opens an empty profile with a sign-out action.
 
-When sign-in goes live, the server must validate the session before serving the profile.
-Missing, expired and revoked sessions receive the ordinary 404 response. A valid session
-opens only that person's consultations. Keep records, recordings and downloads in private
-storage. The deployment check rejects static files at the profile route.
+Hugo publishes the form. The site check rejects static profile files. YDB stores
+link and session hashes, rate limits and account identities. Deployment,
+verification and storage boundaries are in [the account guide](../account/README.md).
 
 ## Search
 
@@ -200,7 +201,9 @@ The theme's standalone KaTeX remains at 0.18.2. Details and the regression check
 
 ## Deployment
 
-Pushes to `main` are deployed to GitHub Pages through [GitHub Actions](../.github/workflows/gh-pages.yml).
+Pushes to `main` publish the checked Hugo build to the Yandex Object Storage
+bucket behind `zavarov.com` and to GitHub Pages as a fallback. The private
+account function is deployed separately using the [account guide](../account/README.md).
 
 All external actions are pinned to reviewed commit SHAs and use the Node.js 24
 action runtime. Site scripts continue to run on Node.js 22. Checkout credentials

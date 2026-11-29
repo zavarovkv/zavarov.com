@@ -22,6 +22,7 @@ for (const project of [root, join(root, "themes/hugo-mini")]) {
   await check(join(project, "scripts"));
   await check(join(project, "tests"));
 }
+await check(join(root, "account"));
 await check(join(root, "assets"));
 await check(join(root, "themes/hugo-mini/assets/js"));
 console.log(`JavaScript syntax check passed (${count} files).`);
