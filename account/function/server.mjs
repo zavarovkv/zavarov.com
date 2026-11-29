@@ -1,4 +1,4 @@
-import { accountPage } from './pages.mjs';
+import { accountPage, enterPage, enterScriptSource } from './pages.mjs';
 import { normalizeEmail } from './identity.mjs';
 import { materialIdPattern } from './materials.mjs';
 import { sessionLifetime } from './store.mjs';
@@ -14,7 +14,7 @@ function sessionToken(cookies) {
 }
 
 // API Gateway payload format 2.0. Only the gateway identity may invoke this function.
-export async function handleAccount(event, { store, deliver, materials, sign, origin = 'https://zavarov.com' }) {
+export async function handleAccount(event, { store, deliver, materials, sign, layout, origin = 'https://zavarov.com' }) {
   const { method, sourceIp } = event.requestContext.http;
   const path = event.rawPath;
   const headers = new Headers(event.headers);
@@ -33,6 +33,12 @@ export async function handleAccount(event, { store, deliver, materials, sign, or
     responseHeaders.Location = location;
     responseHeaders['Set-Cookie'] = cookieName + '=' + session + cookieSettings + '; Max-Age=' + (session ? sessionLifetime : 0);
     return send(303);
+  }
+  const requestedLang = event.queryStringParameters?.lang;
+  const language = fallback => ['ru', 'en'].includes(requestedLang) ? requestedLang : fallback;
+  async function page(status, lang, view, items) {
+    responseHeaders['Content-Security-Policy'] = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+    return send(status, accountPage(await layout(lang), lang, view, items));
   }
   const read = method === 'GET' || method === 'HEAD';
   const post = method === 'POST';
@@ -78,24 +84,29 @@ export async function handleAccount(event, { store, deliver, materials, sign, or
           if (session) return redirect('/profile', session);
         } else {
           const link = await store.link(linkToken);
-          if (link) return send(200, accountPage(link.lang, 'confirm', { email: link.email, token: linkToken }));
+          if (link) {
+            responseHeaders['Content-Security-Policy'] += '; script-src ' + enterScriptSource;
+            return send(200, enterPage(link.lang, linkToken));
+          }
         }
       }
       const lang = /^en\b/i.test(headers.get('accept-language') ?? '') ? 'en' : 'ru';
-      return send(410, accountPage(lang, 'expired'));
+      return await page(410, language(lang), 'expired');
     }
     if (post && path === '/profile/logout') {
       const session = token && await store.session(token);
       if (token) await store.logout(token);
-      return redirect(session?.lang === 'en' ? '/en/' : '/');
+      const lang = new URLSearchParams(body).get('lang') ?? session?.lang;
+      return redirect(lang === 'en' ? '/en/' : '/');
     }
     if (read && token && (path === '/profile' || path === '/profile/')) {
       const session = await store.session(token);
       if (session) {
         responseHeaders['X-Account-Session'] = 'active';
         if (method === 'HEAD') return send(200);
-        const items = await materials.list(session.owner, session.lang);
-        return send(200, accountPage(session.lang, 'profile', { items }));
+        const lang = language(session.lang);
+        const items = await materials.list(session.owner, lang);
+        return await page(200, lang, 'profile', items);
       }
     }
     if (method === 'GET' && token && path.startsWith('/profile/materials/')) {

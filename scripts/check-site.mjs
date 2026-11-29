@@ -138,6 +138,9 @@ export async function checkSite({ root = resolve(dirname(fileURLToPath(import.me
         report(`${name}: local URL is outside the site base path: ${link}`);
         continue;
       }
+      // The account shell switches language on the authenticated gateway route.
+      if (/(?:^|\/)account-layout\.html$/.test(name) && pathname === basePath + "profile" &&
+          ["?lang=ru", "?lang=en"].includes(url.search)) continue;
       let target = resolve(publicDir, pathname.slice(basePath.length));
       const targetPath = relative(publicDir, target);
       if (targetPath === ".." || targetPath.startsWith(".." + sep)) {

@@ -1,0 +1,21 @@
+{{/* Public design template. The function fills the main region only after authorization. */}}
+{{ define "title" }}zavarov.com{{ end }}
+{{ define "bodyClass" }}reading-layout{{ end }}
+{{ define "head" }}
+  <meta name="robots" content="noindex,nofollow">
+  {{- with resources.Get "js/theme-init.js" | minify | fingerprint "sha256" }}
+  <script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" data-account-preferences></script>
+  {{- end }}
+{{ end }}
+{{ define "header" }}
+  {{ partial "header.html" (dict "Site" .Site "IsHome" false "RelPermalink" "/profile") }}
+{{ end }}
+{{ define "main" }}<template id="account-content"></template>{{ end }}
+{{ define "footer" }}
+  {{- $translations := slice -}}
+  {{- range .Translations -}}
+    {{- $translations = $translations | append (dict "Language" .Language "Permalink" (printf "/profile?lang=%s" .Language.Lang)) -}}
+  {{- end -}}
+  {{- $page := dict "Site" .Site "Sites" .Sites "Language" .Language "Permalink" "/profile" "Translations" $translations -}}
+  {{ partial "footer.html" $page }}
+{{ end }}

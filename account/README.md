@@ -5,8 +5,10 @@ posts to the same origin. API Gateway sends `/profile` and its child paths to a
 private Node.js 22 function. The function uses its service account's short-lived
 IAM token for YDB Document API, Postbox and Object Storage. The function package pins its gRPC client for Object Storage.
 
-Opening an emailed link displays the recipient and a confirmation button. Only
-the confirmation POST redeems the link. YDB atomically consumes it, invalidates
+Opening an emailed link signs the user in and opens the profile. GET and HEAD
+are read-only so ordinary email link previews preserve the token. A visible
+browser tab submits a same-origin POST automatically. A button is available
+when JavaScript is disabled. YDB atomically consumes it, invalidates
 other outstanding links for the address and creates a session. The cookie is
 host-only, Secure and HttpOnly. Session expiry is checked on every request;
 logout revokes it immediately. All account responses are private and uncached.
@@ -31,7 +33,7 @@ logout revokes it immediately. All account responses are private and uncached.
    yc serverless function version create \
      --function-id "$FUNCTION_ID" --runtime nodejs22 --entrypoint index.handler \
      --source-path account/function --service-account-id "$FUNCTION_SA_ID" \
-     --environment "DOCUMENT_API_ENDPOINT=$DOCUMENT_API_ENDPOINT,MATERIALS_BUCKET=$MATERIALS_BUCKET" \
+     --environment "DOCUMENT_API_ENDPOINT=$DOCUMENT_API_ENDPOINT,MATERIALS_BUCKET=$MATERIALS_BUCKET,SITE_LAYOUT_ORIGIN=https://storage.yandexcloud.net/$YC_SITE_BUCKET/" \
      --execution-timeout 30s --memory 128m
    ```
 
@@ -81,9 +83,19 @@ Keep the previous Pages deployment available for rollback.
 
 Verify a Hugo article, Pagefind search, a large CSV download and a missing page.
 Check that a guest gets HTTP 404 at both `/profile` and `/profile/`. On the
-canonical origin, request one login email, confirm it, open the cabinet again,
+canonical origin, open a sign-in email link, revisit the cabinet,
 sign out, and confirm the same link is spent. The form opens an existing session
 directly. A failed mail request keeps the address available for retry.
+
+## Blog layout
+
+Hugo emits one public design template per language (`account-layout.html`).
+The function loads the template from the public site bucket and applies the
+shared styles, header, footer and local scripts to the private response. Each
+instance revalidates its layout after one minute. Material lists and session
+data are rendered per request and stay outside the public build. The profile
+and expired-link pages omit analytics. The footer switches language via
+`/profile?lang=en` or `/profile?lang=ru`.
 
 ## Consultation files
 

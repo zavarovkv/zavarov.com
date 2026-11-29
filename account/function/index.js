@@ -11,6 +11,7 @@ exports.handler = async function handler(event, context) {
   return handleAccount(event, {
     store: accountStore(call),
     materials: materialStore(call),
+    layout: async lang => (await import('./layout.mjs')).getSiteLayout(lang),
     sign: async objectKey => {
       const { signMaterial } = await import('./storage.mjs');
       return signMaterial(process.env.MATERIALS_BUCKET, objectKey, iamToken);

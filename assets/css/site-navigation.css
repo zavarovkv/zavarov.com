@@ -26,7 +26,9 @@
 }
 
 .account-toggle::-webkit-details-marker { display: none; }
-.account-menu[open] > .account-toggle { color: var(--color-accent); }
+.account-menu[open] > .account-toggle,
+.main-nav .account-toggle[aria-current],
+.main-nav .account-mobile-entry[aria-current] { color: var(--color-accent); }
 
 @media screen and (width > 48rem) {
   :root {
@@ -240,3 +242,17 @@ html:has(.account-dialog[open]) { overflow: hidden; }
   .account-feedback { block-size: 4lh; }
   [data-theme="dark"] .account-feedback { line-height: 1.25rem; }
 }
+
+/* A secondary action in the account's reading column. */
+.account-signout {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--beauty-link);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--beauty-link-decoration-color);
+  text-underline-offset: var(--beauty-link-offset);
+  cursor: pointer;
+}
+.account-signout:hover { color: var(--color-accent); }

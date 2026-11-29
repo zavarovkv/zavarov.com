@@ -5,9 +5,10 @@ import { createServer } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
+import { siteLayouts } from '../../account/function/layout.mjs';
 import { handleAccount } from '../../account/function/server.mjs';
 
-test('sign-in lasts 30 days, survives a browser restart and ends on logout', async ({ playwright, browserName, channel }) => {
+test('sign-in lasts 30 days, survives a browser restart and ends on logout', async ({ playwright, browserName, channel, baseURL }) => {
   const link = 'l'.repeat(43);
   const session = 's'.repeat(43);
   let used = false;
@@ -31,11 +32,18 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     const key = join(dir, 'key.pem');
     execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
       '-subj', '/CN=localhost', '-keyout', key, '-out', cert], { stdio: 'ignore' });
+    const layout = siteLayouts(baseURL);
     let site;
     server = createServer({ cert: await readFile(cert), key: await readFile(key) }, async (req, res) => {
       const url = new URL(req.url, site);
       if (url.pathname === '/') {
         res.end('Home');
+        return;
+      }
+      if (!url.pathname.startsWith('/profile')) {
+        const asset = await fetch(new URL(url.pathname, baseURL));
+        res.writeHead(asset.status, { 'Content-Type': asset.headers.get('content-type') ?? 'application/octet-stream' });
+        res.end(Buffer.from(await asset.arrayBuffer()));
         return;
       }
       const chunks = [];
@@ -44,7 +52,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         requestContext: { http: { method: req.method, sourceIp: req.socket.remoteAddress } },
         rawPath: url.pathname, queryStringParameters: Object.fromEntries(url.searchParams),
         headers: req.headers, body: Buffer.concat(chunks).toString(),
-      }, { store, materials: { list: async () => [{ id: 'webinar', title: 'Запись вебинара' }] }, origin: site });
+      }, { store, layout, materials: { list: async () => [{ id: 'webinar', title: 'Запись вебинара' }] }, origin: site });
       res.writeHead(result.statusCode, result.headers);
       res.end(result.body);
     });
@@ -54,11 +62,41 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     context = await launch();
     let page = await context.newPage();
     expect((await page.goto(site + '/profile')).status()).toBe(404);
-    await page.goto(site + '/profile/confirm?t=' + link);
-    await page.getByRole('button', { name: 'Подтвердить вход' }).click();
+    const emailURL = site + '/profile/confirm?t=' + link;
+    for (const method of ['HEAD', 'GET']) {
+      expect((await context.request.fetch(emailURL, { method })).status()).toBe(200);
+      expect(used).toBe(false);
+    }
+    const noScript = await context.browser().newContext({ javaScriptEnabled: false, ignoreHTTPSErrors: true });
+    try {
+      const fallback = await noScript.newPage();
+      await fallback.goto(emailURL);
+      await expect(fallback.getByRole('button', { name: 'Войти в кабинет' })).toBeVisible();
+      expect(used).toBe(false);
+    } finally { await noScript.close(); }
+    await page.goto(emailURL);
+    // The email link lands in the profile without a second click.
     await expect(page).toHaveURL(site + '/profile');
-    await expect(page.getByRole('heading')).toHaveText('Личный кабинет');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Личный кабинет');
     await expect(page.getByRole('link', { name: 'Запись вебинара' })).toHaveAttribute('href', '/profile/materials/webinar');
+    await expect(page.locator('header .title')).toBeVisible();
+    await expect(page.locator('header .account-toggle[aria-current="page"]')).toHaveAttribute('href', '/profile');
+    const themeToggle = page.locator('footer .theme-toggle');
+    const previousTheme = await page.locator('html').getAttribute('data-theme');
+    await themeToggle.click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', previousTheme === 'dark' ? 'light' : 'dark');
+    await page.locator('footer .lang-toggle').click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('My account');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('script[src*="yandex.ru"],script[src*="googletagmanager"],script:not([src])')).toHaveCount(0);
+    await page.locator('.search-toggle-desktop').click();
+    await page.locator('#search-query').fill('product');
+    await expect(page.locator('#search-results a').first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('.mobile-menu-toggle').click();
+    await expect(page.locator('nav a[href="/en/blog/"]')).toBeVisible();
+    await page.locator('.mobile-menu-toggle').click();
     const cookie = (await context.cookies(site)).find(c => c.name === '__Host-zavarov-session');
     const remainingDays = (cookie.expires - Date.now() / 1000) / 86_400;
     expect(remainingDays).toBeCloseTo(30, 2);
@@ -66,7 +104,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     context = await launch();
     page = await context.newPage();
     expect((await page.goto(site + '/profile')).status()).toBe(200);
-    await expect(page.getByRole('heading')).toHaveText('Личный кабинет');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Личный кабинет');
     await page.getByRole('button', { name: 'Выйти' }).click();
     await expect(page).toHaveURL(site + '/');
     expect((await page.goto(site + '/profile')).status()).toBe(404);

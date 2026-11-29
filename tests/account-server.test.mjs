@@ -15,7 +15,7 @@ function invoke(deps, method, path, options = {}) {
     headers: { origin, ...options.headers }, cookies: options.cookies, body: options.body,
     isBase64Encoded: options.base64 ?? false,
   };
-  return handleAccount(event, deps);
+  return handleAccount(event, { layout: async () => (_title, content) => content, ...deps });
 }
 const requestMail = (deps, email, lang = 'ru') => invoke(deps, 'POST', '/profile/link', {
   headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, lang }),
@@ -59,7 +59,10 @@ test('previewing a link is read-only and confirmed sessions open the production 
     logout: async () => { signedOut = true; },
   }, materials: { list: async () => [] } };
   const path = '/profile/confirm?t=' + token;
-  assert.match((await invoke(deps, 'GET', path)).body, /Confirm sign-in/);
+  const transition = await invoke(deps, 'GET', path);
+  assert.match(transition.body, /<form method="post"/);
+  assert.doesNotMatch(transition.body, /user@example.org|Confirm sign-in/);
+  assert.match(transition.headers['Content-Security-Policy'], /script-src 'sha256-/);
   assert.equal((await invoke(deps, 'HEAD', path)).body, '');
   assert.equal(redeemed, 0);
   const response = await confirm(deps, token);

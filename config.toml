@@ -30,8 +30,14 @@ ignoreErrors = ["error-disable-taxonomy"]
   notAlternative = true
 
 # Output formats: add JSON feed and llms.txt for AI crawlers
+[outputFormats.AccountShell]
+  mediaType = "text/html"
+  baseName = "account-layout"
+  notAlternative = true
+  permalinkable = false
+
 [outputs]
-  home = ["HTML", "RSS", "JSON", "LLMS"]
+  home = ["HTML", "RSS", "JSON", "LLMS", "AccountShell"]
 
 [permalinks]
   blog = "/:slug/"
