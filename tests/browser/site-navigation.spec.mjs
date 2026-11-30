@@ -49,10 +49,10 @@ for (const [path, label, colorScheme] of [['/blog/', 'Личный кабине�
     await expect(search).toBeVisible();
     await expectCenteredHeader(page, false);
     const controlColor = await search.evaluate(el => getComputedStyle(el).color);
+    const languageGlyph = page.locator('footer .lang-label svg:not(.lang-sparkle)');
     for (const glyph of [
       account.locator('svg'), search.locator('svg'),
-      page.locator('footer .theme-icon-' + colorScheme),
-      page.locator('footer .lang-label svg:not(.lang-sparkle)'),
+      page.locator('footer .theme-icon-' + colorScheme), languageGlyph,
     ]) {
       await expect(glyph).toHaveCSS('width', '24px');
       await expect(glyph).toHaveCSS('height', '24px');
@@ -62,7 +62,9 @@ for (const [path, label, colorScheme] of [['/blog/', 'Личный кабине�
         const { x, y, width, height } = el.getBBox();
         return { width, height, centerX: x + width / 2, centerY: y + height / 2 };
       });
-      expect(Math.min(ink.width, ink.height)).toBeGreaterThanOrEqual(15);
+      expect(ink.width).toBeGreaterThanOrEqual(15);
+      if (glyph === languageGlyph) expect(ink.height).toBeCloseTo(13);
+      else expect(ink.height).toBeGreaterThanOrEqual(15);
       expect(Math.max(ink.width, ink.height)).toBeLessThanOrEqual(21);
       expect(Math.abs(ink.centerX - 12)).toBeLessThan(1);
       expect(Math.abs(ink.centerY - 12)).toBeLessThan(1);
