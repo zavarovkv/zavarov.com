@@ -254,6 +254,10 @@ html:has(.account-dialog[open]) { overflow: hidden; }
 }
 
 @media screen {
+  header:has(.profile-header) + main {
+    --beauty-h1-size: var(--home-h1-size);
+    --beauty-h1-size-small: var(--home-h1-size-small);
+  }
   .profile-header {
     display: grid;
     grid-template-columns: auto 1fr auto;

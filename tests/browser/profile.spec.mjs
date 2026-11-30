@@ -78,6 +78,11 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         return { rel: link.rel, sizes: link.sizes.value, path: url.pathname + url.search, local: url.origin === location.origin };
       }));
     await page.goto(baseURL);
+    const homeTitleSize = () => page.getByRole('heading', { level: 1 }).evaluate(el => getComputedStyle(el).fontSize);
+    const desktopTitleSize = await homeTitleSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileTitleSize = await homeTitleSize();
+    await page.setViewportSize({ width: 1280, height: 800 });
     const blogIcons = await readIcons();
     expect(blogIcons.length).toBeGreaterThan(0);
     for (const [lang, home, path] of [['ru', '/', '/profile'], ['en', '/en/', '/profile/materials/webinar?lang=en']]) {
@@ -136,6 +141,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     for (const icon of blogIcons) expect((await context.request.get(site + icon.path)).ok()).toBe(true);
     const heading = page.getByRole('heading', { level: 1 });
     await expect(heading).toHaveAccessibleName('Материалы');
+    await expect(heading).toHaveCSS('font-size', desktopTitleSize);
     await expect(page.locator('main').getByRole('link', { name: 'консультаций' })).toHaveAttribute('href', '/consultation/');
     await expect(page.getByRole('link', { name: 'Запись вебинара' })).toHaveAttribute('href', '/profile/materials/webinar?lang=ru');
     await expect(page.locator('header .title')).toBeVisible();
@@ -148,6 +154,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(page.locator('form[action="/profile/logout"]')).toHaveCount(1);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(heading).toHaveAccessibleName('Личные материалы');
+    await expect(heading).toHaveCSS('font-size', mobileTitleSize);
     await expect(profileTitle).toHaveAccessibleName('Кабинет');
     await profileTitle.click();
     await expect(page).toHaveURL(site + '/profile?lang=ru');
@@ -182,19 +189,21 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(profileTitle).toHaveAttribute('href', '/profile?lang=en');
     await expect(banner.getByRole('button', { name: 'Sign out' })).toBeVisible();
     const titleFont = await heading.evaluate(el => {
-      const { fontFamily, fontWeight, fontSize } = getComputedStyle(el);
-      return { fontFamily, fontWeight, fontSize };
+      const { fontFamily, fontWeight } = getComputedStyle(el);
+      return { fontFamily, fontWeight };
     });
     directoryOwner = true;
-    await page.setViewportSize({ width: 320, height: 640 });
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.reload();
     const sections = page.getByRole('main').getByRole('heading', { level: 1 });
     await expect(sections).toHaveText(['Users 1', 'Materials 0']);
+    for (const section of await sections.all()) await expect(section).toHaveCSS('font-size', desktopTitleSize);
+    await page.setViewportSize({ width: 320, height: 640 });
     await expect(sections.locator('sup')).toHaveText(['1', '0']);
     for (const section of await sections.all()) {
       await expect(section).toHaveCSS('font-family', titleFont.fontFamily);
       await expect(section).toHaveCSS('font-weight', titleFont.fontWeight);
-      await expect(section).toHaveCSS('font-size', titleFont.fontSize);
+      await expect(section).toHaveCSS('font-size', mobileTitleSize);
     }
     const emailCell = page.getByRole('cell', { name: readerEmail });
     await expect(emailCell).toHaveCSS('white-space', 'nowrap');
