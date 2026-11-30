@@ -1,10 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { accountId, hash } from './identity.mjs';
+import { dayOf, indexRegistration, readDirectory, registrationOrder } from './directory.mjs';
 
 export const sessionLifetime = 30 * 24 * 60 * 60;
 const linkLifetime = 15 * 60;
-const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow', dateStyle: 'short' });
-const dayOf = seconds => calendar.format(seconds * 1000);
 const newToken = () => randomBytes(32).toString('base64url');
 const string = value => ({ S: value });
 const number = value => ({ N: String(value) });
@@ -111,12 +110,15 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
       if (!link) return null;
       const session = newToken();
       const time = now();
+      const owner = accountId(link.email);
       const firstLogin = link.generation === 0;
       const values = { ':next': number(link.generation + 1), ':email': string(link.email) };
       let update = 'SET #version = :next, email = :email';
       if (firstLogin) {
         values[':time'] = number(time);
         values[':day'] = string(dayOf(time));
+        values[':sort'] = string(registrationOrder(owner, values[':day'].S, time));
+        update += ', directoryOrder = :sort';
         update += ', registeredAt = :time, registeredOn = :day, lastVisitedOn = :day';
       }
       try {
@@ -129,8 +131,9 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
             ...generationCondition(link.email, link.generation, values),
             UpdateExpression: update,
           } },
+          ...(firstLogin ? indexRegistration(table, owner, values[':sort'].S) : []),
           put('session:' + hash(session), {
-            owner: string(accountId(link.email)), lang: string(link.lang), expires: number(time + sessionLifetime),
+            owner: string(owner), lang: string(link.lang), expires: number(time + sessionLifetime),
           }),
         ]);
       } catch (error) {
@@ -157,26 +160,7 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
         if (error.code !== 'ConditionalCheckFailedException') throw error;
       }
     },
-    async listUsers() {
-      const users = [];
-      let cursor;
-      do {
-        const page = await call('Scan', {
-          TableName: table, ConsistentRead: true,
-          FilterExpression: 'begins_with(#id, :prefix)',
-          ExpressionAttributeNames: { '#id': 'id' }, ExpressionAttributeValues: { ':prefix': string('account:') },
-          ProjectionExpression: 'email, registeredOn, registeredAt, lastVisitedOn',
-          ...(cursor && { ExclusiveStartKey: cursor }),
-        });
-        for (const row of page.Items) {
-          users.push({ email: row.email?.S ?? '', registeredOn: row.registeredOn?.S ?? '',
-            registeredAt: Number(row.registeredAt?.N ?? 0), lastVisitedOn: row.lastVisitedOn?.S ?? '' });
-        }
-        cursor = page.LastEvaluatedKey;
-      } while (cursor && Object.keys(cursor).length);
-      return users.sort((a, b) => b.registeredOn.localeCompare(a.registeredOn) ||
-        b.registeredAt - a.registeredAt || a.email.localeCompare(b.email));
-    },
+    listUsers(after) { return readDirectory(call, table, after); },
     async logout(token) {
       const { Attributes } = await remove('session:' + hash(token), 'ALL_OLD');
       return Attributes?.lang?.S;

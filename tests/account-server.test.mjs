@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { before } from 'node:test';
+import { migrateDirectory } from '../account/deploy/migrate-directory.mjs';
 import tableSchema from '../account/deploy/table.json' with { type: 'json' };
 import { accountId } from '../account/function/identity.mjs';
 import { materialStore } from '../account/function/materials.mjs';
@@ -148,6 +149,7 @@ before(async () => {
   } catch (error) {
     if (error.code !== 'ResourceInUseException') throw error;
   }
+  await migrateDirectory(call);
 });
 
 test('Document API atomically redeems one link across instances, expires sessions and enforces mail budgets',
@@ -243,12 +245,15 @@ test('one catalog item can be independently granted, renamed and revoked across 
     const b = accountId(id + 'b@example.org');
     const item = { id, objectKey: id + '.mp4', title: 'Запись', titleEn: 'Recording' };
     await assert.rejects(admin.changeAccess(id, a, true));
+    await admin.reserve(id, item.objectKey);
+    await assert.rejects(admin.changeAccess(id, a, true));
+    await assert.rejects(admin.reserve(id, 'unrelated.mp4'));
     await admin.publish(item);
     for (const owner of [a, b, a]) await admin.changeAccess(id, owner, true);
     assert.deepEqual(await library.list(a, 'en'), [{ id, title: 'Recording' }]);
     assert.deepEqual(await library.list(b, 'ru'), [{ id, title: 'Запись' }]);
     await assert.rejects(admin.publish({ ...item, objectKey: 'unrelated.mp4' }));
-    await admin.publish({ ...item, title: 'Вебинар', titleEn: undefined });
+    await admin.rename(id, 'Вебинар');
     assert.deepEqual(await library.list(b, 'en'), [{ id, title: 'Вебинар' }]);
     for (let i = 0; i < 2; i++) await admin.changeAccess(id, a, false);
     assert.deepEqual(await library.list(a, 'ru'), []);
@@ -269,7 +274,7 @@ test('only a verified owner session can read the directory and HEAD never loads 
     recordVisit: async who => { assert.equal(who, owner); visits++; },
     listUsers: async () => {
       reads++;
-      return [{ email: 'reader&one@example.org', registeredOn: '2026-11-29', lastVisitedOn: '2026-12-01' }];
+      return { total: 1, users: [{ email: 'reader&one@example.org', registeredOn: '2026-11-29', lastVisitedOn: '2026-12-01' }] };
     },
   }, materials: { list: async () => { lists++; return []; } } };
   const cookies = ['__Host-zavarov-session=' + token];
@@ -311,21 +316,59 @@ test('the directory includes only confirmed accounts, newest first, and visits a
     await store.recordVisit(accountId(first));
     time -= 3;
     await store.recordVisit(accountId(first));
-    const rows = (await store.listUsers()).filter(user => user.email.endsWith(suffix));
+    const rows = (await store.listUsers()).users.filter(user => user.email.endsWith(suffix));
     assert.deepEqual(rows.map(user => user.email), [second, first]);
     assert.deepEqual(rows.map(user => user.registeredOn), ['2026-11-28', '2026-11-28']);
     assert.deepEqual(rows.map(user => user.lastVisitedOn), ['2026-11-28', '2026-11-29']);
   });
 
-test('directory scans continue after a filtered page with no accounts', async () => {
-  const cursor = { id: { S: 'rate:fixture' } };
-  let calls = 0;
+test('the directory reads one bounded index page and a counter, and resumes below its last displayed row', async () => {
+  const page = Array.from({ length: 51 }, (_, i) => ({ owner: { S: 'account:' + i }, directoryOrder: {
+    S: '2026-11-29/001796000000/' + (51 - i).toString(16).padStart(64, '0'),
+  } }));
+  let condition;
   const store = accountStore(async (method, args) => {
-    assert.equal(method, 'Scan');
-    if (calls++ === 0) return { Items: [], LastEvaluatedKey: cursor };
-    assert.deepEqual(args.ExclusiveStartKey, cursor);
-    return { Items: [{ email: { S: 'reader@example.org' } }] };
+    if (method === 'GetItem') return { Item: { total: { N: '51' } } };
+    if (method === 'BatchGetItem') return { Responses: { consultation_account: args.RequestItems.consultation_account.Keys } };
+    assert.equal(method, 'Query');
+    assert.equal(args.TableName, 'consultation_users');
+    assert.equal(args.ScanIndexForward, false);
+    assert.equal(args.Limit, 51);
+    condition = args.ExpressionAttributeValues[':before']?.S;
+    return { Items: condition ? page.slice(50) : page };
   });
-  assert.equal((await store.listUsers())[0].email, 'reader@example.org');
-  assert.equal(calls, 2);
+  const first = await store.listUsers();
+  assert.equal(first.users.length, 50);
+  assert.equal(first.total, 51);
+  assert.equal(first.after, page[49].directoryOrder.S);
+  const last = await store.listUsers(first.after);
+  assert.equal(condition, first.after);
+  assert.equal(last.users.length, 1);
+  assert.equal(last.after, '');
 });
+
+test('migrating legacy registrations preserves known dates, unknown dates and the total on retry',
+  { skip: !endpoint }, async () => {
+    const suffix = crypto.randomUUID() + '@example.org';
+    const store = accountStore(call);
+    const epoch = Date.parse('2024-09-01T22:30:00Z') / 1000;
+    for (const [label, fields] of [
+      ['unknown', {}], ['epoch', { registeredAt: { N: String(epoch) } }],
+      ['day', { registeredOn: { S: '2024-09-03' } }],
+    ]) {
+      const email = label + suffix;
+      await call('PutItem', { TableName: tableSchema.TableName, Item: {
+        id: { S: accountId(email) }, generation: { N: '1' }, email: { S: email }, ...fields,
+      } });
+    }
+    await migrateDirectory(call);
+    const directory = await store.listUsers();
+    assert.deepEqual(directory.users.filter(user => user.email.endsWith(suffix)).map(user => user.registeredOn),
+      ['2024-09-03', '2024-09-02', '']);
+    const email = 'unknown' + suffix;
+    assert.ok(await store.redeem(await store.issue(email, 'ru', suffix)));
+    assert.equal(await migrateDirectory(call), 0);
+    const after = await store.listUsers();
+    assert.equal(after.total, directory.total);
+    assert.equal(after.users.find(user => user.email === email).registeredOn, '');
+  });

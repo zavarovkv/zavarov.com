@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 const text = {
   ru: {
+    unknownDate: 'Дата неизвестна', next: 'Следующие пользователи', first: 'К началу списка',
     users: 'Пользователи', email: 'Пользователь', registered: 'Зарегистрировался', visited: 'Посетил',
     title: 'Материалы',
     mobileTitle: 'Личные материалы',
@@ -14,6 +15,7 @@ const text = {
     reload: 'Попробовать снова',
   },
   en: {
+    unknownDate: 'Unknown date', next: 'Next users', first: 'Back to first page',
     users: 'Users', email: 'User', registered: 'Joined', visited: 'Last visited',
     title: 'Materials',
     mobileTitle: 'My materials',
@@ -31,10 +33,10 @@ const escape = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').r
 function usersTable(users, lang) {
   const t = text[lang];
   const format = new Intl.DateTimeFormat(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
-  const date = day => day ? `<time datetime="${escape(day)}">${format.format(new Date(day + 'T00:00:00Z'))}</time>` : '—';
+  const date = (day, missing = '—') => day ? `<time datetime="${escape(day)}">${format.format(new Date(day + 'T00:00:00Z'))}</time>` : missing;
   const rows = users.map(user => `<tr>
     <td class="beauty-nowrap">${escape(user.email) || '—'}</td>
-    <td class="beauty-align-end">${date(user.registeredOn)}</td>
+    <td class="beauty-align-end">${date(user.registeredOn, t.unknownDate)}</td>
     <td class="beauty-align-end">${date(user.lastVisitedOn)}</td>
   </tr>`);
   return `<div class="beauty-scroll" role="region" aria-label="${t.users}" tabindex="0">
@@ -68,7 +70,7 @@ export function enterPage(lang, token) {
 
 export const unavailableMessage = lang => text[lang].unavailable;
 
-export function accountPage(layouts, lang, view, { items = [], users = [], signedIn = false } = {}) {
+export function accountPage(layouts, lang, view, { items = [], users = [], total = users.length, after, continued, signedIn = false } = {}) {
   if (view === 'not-found') return layouts.blog('404');
   const t = text[lang];
   const render = signedIn && layouts.profile ? layouts.profile : layouts.blog;
@@ -88,7 +90,9 @@ export function accountPage(layouts, lang, view, { items = [], users = [], signe
   }
   if (view === 'unavailable') return article(t.unavailable, `<p><a href="">${t.reload}</a></p>`);
   if (view === 'users') {
-    const content = `<h1>${t.users} (${users.length})</h1>${usersTable(users, lang)}<h1>${t.title} (0)</h1>`;
+    const first = continued ? `<p><a href="?lang=${lang}">${t.first}</a></p>` : '';
+    const next = after ? `<p><a href="?lang=${lang}&amp;after=${encodeURIComponent(after)}">${t.next}</a></p>` : '';
+    const content = `<h1>${t.users} (${total})</h1>${first}${usersTable(users, lang)}${next}<h1>${t.title} (0)</h1>`;
     return render(t.users, reading(content));
   }
   if (view !== 'profile') throw new Error('Unknown account page');

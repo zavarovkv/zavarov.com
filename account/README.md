@@ -20,8 +20,10 @@ The private function grants the user directory to the verified account matching
 account gets the ordinary materials view. Existing sessions use the same rule.
 A confirmed first sign-in records the email and registration time in the existing
 account row. Opening the profile or an authorized material updates the last visit
-by Moscow calendar day. Header session probes do not count. The owner view reads
-all pages of confirmed account rows and sorts by registration, newest first.
+by Moscow calendar day. Header session probes do not count. The owner view queries a registration index, newest first, with 50 users per page.
+Registration and the total count commit atomically. Legacy accounts with no
+recorded registration date appear last with an explicit unknown date. The next
+verified sign-in restores a missing email address without changing its registration date.
 
 ## Local checks
 
@@ -50,7 +52,12 @@ The tests create the table from the deployment schema and use a test identity.
    [table.json](deploy/table.json), then enable TTL on the numeric `expires`
    attribute (Unix seconds). Rows representing accounts have no TTL. Use an
    operator identity for schema creation, and allow the function identity to read
-   and write the account table.
+   and write the account and directory tables.
+   When upgrading an existing table, run `node account/deploy/migrate-directory.mjs`
+   with the operator identity and `DOCUMENT_API_ENDPOINT` before publishing the
+   function. Run it again after switching versions to catch sign-ins during rollout.
+   Both runs are safe to repeat. The migration creates the on-demand consultation_users table in the same database and
+   adds only missing directory keys and counts. It never prints email addresses.
 2. In **Postbox**, add `zavarov.com`, publish its DKIM records and wait for
    verification. Allow `info@zavarov.com` as the sender and grant the function
    identity `postbox.sender` in the Postbox folder. Leave link tracking off
@@ -150,27 +157,28 @@ A recording or handout has one catalog entry and one object in the private
 entire webinar. The profile lists only items granted to the signed-in address.
 Granting access works before someone's first sign-in and sends no email.
 
-Upload the file once with your Object Storage client or the Yandex CLI. For MP4
-set the content type to `video/mp4` so the browser can play and seek in the video.
-The bucket has a 10 GiB size cap. Give the function identity read access only
-to this bucket and keep all anonymous access settings off.
+Publish directly from a local file. The operator command snapshots it on local disk,
+hashes its contents with SHA-256 and reserves the material ID for those bytes.
+The CLI uploads to a content-addressed key, preserving the file's media type.
+Access can be granted after the upload finishes. A retry with the same file reuses
+the object. Bucket versioning is unnecessary. The bucket has a 10 GiB size cap.
+Give the function identity read access only and keep anonymous access disabled.
 
-Set `DOCUMENT_API_ENDPOINT` to the same endpoint as the function. Use your
-configured operator `yc` identity and a private text file containing one email
-address per line. Keep attendee lists and uploads outside the public repository.
+Set `DOCUMENT_API_ENDPOINT` to the function's endpoint and use your configured
+`yc` identity. Keep attendee lists and uploads outside the public repository.
 
 ```sh
 export MATERIALS_BUCKET=zavarov-com-profile-materials
-yc storage s3 cp ~/Movies/webinar.mp4 "s3://$MATERIALS_BUCKET/webinars/strategy.mp4" --content-type video/mp4
-node account/manage-materials.mjs publish strategy webinars/strategy.mp4 'Вебинар о стратегии' 'Strategy webinar'
+node account/manage-materials.mjs publish strategy ~/Movies/webinar.mp4 'Вебинар о стратегии' 'Strategy webinar'
 node account/manage-materials.mjs grant strategy ~/Documents/participants.txt
 node account/manage-materials.mjs revoke strategy ~/Documents/withdrawn.txt
+node account/manage-materials.mjs rename strategy 'Стратегия продукта' 'Product strategy'
 ```
 
-Repeat `grant` with just the new attendees. `revoke` affects only the listed
-addresses. Both operations can be retried. Repeating `publish` with the same
-ID and key updates the title for everyone. Use a new key and ID for a different
-recording. An English title is optional and defaults to the original title.
+Use a new material ID for different bytes. Existing catalog entries and grants
+keep their original object keys. Use `rename` to change their titles. Repeat
+`grant` or `revoke` for just the affected addresses. An omitted English title
+falls back to the original title.
 
 The stable link `/profile/materials/strategy` checks the session and current
 grant on each opening. Guests and unassigned accounts receive HTTP 404. The

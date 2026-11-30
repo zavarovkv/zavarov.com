@@ -1,0 +1,12 @@
+{
+  "TableName": "consultation_users",
+  "AttributeDefinitions": [
+    { "AttributeName": "directoryGroup", "AttributeType": "S" },
+    { "AttributeName": "directoryOrder", "AttributeType": "S" }
+  ],
+  "KeySchema": [
+    { "AttributeName": "directoryGroup", "KeyType": "HASH" },
+    { "AttributeName": "directoryOrder", "KeyType": "RANGE" }
+  ],
+  "BillingMode": "PAY_PER_REQUEST"
+}

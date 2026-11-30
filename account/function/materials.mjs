@@ -1,4 +1,4 @@
-import { setTimeout as delay } from 'node:timers/promises';
+import { batchGet } from './batch-get.mjs';
 import { table } from './store.mjs';
 
 export const materialIdPattern = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -17,21 +17,11 @@ export function materialStore(call) {
   async function list(owner, lang) {
     const { Item = {} } = await get(libraryKey(owner));
     const ids = Object.keys(Item).filter(name => name.startsWith(grantPrefix)).map(name => name.slice(grantPrefix.length));
-    const materials = [];
-    for (let i = 0; i < ids.length; i += 100) {
-      let keys = ids.slice(i, i + 100).map(catalogKey);
-      for (let attempt = 0; keys.length; attempt++) {
-        if (attempt === 4) throw new Error('Material catalog temporarily unavailable');
-        if (attempt) await delay(100 * 2 ** attempt);
-        const result = await call('BatchGetItem', {
-          RequestItems: { [table]: { Keys: keys, ConsistentRead: true } },
-        });
-        for (const row of result.Responses[table] ?? []) {
-          materials.push({ id: row.id.S.slice(catalogPrefix.length), title: lang === 'en' ? row.titleEn?.S ?? row.title.S : row.title.S });
-        }
-        keys = result.UnprocessedKeys?.[table]?.Keys ?? [];
-      }
-    }
+    const rows = await batchGet(call, table, ids.map(catalogKey));
+    const materials = rows.filter(row => row.title).map(row => ({
+      id: row.id.S.slice(catalogPrefix.length),
+      title: lang === 'en' ? row.titleEn?.S ?? row.title.S : row.title.S,
+    }));
     return materials.sort((a, b) => a.title.localeCompare(b.title, lang));
   }
 
@@ -41,7 +31,7 @@ export function materialStore(call) {
     });
     if (!grant.Item?.[grantAttribute(id)]?.BOOL) return null;
     const { Item } = await get(catalogKey(id));
-    return Item?.objectKey.S ?? null;
+    return Item?.title ? Item.objectKey.S : null;
   }
 
   return { list, objectFor };

@@ -128,7 +128,7 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
         let data;
         if (method === 'GET') {
           await recordVisit(session.owner);
-          data = isAdmin ? { users: await store.listUsers() } : { items: await materials.list(session.owner, pageLang) };
+          data = isAdmin ? await store.listUsers(event.queryStringParameters?.after) : { items: await materials.list(session.owner, pageLang) };
         }
         const response = await page(200, pageLang, isAdmin ? 'users' : 'profile', data);
         if (response.statusCode === 200) response.headers['X-Account-Session'] = 'active';
