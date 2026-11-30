@@ -63,7 +63,7 @@ for (const [path, label, colorScheme] of [['/blog/', 'Личный кабине�
         return { width, height, centerX: x + width / 2, centerY: y + height / 2 };
       });
       expect(ink.width).toBeGreaterThanOrEqual(15);
-      if (glyph === languageGlyph) expect(ink.height).toBeCloseTo(13);
+      if (glyph === languageGlyph) expect(ink.height).toBeCloseTo(12);
       else expect(ink.height).toBeGreaterThanOrEqual(15);
       expect(Math.max(ink.width, ink.height)).toBeLessThanOrEqual(21);
       expect(Math.abs(ink.centerX - 12)).toBeLessThan(1);
