@@ -49,10 +49,9 @@ for (const [path, label, colorScheme] of [['/blog/', 'Личный кабине�
     await expect(search).toBeVisible();
     await expectCenteredHeader(page, false);
     const controlColor = await search.evaluate(el => getComputedStyle(el).color);
-    const languageGlyph = page.locator('footer .lang-label svg:not(.lang-sparkle)');
     for (const glyph of [
       account.locator('svg'), search.locator('svg'),
-      page.locator('footer .theme-icon-' + colorScheme), languageGlyph,
+      page.locator('footer .theme-icon-' + colorScheme),
     ]) {
       await expect(glyph).toHaveCSS('width', '24px');
       await expect(glyph).toHaveCSS('height', '24px');
@@ -63,18 +62,27 @@ for (const [path, label, colorScheme] of [['/blog/', 'Личный кабине�
         return { width, height, centerX: x + width / 2, centerY: y + height / 2 };
       });
       expect(ink.width).toBeGreaterThanOrEqual(15);
-      if (glyph === languageGlyph) expect(ink.height).toBeCloseTo(12);
-      else expect(ink.height).toBeGreaterThanOrEqual(15);
+      expect(ink.height).toBeGreaterThanOrEqual(15);
       expect(Math.max(ink.width, ink.height)).toBeLessThanOrEqual(21);
       expect(Math.abs(ink.centerX - 12)).toBeLessThan(1);
       expect(Math.abs(ink.centerY - 12)).toBeLessThan(1);
     }
     // The live language/theme pair moves from the footer into the open mobile menu.
     const language = page.locator('.lang-toggle');
+    const languageLabel = language.locator('.lang-label');
+    await expect(languageLabel).toHaveText(path.startsWith('/en/') ? 'RU' : 'EN');
+    await expect(languageLabel).toHaveCSS('font-size', '15px');
+    await expect(languageLabel).toHaveCSS('color', controlColor);
+    const bodyType = await page.locator('body').evaluate(body => {
+      const style = getComputedStyle(body);
+      return { family: style.fontFamily, weight: style.fontWeight };
+    });
+    await expect(languageLabel).toHaveCSS('font-family', bodyType.family);
+    await expect(languageLabel).toHaveCSS('font-weight', bodyType.weight);
     const theme = page.locator('.theme-toggle');
     const expectMatchingGaps = async (left, right) => {
       expect(await gapBetween(language, theme)).toBeCloseTo(await gapBetween(left, right), 1);
-      const footerGap = await gapBetween(language.locator('svg:not(.lang-sparkle)'), theme.locator('.theme-icon-' + colorScheme));
+      const footerGap = await gapBetween(languageLabel, theme.locator('.theme-icon-' + colorScheme));
       expect(footerGap).toBeCloseTo(await gapBetween(left.locator('svg'), right.locator('svg')), 1);
     };
     await expectMatchingGaps(account, search);
