@@ -3,7 +3,7 @@
     <div class="search-form">
       <h2 id="account-login-title">{{ i18n "account_sign_in" }}</h2>
       <button class="search-close" type="button" aria-label="{{ i18n "search_close" }}">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        {{ (resources.Get "icons/close.svg").Content | safeHTML }}
       </button>
     </div>
     <div class="account-dialog-body"></div>

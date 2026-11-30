@@ -37,13 +37,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  min-block-size: 28px;
+  width: var(--control-size);
+  min-block-size: var(--control-size);
   margin: 0;
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--color-muted);
+  color: var(--control-icon-color);
   opacity: 1;
   cursor: pointer;
   text-decoration: none;
@@ -54,24 +54,17 @@
 .account-menu[open] > .account-toggle { color: var(--color-accent); }
 
 @media screen and (width > 48rem) {
-  :root {
-    --site-control-gap: 10px;
-  }
-
-  .header-tools,
-  .footer-controls {
-    column-gap: var(--site-control-gap);
-  }
   .header-tools {
     display: flex;
     align-items: center;
     justify-content: flex-end;
+    column-gap: var(--control-gap);
     margin-inline-start: auto;
   }
   /* Keep both controls in their slots as their scripts initialize. */
   html.hugo-mini-js .header-tools:has(.search-toggle-desktop) {
     display: grid;
-    grid-template-columns: 28px 28px;
+    grid-template-columns: repeat(2, var(--control-size));
   }
   .header-tools .search-toggle-desktop {
     grid-column: 2;
@@ -108,18 +101,11 @@
   .mobile-header-tools {
     display: flex;
     align-items: center;
+    column-gap: var(--control-gap);
     grid-column: 3;
     justify-self: end;
     position: relative;
     z-index: 1001;
-  }
-  .account-mobile-entry:not([hidden]) {
-    width: 44px;
-    height: 44px;
-  }
-  .account-mobile-entry svg {
-    width: 20px;
-    height: 20px;
   }
 }
 
@@ -301,7 +287,7 @@ html:has(.account-dialog[open]) { overflow: hidden; }
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--color-muted);
+  color: var(--control-icon-color);
   cursor: pointer;
 }
 .profile-exit:focus-visible { color: var(--color-accent); }
@@ -314,7 +300,6 @@ html:has(.account-dialog[open]) { overflow: hidden; }
   .profile-title-short,
   .materials-title-mobile { display: inline; }
   .profile-exit { inline-size: 44px; }
-  .profile-exit svg { width: 22px; height: 22px; }
 }
 @media print {
   .profile-header form { display: none; }

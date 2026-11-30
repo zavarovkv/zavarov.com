@@ -1,5 +1,11 @@
 import { test, expect } from './site-test.mjs';
 
+async function gapBetween(left, right) {
+  const a = await left.boundingBox();
+  const b = await right.boundingBox();
+  return b.x - (a.x + a.width);
+}
+
 async function expectCenteredHeader(page, mobile) {
   const offsets = await page.locator('.header-container').evaluate(async (header, mobile) => {
     await document.fonts.ready;
@@ -42,11 +48,34 @@ for (const [path, label, colorScheme] of [['/blog/', 'Личный кабине�
     await expect(account).toBeEnabled();
     await expect(search).toBeVisible();
     await expectCenteredHeader(page, false);
-    const language = await page.locator('footer .lang-toggle').boundingBox();
-    const theme = await page.locator('footer .theme-toggle').boundingBox();
-    const accountBox = await account.boundingBox();
-    const searchBox = await search.boundingBox();
-    expect(searchBox.x - accountBox.x - accountBox.width).toBeCloseTo(theme.x - language.x - language.width, 1);
+    const controlColor = await search.evaluate(el => getComputedStyle(el).color);
+    for (const glyph of [
+      account.locator('svg'), search.locator('svg'),
+      page.locator('footer .theme-icon-' + colorScheme),
+      page.locator('footer .lang-label svg:not(.lang-sparkle)'),
+    ]) {
+      await expect(glyph).toHaveCSS('width', '24px');
+      await expect(glyph).toHaveCSS('height', '24px');
+      await expect(glyph).toHaveCSS('stroke-width', '1.5px');
+      await expect(glyph).toHaveCSS('stroke', controlColor);
+      const ink = await glyph.evaluate(el => {
+        const { x, y, width, height } = el.getBBox();
+        return { width, height, centerX: x + width / 2, centerY: y + height / 2 };
+      });
+      expect(Math.min(ink.width, ink.height)).toBeGreaterThanOrEqual(15);
+      expect(Math.max(ink.width, ink.height)).toBeLessThanOrEqual(21);
+      expect(Math.abs(ink.centerX - 12)).toBeLessThan(1);
+      expect(Math.abs(ink.centerY - 12)).toBeLessThan(1);
+    }
+    // The live language/theme pair moves from the footer into the open mobile menu.
+    const language = page.locator('.lang-toggle');
+    const theme = page.locator('.theme-toggle');
+    const expectMatchingGaps = async (left, right) => {
+      expect(await gapBetween(language, theme)).toBeCloseTo(await gapBetween(left, right), 1);
+      const footerGap = await gapBetween(language.locator('svg:not(.lang-sparkle)'), theme.locator('.theme-icon-' + colorScheme));
+      expect(footerGap).toBeCloseTo(await gapBetween(left.locator('svg'), right.locator('svg')), 1);
+    };
+    await expectMatchingGaps(account, search);
     await search.focus();
     await page.keyboard.press('Shift+Tab');
     await expect(account).toBeFocused();
@@ -82,10 +111,13 @@ for (const [path, label, colorScheme] of [['/blog/', 'Личный кабине�
     expect(profile.x + profile.width).toBeLessThanOrEqual(burger.x);
     expect(profile.y).toBeCloseTo(burger.y, 0);
     await expectCenteredHeader(page, true);
+    await expectMatchingGaps(entry, menu);
     await menu.click();
     await expect(page.locator('#main-navigation').getByRole('button', { name: label, exact: true })).toHaveCount(0);
     await expect(page.locator('.search-toggle-mobile')).toBeVisible();
     await expectTrailingPlane();
     await expectCenteredHeader(page, true);
+    await menu.locator('svg').evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
+    await expectMatchingGaps(entry, menu);
   });
 }

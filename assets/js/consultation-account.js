@@ -117,18 +117,22 @@
 
   // Safari can leave focus on the body after a pointer click on the submit button.
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') cancelSessionCheck();
-    if (!menu.open || event.isComposing) return;
+    if (event.defaultPrevented || event.isComposing) return;
     if (event.key === 'Escape') {
+      cancelSessionCheck();
+      if (!dialog?.open && !menu.open) return;
       event.preventDefault();
       event.stopPropagation();
-      menu.open = false;
-      trigger.focus({ preventScroll: true });
+      if (dialog?.open) dialog.close();
+      else {
+        menu.open = false;
+        trigger.focus({ preventScroll: true });
+      }
       return;
     }
     // The input owns its editing keys. Elsewhere in the disclosure, keep site
     // shortcuts from moving focus away and discarding the draft.
-    if (event.target === email) return;
+    if ((!menu.open && !dialog?.open) || event.target === email) return;
     const articleKey = event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
       ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key);
     const searchKey = !event.altKey && ((event.ctrlKey || event.metaKey)

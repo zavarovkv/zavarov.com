@@ -122,6 +122,11 @@ for (const [path, title, emailLabel, errorMessage, confirmationMessage, resendLa
     await entry.evaluate(el => el.click());
     const dialog = page.locator('#account-login');
     await expect(dialog.getByRole('form')).toBeVisible();
+    const close = dialog.locator('.search-close');
+    const searchClose = page.locator('#site-search .search-close');
+    expect(await close.boundingBox()).toMatchObject({ width: 44, height: 44 });
+    expect(await close.locator('path').evaluate(path => path.getBBox().width)).toBeGreaterThanOrEqual(17);
+    expect(await close.locator('path').getAttribute('d')).toBe(await searchClose.locator('path').getAttribute('d'));
     await expect(dialog.locator('.search-form')).toHaveCSS('border-bottom-width', '0px');
     await expect(page.locator('#site-search .search-form')).toHaveCSS('border-bottom-width', '1px');
     await expect(dialog.getByRole('heading')).toHaveText(path.startsWith('/en/') ? 'Sign in' : 'Вход в кабинет');
@@ -157,6 +162,12 @@ for (const [path, title, emailLabel, errorMessage, confirmationMessage, resendLa
     await entry.click();
     await expect(menu).toHaveAttribute('aria-expanded', 'false');
     await expect(email).toHaveValue('');
+    await email.press('/');
+    await expect(email).toHaveValue('/');
+    await close.focus();
+    await page.keyboard.press('Control+k');
+    await expect(page.locator('#site-search')).toBeHidden();
+    await expect(close).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(entry).toBeFocused();
