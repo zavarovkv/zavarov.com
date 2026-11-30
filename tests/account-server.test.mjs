@@ -274,7 +274,7 @@ test('only a verified owner session can read the directory and HEAD never loads 
     recordVisit: async who => { assert.equal(who, owner); visits++; },
     listUsers: async () => {
       reads++;
-      return { total: 1, users: [{ email: 'reader&one@example.org', registeredOn: '2026-11-29', lastVisitedOn: '2026-12-01' }] };
+      return { total: 51, users: [{ email: 'reader&one@example.org', registeredOn: '2026-11-29', lastVisitedOn: '2026-12-01' }] };
     },
   }, materials: { list: async () => { lists++; return []; } } };
   const cookies = ['__Host-zavarov-session=' + token];
@@ -283,7 +283,7 @@ test('only a verified owner session can read the directory and HEAD never loads 
   for (const adminOwner of [undefined, admin]) {
     const page = await invoke({ ...deps, adminOwner }, 'GET', path, { cookies });
     assert.match(page.body, /Материалы/);
-    assert.doesNotMatch(page.body, /reader&amp;one|account-users|Материалы \(0\)/);
+    assert.doesNotMatch(page.body, /reader&amp;one|account-users|account-count/);
   }
   owner = admin;
   await invoke(deps, 'HEAD', '/profile', { cookies });
@@ -291,8 +291,8 @@ test('only a verified owner session can read the directory and HEAD never loads 
   for (const [lang, title, materials] of [['ru', 'Пользователи', 'Материалы'], ['en', 'Users', 'Materials']]) {
     const page = await invoke(deps, 'GET', '/profile?lang=' + lang, { cookies });
     assert.equal(page.headers['Cache-Control'], 'private, no-store');
-    assert.ok(page.body.includes('<h1>' + title + ' (1)</h1>'));
-    assert.ok(page.body.includes('</div><h1>' + materials + ' (0)</h1>'));
+    assert.ok(page.body.includes(`<h1>${title}&#8239;<sup class="account-count">51</sup></h1>`));
+    assert.ok(page.body.includes(`<h1>${materials}&#8239;<sup class="account-count">0</sup></h1>`));
     assert.match(page.body, /reader&amp;one@example.org/);
     assert.match(page.body, /<time datetime="2026-11-29">/);
     assert.doesNotMatch(page.body, /materials-empty|materials-title-desktop/);

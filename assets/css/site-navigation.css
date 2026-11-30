@@ -279,6 +279,12 @@ html:has(.account-dialog[open]) { overflow: hidden; }
 .profile-title-short,
 .materials-title-mobile { display: none; }
 .profile-header form { margin: 0; }
+.account-count {
+  font: var(--font-weight-body) 0.44em/0 var(--font-main);
+  letter-spacing: normal;
+  vertical-align: 0.9em;
+  color: var(--beauty-muted);
+}
 .profile-exit {
   display: grid;
   place-items: center;

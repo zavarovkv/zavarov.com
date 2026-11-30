@@ -30,6 +30,10 @@ const text = {
 };
 const escape = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
+function countedHeading(title, count) {
+  return `<h1>${title}&#8239;<sup class="account-count">${count}</sup></h1>`;
+}
+
 function usersTable(users, lang) {
   const t = text[lang];
   const format = new Intl.DateTimeFormat(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
@@ -92,7 +96,7 @@ export function accountPage(layouts, lang, view, { items = [], users = [], total
   if (view === 'users') {
     const first = continued ? `<p><a href="?lang=${lang}">${t.first}</a></p>` : '';
     const next = after ? `<p><a href="?lang=${lang}&amp;after=${encodeURIComponent(after)}">${t.next}</a></p>` : '';
-    const content = `<h1>${t.users} (${total})</h1>${first}${usersTable(users, lang)}${next}<h1>${t.title} (0)</h1>`;
+    const content = countedHeading(t.users, total) + first + usersTable(users, lang) + next + countedHeading(t.title, 0);
     return render(t.users, reading(content));
   }
   if (view !== 'profile') throw new Error('Unknown account page');
