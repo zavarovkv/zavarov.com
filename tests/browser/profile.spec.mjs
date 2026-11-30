@@ -20,7 +20,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
   const readerEmail = 'reader-with-a-long-address-to-check-the-table-on-small-phones@example.org';
   const store = {
     recordVisit: async () => {},
-    listUsers: async () => [{ email: readerEmail, registeredOn: '2026-11-29', lastVisitedOn: '2026-12-01' }],
+    listUsers: async () => ({ total: 1, users: [{ email: readerEmail, registeredOn: '2026-11-29', lastVisitedOn: '2026-12-01' }] }),
     link: async token => !used && token === link ? { email: 'reader@example.org', lang: 'ru' } : null,
     redeem: async token => {
       if (confirmOffline) throw new Error('Confirmation offline');
@@ -120,6 +120,14 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(requestNew).toBeVisible();
     await requestNew.click();
     await expect(page.getByRole('textbox', { name: 'Электронная почта' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(requestNew).toBeFocused();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await requestNew.click();
+    await expect(page.locator('#account-login')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(requestNew).toBeFocused();
+    await page.setViewportSize({ width: 1280, height: 800 });
     confirmOffline = false;
     await page.goto(emailURL);
     // The email link lands in the profile without a second click.
@@ -214,6 +222,10 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(page.locator('.account-users time')).toHaveText(['29.11.2026', '01.12.2026']);
     await page.locator('footer .lang-toggle').click();
     await expect(sections).toHaveText(['Users (1)', 'Materials (0)']);
+    await page.emulateMedia({ media: 'print' });
+    await expect(emailCell).toHaveCSS('white-space', 'normal');
+    expect(await emailCell.evaluate(cell => cell.scrollWidth <= cell.clientWidth + 1)).toBe(true);
+    await page.emulateMedia({ media: 'screen' });
     directoryOwner = false;
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.addInitScript(() => {

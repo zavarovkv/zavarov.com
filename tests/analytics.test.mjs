@@ -76,3 +76,14 @@ test("blog pages initialize GA4 alongside the existing Yandex counter", async ()
     await assertAnalytics(page);
   }
 });
+
+test("development previews omit analytics scripts and the noscript counter", async () => {
+  const preview = join(work, "preview");
+  execFileSync(process.env.HUGO_BIN || "hugo", [
+    "--environment", "development", "--quiet", "--noBuildLock", "--destination", preview,
+    "--cacheDir", join(work, "cache"),
+  ], { cwd: root, env: { ...process.env, HUGO_RESOURCEDIR: join(work, "resources") } });
+  for (const name of ["index.html", "en/index.html"]) {
+    assert.doesNotMatch(await readFile(join(preview, name), "utf8"), /mc\.yandex\.ru|googletagmanager\.com|G-P2MMRVCNQP|106247763/);
+  }
+});

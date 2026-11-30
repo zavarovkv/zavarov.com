@@ -8,12 +8,15 @@ import { pathToFileURL } from 'node:url';
 const stateKey = '.deploy/retired-assets.json';
 const week = 7 * 24 * 60 * 60 * 1000;
 const fingerprinted = /^(?:[\w-]+\/)*[\w.-]+\.[a-f0-9]{64}\.(?:css|js|woff2?|otf|ttf)$/;
+const pagefindManifest = 'pagefind/pagefind-entry.json';
+const pagefindMeta = /^pagefind\/pagefind\.[a-zA-Z0-9-]+_[a-f0-9]{7,64}\.pf_meta$/;
+const pagefindShard = /^pagefind\/(index|fragment|filter)\/[a-zA-Z0-9-]+_[a-f0-9]{7,64}\.pf_\1$/;
 const fontCache = 'public, max-age=31536000, immutable';
 
 export function retainedAssets(remoteKeys, existsInBuild, previous, now) {
   const keep = {};
   for (const key of remoteKeys) {
-    if (!fingerprinted.test(key) || existsInBuild(key)) continue;
+    if (existsInBuild(key) || !(fingerprinted.test(key) || pagefindMeta.test(key) || pagefindShard.test(key))) continue;
     const retired = previous[key] ?? now;
     if (!Number.isSafeInteger(retired) || retired < 0) throw new Error('Invalid retention timestamp');
     if (now - retired < week) keep[key] = retired;
@@ -48,8 +51,16 @@ export function publish(directory, bucket, aws = runAws) {
   }
   const sync = ['s3', 'sync', directory, dest, '--no-follow-symlinks', '--only-show-errors',
     ...fonts.flatMap(key => ['--exclude', key])];
-  aws([...sync, '--exclude', '*.html']);
-  aws([...sync, '--delete', '--exclude', stateKey, ...Object.keys(keep).flatMap(key => ['--exclude', key])]);
+  aws([...sync, '--exclude', '*.html', '--exclude', pagefindManifest]);
+  const hasManifest = existsSync(join(directory, pagefindManifest));
+  if (hasManifest) {
+    // Metadata and shards are available before any browser can discover this generation.
+    aws(['s3', 'cp', join(directory, pagefindManifest), dest + pagefindManifest,
+      '--content-type', 'application/json', '--cache-control', 'no-cache', '--only-show-errors']);
+  }
+  const exclusions = [stateKey, ...Object.keys(keep)];
+  if (hasManifest) exclusions.push(pagefindManifest);
+  aws([...sync, '--delete', ...exclusions.flatMap(key => ['--exclude', key])]);
   aws(['s3', 'cp', '-', state, '--content-type', 'application/json'], JSON.stringify(keep));
   console.log('Published site. Retained previous assets: ' + Object.keys(keep).length);
 }

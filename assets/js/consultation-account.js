@@ -11,13 +11,20 @@
   const email = form.querySelector('input');
   const signIn = initSignInForm(form, email);
   let sessionCheck;
+  let opener;
+
+  function restoreFocus() {
+    const target = opener?.getClientRects().length ? opener : mobile.matches ? entry : trigger;
+    opener = undefined;
+    target?.focus({ preventScroll: true });
+  }
 
   function cancelSessionCheck() {
     sessionCheck?.abort();
     sessionCheck = undefined;
   }
 
-  async function openAccount(showSignIn) {
+  async function openAccount(control, showSignIn) {
     if (sessionCheck) return;
     const check = new AbortController();
     sessionCheck = check;
@@ -37,7 +44,7 @@
     if (sessionCheck !== check) return;
     sessionCheck = undefined;
     if (mobile.matches) document.dispatchEvent(new Event('hugo-mini:close-menu'));
-    if (guest) showSignIn();
+    if (guest) { opener = control; showSignIn(); }
     else location.assign(profileURL);
   }
 
@@ -61,7 +68,7 @@
     // The localized header supplies the dialog. Its closed mobile nav is inert.
     document.body.append(dialog);
     entry.addEventListener('click', () => {
-      openAccount(() => openMobile(email));
+      openAccount(entry, () => openMobile(email));
     });
     dialog.querySelector('.search-close').addEventListener('click', () => dialog.close());
     dialog.addEventListener('close', () => {
@@ -72,7 +79,7 @@
       if (!dialog.contains(form)) return;
       signIn.reset();
       menu.append(form);
-      (mobile.matches ? entry : trigger).focus({ preventScroll: true });
+      restoreFocus();
     });
     mobile.addEventListener('change', () => {
       if (mobile.matches && menu.open) {
@@ -91,13 +98,14 @@
   trigger.addEventListener('click', event => {
     if (menu.open) return;
     event.preventDefault();
-    openAccount(() => { menu.open = true; });
+    openAccount(trigger, () => { menu.open = true; });
   });
   document.querySelector('[data-request-login]')?.addEventListener('click', event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const control = mobile.matches ? entry : trigger;
     if (!control || control.hidden) return;
     event.preventDefault();
+    opener = event.currentTarget;
     if (mobile.matches) openMobile(email);
     else menu.open = true;
   });
@@ -126,7 +134,7 @@
       if (dialog?.open) dialog.close();
       else {
         menu.open = false;
-        trigger.focus({ preventScroll: true });
+        restoreFocus();
       }
       return;
     }
