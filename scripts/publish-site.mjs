@@ -1,8 +1,10 @@
 // Run after validating the production build. Keep recently retired fingerprinted
 // assets addressable while cached HTML ages out. The bucket is public site output only.
 import { execFileSync } from 'node:child_process';
-import { existsSync, globSync, statSync } from 'node:fs';
-import { extname, join, sep } from 'node:path';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { extname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const stateKey = '.deploy/retired-assets.json';
@@ -29,40 +31,83 @@ function runAws(args, input) {
     { encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'], input, maxBuffer: 16 * 1024 * 1024 });
 }
 
+function publishOrder(key) {
+  if (key.endsWith('.html')) return 2;
+  return key === pagefindManifest ? 1 : 0;
+}
+
+const md5 = bytes => createHash('md5').update(bytes).digest();
+
+function sameContent(path, url, object, aws) {
+  if (!object || object.size !== statSync(path).size) return false;
+  const bytes = readFileSync(path);
+  if (/^[a-f0-9]{32}$/.test(object.tag)) return md5(bytes).toString('hex') === object.tag;
+
+  // Yandex combines the binary MD5s of the parts. AWS CLI uses 8 MiB parts by default.
+  const partSize = 8 * 1024 * 1024;
+  const partCount = Math.ceil(bytes.length / partSize);
+  if (object.tag.endsWith('-' + partCount)) {
+    const combined = createHash('md5');
+    for (let i = 0; i < bytes.length; i += partSize) combined.update(md5(bytes.subarray(i, i + partSize)));
+    if (combined.digest('hex') + '-' + partCount === object.tag) return true;
+  }
+  // Other uploaders can use different part boundaries or opaque tags.
+  const temp = mkdtempSync(join(tmpdir(), 'site-object-'));
+  try {
+    const downloaded = join(temp, 'object');
+    aws(['s3', 'cp', url, downloaded, '--only-show-errors']);
+    return bytes.equals(readFileSync(downloaded));
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+}
+
 export function publish(directory, bucket, aws = runAws) {
   if (!/^[a-z0-9][a-z0-9-]+[a-z0-9]$/.test(bucket ?? '')) throw new Error('Missing or invalid SITE_BUCKET');
   for (const file of ['index.html', 'account-layout.html', 'en/account-layout.html']) {
     if (!statSync(join(directory, file)).size) throw new Error('Empty build file: ' + file);
   }
-  const keys = JSON.parse(aws(['s3api', 'list-objects-v2', '--bucket', bucket, '--query', 'Contents[].Key', '--output', 'json'])) ?? [];
+  const objects = JSON.parse(aws(['s3api', 'list-objects-v2', '--bucket', bucket,
+    '--query', 'Contents[].[Key,ETag,Size]', '--output', 'json'])) ?? [];
+  const remote = new Map(objects.map(([key, tag, size]) => [key, { tag: tag.replaceAll('"', ''), size }]));
   const dest = 's3://' + bucket + '/';
   const state = dest + stateKey;
-  const previous = keys.includes(stateKey) ? JSON.parse(aws(['s3', 'cp', state, '-'])) : {};
-  const keep = retainedAssets(keys, key => existsSync(join(directory, key)), previous, Date.now());
-
-  const fonts = globSync('**/*.{woff,woff2,otf,ttf}', { cwd: directory })
-    .map(path => path.split(sep).join('/')).filter(key => fingerprinted.test(key));
-  for (const key of fonts) {
-    // A matching object can predate the cache policy. Sync alone skips metadata-only changes.
-    if (keys.includes(key) && aws(['s3api', 'head-object', '--bucket', bucket, '--key', key,
-      '--query', 'CacheControl', '--output', 'text']).trim() === fontCache) continue;
-    aws(['s3', 'cp', join(directory, key), dest + key, '--no-follow-symlinks', '--only-show-errors',
-      '--content-type', 'font/' + extname(key).slice(1), '--cache-control', fontCache]);
+  const previous = remote.has(stateKey) ? JSON.parse(aws(['s3', 'cp', state, '-'])) : {};
+  const files = new Map();
+  for (const entry of readdirSync(directory, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const path = join(entry.parentPath, entry.name);
+    const key = relative(directory, path).split(sep).join('/');
+    if (key === stateKey) throw new Error('Build contains reserved deployment state');
+    files.set(key, path);
   }
-  const sync = ['s3', 'sync', directory, dest, '--no-follow-symlinks', '--only-show-errors',
-    ...fonts.flatMap(key => ['--exclude', key])];
-  aws([...sync, '--exclude', '*.html', '--exclude', pagefindManifest]);
-  const hasManifest = existsSync(join(directory, pagefindManifest));
-  if (hasManifest) {
-    // Metadata and shards are available before any browser can discover this generation.
-    aws(['s3', 'cp', join(directory, pagefindManifest), dest + pagefindManifest,
-      '--content-type', 'application/json', '--cache-control', 'no-cache', '--only-show-errors']);
+  const keep = retainedAssets(remote.keys(), key => files.has(key), previous, Date.now());
+  let uploaded = 0;
+  let removed = 0;
+  // Make every dependency available before switching the search manifest and HTML.
+  for (const key of [...files.keys()].sort((a, b) => publishOrder(a) - publishOrder(b))) {
+    const path = files.get(key);
+    const font = fingerprinted.test(key) && /\.(?:woff2?|otf|ttf)$/.test(key);
+    const cacheControl = font ? fontCache : key === pagefindManifest ? 'no-cache' : '';
+    if (sameContent(path, dest + key, remote.get(key), aws)) {
+      if (!cacheControl || aws(['s3api', 'head-object', '--bucket', bucket, '--key', key,
+        '--query', 'CacheControl', '--output', 'text']).trim() === cacheControl) continue;
+    }
+    const options = cacheControl ? ['--cache-control', cacheControl, '--content-type',
+      font ? 'font/' + extname(key).slice(1) : 'application/json'] : [];
+    aws(['s3', 'cp', path, dest + key, '--no-follow-symlinks', '--only-show-errors', ...options]);
+    uploaded++;
   }
-  const exclusions = [stateKey, ...Object.keys(keep)];
-  if (hasManifest) exclusions.push(pagefindManifest);
-  aws([...sync, '--delete', ...exclusions.flatMap(key => ['--exclude', key])]);
-  aws(['s3', 'cp', '-', state, '--content-type', 'application/json'], JSON.stringify(keep));
-  console.log('Published site. Retained previous assets: ' + Object.keys(keep).length);
+  for (const key of remote.keys()) {
+    if (key === stateKey || files.has(key) || Object.hasOwn(keep, key)) continue;
+    aws(['s3api', 'delete-object', '--bucket', bucket, '--key', key]);
+    removed++;
+  }
+  // Also avoid a PUT for an empty or unchanged retention ledger.
+  const stateChanged = Object.keys(keep).length !== Object.keys(previous).length ||
+    Object.entries(keep).some(([key, timestamp]) => previous[key] !== timestamp);
+  if (stateChanged) aws(['s3', 'cp', '-', state, '--content-type', 'application/json'], JSON.stringify(keep));
+  console.log(`Published site: ${uploaded} uploaded, ${removed} removed, retention state ${stateChanged ? 'updated' : 'unchanged'}.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) publish('public', process.env.SITE_BUCKET);

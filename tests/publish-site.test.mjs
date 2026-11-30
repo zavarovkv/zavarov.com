@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -21,39 +22,124 @@ test('cached shell assets have seven days from retirement, including the first d
   assert.equal(retainedAssets(remote, () => false, rollback, 4 * day)[keys[0]], 4 * day);
 });
 
-test('publishing sets immutable caching on new and previously uploaded versioned fonts', t => {
-  const directory = mkdtempSync(join(tmpdir(), 'publish-fonts-'));
+const manifest = 'pagefind/pagefind-entry.json';
+const state = '.deploy/retired-assets.json';
+const md5 = bytes => createHash('md5').update(bytes).digest('hex');
+
+function deployment(t) {
+  const directory = mkdtempSync(join(tmpdir(), 'publish-site-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const hash = 'a'.repeat(64);
-  const fresh = `private-fonts/body/bold.${hash}.otf`;
-  const legacy = `private-fonts/title/medium.${hash}.otf`;
-  const cached = `private-fonts/quote/regular.${hash}.woff2`;
-  const unversioned = 'fonts/body.woff2';
-  for (const key of ['index.html', 'account-layout.html', 'en/account-layout.html', 'pagefind/pagefind-entry.json', fresh, legacy, cached, unversioned]) {
+  const files = new Map();
+  const writes = [];
+  const downloads = [];
+  const uri = 's3://test-bucket/';
+  function local(key, data) {
     mkdirSync(join(directory, dirname(key)), { recursive: true });
-    writeFileSync(join(directory, key), 'fixture');
+    writeFileSync(join(directory, key), data);
   }
-  const header = 'public, max-age=31536000, immutable';
-  const commands = [];
-  publish(directory, 'test-bucket', args => {
-    commands.push(args);
-    if (args[1] === 'list-objects-v2') return JSON.stringify([legacy, cached, unversioned]);
-    if (args[1] === 'head-object') return args.includes(cached) ? header + '\n' : 'None\n';
-    return '';
-  });
-  const uploads = commands.filter(args => args.includes(header));
-  assert.deepEqual(uploads.map(args => args[2]).sort(), [fresh, legacy].map(key => join(directory, key)).sort());
-  for (const args of uploads) assert.equal(args[args.indexOf('--cache-control') + 1], header);
-  const syncs = commands.filter(args => args[1] === 'sync');
-  assert.equal(syncs.length, 2);
-  assert.ok(syncs[0].includes('pagefind/pagefind-entry.json'));
-  assert.ok(syncs[1].includes('pagefind/pagefind-entry.json'));
-  const manifest = commands.find(args => args.includes('no-cache'));
-  assert.equal(manifest[2], join(directory, 'pagefind/pagefind-entry.json'));
-  assert.ok(commands.indexOf(syncs[0]) < commands.indexOf(manifest));
-  assert.ok(commands.indexOf(manifest) < commands.indexOf(syncs[1]));
-  for (const args of syncs) {
-    for (const key of [fresh, legacy, cached]) assert.equal(args[args.indexOf(key) - 1], '--exclude');
-    assert.ok(!args.includes(unversioned));
+  for (const key of ['index.html', 'account-layout.html', 'en/account-layout.html']) local(key, key);
+  function seed(key, data, cache = '', etag = md5(data)) {
+    files.set(key, { data: Buffer.from(data), cache, etag });
   }
+  function run(failUpload) {
+    writes.length = 0;
+    publish(directory, 'test-bucket', (args, input) => {
+      const [, command, source, target] = args;
+      const key = args[args.indexOf('--key') + 1];
+      if (command === 'list-objects-v2') {
+        return JSON.stringify([...files].map(([name, { data, etag }]) => [name, '"' + etag + '"', data.length]));
+      }
+      if (command === 'head-object') return files.get(key).cache;
+      if (command === 'delete-object') {
+        files.delete(key);
+        writes.push(['DELETE', key]);
+        return '';
+      }
+      assert.equal(command, 'cp');
+      if (source.startsWith(uri)) {
+        const name = source.slice(uri.length);
+        const { data } = files.get(name);
+        if (target === '-') return data.toString();
+        downloads.push(name);
+        writeFileSync(target, data);
+      } else {
+        const name = target.slice(uri.length);
+        if (name === failUpload) throw new Error('upload interrupted');
+        const cache = args.includes('--cache-control') ? args[args.indexOf('--cache-control') + 1] : '';
+        seed(name, source === '-' ? input : readFileSync(source), cache);
+        writes.push(['PUT', name]);
+      }
+      return '';
+    });
+  }
+  return { directory, local, seed, files, writes, downloads, run };
+}
+
+test('rebuilds publish only changed bytes or cache policies and prune retired assets once', t => {
+  const d = deployment(t);
+  const immutable = 'public, max-age=31536000, immutable';
+  const font = 'fonts/title.' + 'a'.repeat(64) + '.otf';
+  const retired = 'css/old.' + 'b'.repeat(64) + '.css';
+  const shard = 'pagefind/index/ru_0123456.pf_index';
+  for (const key of [font, shard, manifest]) d.local(key, key);
+  d.seed(font, font);
+  d.seed(manifest, manifest);
+  d.seed(retired, 'old stylesheet');
+  d.seed('withdrawn/index.html', 'old page');
+  d.run();
+  assert.equal(d.files.get(font).cache, immutable);
+  assert.equal(d.files.get(manifest).cache, 'no-cache');
+  const keys = d.writes.map(([, key]) => key);
+  assert.ok(keys.indexOf(shard) < keys.indexOf(manifest));
+  assert.ok(keys.indexOf(manifest) < keys.indexOf('index.html'));
+  assert.ok(keys.indexOf('index.html') < keys.indexOf('withdrawn/index.html'));
+  assert.ok(d.files.has(retired));
+  assert.ok(JSON.parse(d.files.get(state).data)[retired] > 0);
+  utimesSync(join(d.directory, 'index.html'), new Date(), new Date());
+  d.run();
+  assert.deepEqual(d.writes, []);
+  d.local('index.html', 'INDEX.HTML');
+  d.run();
+  assert.deepEqual(d.writes, [['PUT', 'index.html']]);
+  d.seed(state, JSON.stringify({ [retired]: 1 }));
+  d.run();
+  assert.deepEqual(d.writes, [['DELETE', retired], ['PUT', state]]);
+  d.run();
+  assert.deepEqual(d.writes, []);
+});
+
+test('a failed search manifest upload leaves live pages and old assets available for a retry', t => {
+  const d = deployment(t);
+  d.local(manifest, 'new manifest');
+  d.local('js/new.js', 'dependency');
+  d.seed('index.html', 'old content');
+  d.seed('js/old.js', 'old dependency');
+  assert.throws(() => d.run(manifest), /upload interrupted/);
+  assert.deepEqual(d.writes, [['PUT', 'js/new.js']]);
+  assert.equal(d.files.get('index.html').data.toString(), 'old content');
+  assert.ok(d.files.has('js/old.js'));
+  d.run();
+  assert.deepEqual(d.writes[0], ['PUT', manifest]);
+  assert.deepEqual(d.writes.at(-1), ['DELETE', 'js/old.js']);
+  assert.ok(!d.files.has(state));
+});
+
+test('multipart and opaque ETags skip unchanged data and detect equal-size edits', t => {
+  const d = deployment(t);
+  const part = Buffer.alloc(8 * 1024 * 1024, 97);
+  const tail = Buffer.from('end');
+  const data = Buffer.concat([part, tail]);
+  const tag = md5(Buffer.from(md5(part) + md5(tail), 'hex')) + '-2';
+  d.seed('bulk.csv', data, '', tag);
+  d.local('bulk.csv', data);
+  d.seed('opaque.bin', 'old', '', 'opaque-tag');
+  d.local('opaque.bin', 'old');
+  d.run();
+  assert.deepEqual(d.downloads, ['opaque.bin']);
+  assert.ok(!d.writes.some(([, key]) => ['bulk.csv', 'opaque.bin'].includes(key)));
+  data[0]++;
+  d.local('bulk.csv', data);
+  d.local('opaque.bin', 'new');
+  d.run();
+  assert.deepEqual(d.writes.map(([, key]) => key).sort(), ['bulk.csv', 'opaque.bin']);
 });

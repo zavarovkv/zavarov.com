@@ -213,6 +213,11 @@ bucket at `.deploy/retired-assets.json`. GitHub Pages receives a separately buil
 and checked Inter fallback in a single-commit `gh-pages` branch. The private
 account function is deployed separately using the [account guide](../account/README.md).
 
+The publisher compares local bytes with the listed object sizes and ETags, so
+rebuilding identical output requires no uploads. It uploads changed assets first,
+then the search manifest, then HTML. After successful uploads it removes obsolete
+objects and updates the retention ledger only when its entries change.
+
 All external actions are pinned to reviewed commit SHAs and use the Node.js 24
 action runtime. Site scripts continue to run on Node.js 22. Checkout credentials
 are retained only in the publishing job that commits generated updates.
