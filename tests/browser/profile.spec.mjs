@@ -272,7 +272,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         const label = await counter.locator('dt').boundingBox();
         expect(change.x).toBeCloseTo(value.x, 0);
         expect(change.y).toBeGreaterThanOrEqual(value.y + value.height - 9);
-        expect(change.y + change.height).toBeLessThanOrEqual(label.y + 1);
+        expect(label.y - (change.y + change.height)).toBeGreaterThanOrEqual(5);
       }
     };
     await checkDailyChanges();
@@ -299,7 +299,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
       const inset = value.y + value.height - line.y;
       expect(inset).toBeGreaterThanOrEqual(6);
       expect(inset).toBeLessThanOrEqual(9);
-      expect((await balance.locator('dt').boundingBox()).y).toBeGreaterThanOrEqual(line.y + line.height - 1);
+      expect((await balance.locator('dt').boundingBox()).y - (line.y + line.height)).toBeGreaterThanOrEqual(5);
     };
     await checkExpenseAlignment();
     for (const section of await sections.all()) await expect(section).toHaveCSS('font-size', desktopTitleSize);
@@ -312,8 +312,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
             before: i && section.getBoundingClientRect().top - sections[i - 1].getBoundingClientRect().bottom,
           };
         }));
-      expect(gaps[0].inside).toBe(gaps[1].inside);
-      expect(gaps[0].inside).toBeGreaterThan(0);
+      expect(gaps[0].inside - gaps[1].inside).toBeCloseTo(8, 0);
       expect(gaps[1].before).toBe(gaps[2].before);
       expect(gaps[1].before).toBeGreaterThan(gaps[0].inside);
     };
