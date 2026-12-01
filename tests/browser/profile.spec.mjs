@@ -266,12 +266,17 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await consultation.close();
     const labelTops = () => counters.locator('dt').evaluateAll(labels => labels.map(el => el.getBoundingClientRect().top));
     const checkDailyChanges = async () => {
-      for (const counter of (await counters.all()).slice(0, 2)) {
+      for (const counter of await counters.all()) {
         const value = await counter.locator('.beauty-stat-value').boundingBox();
-        const change = await counter.locator('.beauty-stat-delta').boundingBox();
+        const delta = counter.locator('.beauty-stat-delta');
+        await expect(delta).toHaveCSS('text-align', 'start');
+        const change = await delta.boundingBox();
         const label = await counter.locator('dt').boundingBox();
         expect(change.x).toBeCloseTo(value.x, 0);
-        expect(change.y).toBeGreaterThanOrEqual(value.y + value.height - 9);
+        const inset = value.y + value.height - change.y;
+        expect(inset).toBeGreaterThanOrEqual(6);
+        expect(inset).toBeLessThanOrEqual(9);
+        expect(await delta.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
         expect(label.y - (change.y + change.height)).toBeGreaterThanOrEqual(5);
       }
     };
@@ -287,21 +292,6 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         return document.elementFromPoint(x + width / 2, y + height / 2)?.closest('a') === null;
       })).toBe(true);
     }
-    const checkExpenseAlignment = async () => {
-      const balance = counters.last();
-      const expense = balance.locator('.account-analytics-expense');
-      await expect(expense).toHaveCSS('text-align', 'end');
-      const line = await expense.boundingBox();
-      const number = await balance.getByRole('link').boundingBox();
-      expect(Math.abs(line.x + line.width - number.x - number.width)).toBeLessThanOrEqual(1);
-      expect(await expense.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-      const value = await balance.locator('.beauty-stat-value').boundingBox();
-      const inset = value.y + value.height - line.y;
-      expect(inset).toBeGreaterThanOrEqual(6);
-      expect(inset).toBeLessThanOrEqual(9);
-      expect((await balance.locator('dt').boundingBox()).y - (line.y + line.height)).toBeGreaterThanOrEqual(5);
-    };
-    await checkExpenseAlignment();
     for (const section of await sections.all()) await expect(section).toHaveCSS('font-size', desktopTitleSize);
     const checkSectionSpacing = async () => {
       const gaps = await page.locator('.account-dashboard > section').evaluateAll(sections =>
@@ -319,7 +309,6 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await checkSectionSpacing();
     await page.setViewportSize({ width: 320, height: 640 });
     await checkDailyChanges();
-    await checkExpenseAlignment();
     await checkSectionSpacing();
     const [visitorLabel, userLabel] = await labelTops();
     expect(visitorLabel).toBe(userLabel);
@@ -357,7 +346,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     balanceAmount = 0;
     await page.reload();
     await expect(counters.last().getByRole('link')).toHaveText(/^0\s*₽$/);
-    await checkExpenseAlignment();
+    await checkDailyChanges();
     await expect(page.getByRole('columnheader')).toHaveText(['Пользователь', 'Зарегистрировался', 'Посетил']);
     await expect(page.locator('.account-users time')).toHaveText(['29.11.2026', '01.12.2026']);
     await page.locator('footer .lang-toggle').click();
