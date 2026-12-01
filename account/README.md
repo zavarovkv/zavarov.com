@@ -27,24 +27,24 @@ verified sign-in restores a missing email address without changing its registrat
 
 ## Owner analytics
 
-The owner sees three numbers above the user directory in both languages.
-The visitor link opens the weekly Yandex Metrika overview. Its number is
-`ym:s:users` for the previous Moscow calendar day. The balance is the current
-payment account balance. Daily spend uses the billing report's net expense
-for the selected cloud over the previous UTC day. Billing may revise that amount.
+The three counters above the directory link to the weekly Metrika overview,
+the billing account, and the YDB console. Visitors are `ym:s:users` for the
+previous Moscow calendar day. Daily spend appears below the current balance,
+using the selected cloud's net expense for the previous UTC day. Billing may
+revise the amount. Registered users is the directory total across all pages.
 
 An hourly Cloud Functions timer refreshes the three metrics independently.
 One private YDB item keeps the last successful value and its date for each source.
 The admin page reads it alongside the directory. A missing reading displays
-“No data” and a delayed refresh keeps the date of the previous reading.
+“No data” and an older daily reading is labeled “previous period”.
 Ordinary profiles and session probes skip this read.
 
 Set `BILLING_ACCOUNT_ID` and `BILLING_CLOUD_ID` on the function, and give its
-service account `billing.accounts.viewer` on that billing account. Save the
-Metrika OAuth token with `metrika:read` in Lockbox (`blog-metrika-read`, key
-`token`) and give the function identity `lockbox.payloadViewer` on that secret.
-When creating a function version, include
-`--secret name=blog-metrika-read,key=token,environment-variable=METRIKA_TOKEN`.
+service account `billing.accounts.viewer` on that billing account. Set
+`METRIKA_SECRET_ID` to the ID of the Lockbox secret `blog-metrika-read` and grant
+the function identity `lockbox.payloadViewer` on that secret. The timer reads
+its current version's text entry `token` (a Metrika OAuth token with `metrika:read`).
+Adding a version takes effect at the next refresh without a deployment.
 Schedule a single timer with cron `17 * ? * * *` using an identity with
 `functions.functionInvoker` on the private function.
 
@@ -95,8 +95,7 @@ The tests create the table from the deployment schema and use a test identity.
    yc serverless function version create \
      --function-id "$FUNCTION_ID" --runtime nodejs22 --entrypoint index.handler \
      --source-path "$package_dir/function.zip" --service-account-id "$FUNCTION_SA_ID" \
-     --environment "DOCUMENT_API_ENDPOINT=$DOCUMENT_API_ENDPOINT,MATERIALS_BUCKET=$MATERIALS_BUCKET,SITE_LAYOUT_ORIGIN=https://storage.yandexcloud.net/$YC_SITE_BUCKET/,ACCOUNT_ADMIN_EMAIL=$ACCOUNT_ADMIN_EMAIL,BILLING_ACCOUNT_ID=$BILLING_ACCOUNT_ID,BILLING_CLOUD_ID=$BILLING_CLOUD_ID" \
-     --secret name=blog-metrika-read,key=token,environment-variable=METRIKA_TOKEN \
+     --environment "DOCUMENT_API_ENDPOINT=$DOCUMENT_API_ENDPOINT,MATERIALS_BUCKET=$MATERIALS_BUCKET,SITE_LAYOUT_ORIGIN=https://storage.yandexcloud.net/$YC_SITE_BUCKET/,ACCOUNT_ADMIN_EMAIL=$ACCOUNT_ADMIN_EMAIL,BILLING_ACCOUNT_ID=$BILLING_ACCOUNT_ID,BILLING_CLOUD_ID=$BILLING_CLOUD_ID,METRIKA_SECRET_ID=$METRIKA_SECRET_ID" \
      --execution-timeout 30s --memory 128m
    ```
 

@@ -3,7 +3,7 @@ import test, { before } from 'node:test';
 import { migrateDirectory } from '../account/deploy/migrate-directory.mjs';
 import tableSchema from '../account/deploy/table.json' with { type: 'json' };
 import { accountId } from '../account/function/identity.mjs';
-import { collectAnalytics, metrikaVisitors, readAnalytics, reportDays } from '../account/function/analytics.mjs';
+import { collectAnalytics, metrikaToken, metrikaVisitors, readAnalytics, reportDays } from '../account/function/analytics.mjs';
 import { materialStore } from '../account/function/materials.mjs';
 import { materialAdmin } from '../account/material-admin.mjs';
 import { PostboxRejection } from '../account/function/mail.mjs';
@@ -168,6 +168,17 @@ test('analytics requests unique Metrika visitors for the completed Moscow day, i
   });
   assert.deepEqual(result, { value: 0, day: moscow });
   await assert.rejects(metrikaVisitors(moscow, 'test', async () => Response.json({})));
+});
+
+test('only the configured Lockbox text entry supplies the Metrika credential', async () => {
+  const token = await metrikaToken('test-id', 'runtime', async (url, options) => {
+    assert.equal(url, 'https://payload.lockbox.api.cloud.yandex.net/lockbox/v1/secrets/test-id/payload');
+    assert.equal(options.headers.Authorization, 'Bearer runtime');
+    assert.equal(options.redirect, 'error');
+    return Response.json({ entries: [{ key: 'other', textValue: 'ignore' }, { key: 'token', textValue: 'credential' }] });
+  });
+  assert.equal(token, 'credential');
+  await assert.rejects(metrikaToken('test-id', 'runtime', async () => Response.json({ entries: [] })));
 });
 
 test('analytics keeps the last successful reading per source across failures and out-of-order refreshes',

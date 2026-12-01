@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import { metrikaCounter } from './analytics.mjs';
+import { metrikaCounter, reportDays } from './analytics.mjs';
 
 const text = {
   ru: {
-    analytics: 'Аналитика', visitors: 'Уникальные посетители', balance: 'Баланс в облаке', expense: 'Расход за день',
-    noData: 'Нет данных', moscow: 'МСК',
+    analytics: 'Аналитика', visitors: 'Уникальные посетители', balance: 'Баланс в облаке', accounts: 'Пользователи кабинета',
+    yesterday: 'за вчера', previous: 'за прошлый период', noData: 'Нет данных', noExpense: 'Нет данных о расходе',
     unknownDate: 'Дата неизвестна', next: 'Следующие пользователи', first: 'К началу списка',
     users: 'Пользователи', email: 'Пользователь', registered: 'Зарегистрировался', visited: 'Посетил',
     title: 'Материалы',
@@ -18,8 +18,8 @@ const text = {
     reload: 'Попробовать снова',
   },
   en: {
-    analytics: 'Analytics', visitors: 'Unique visitors', balance: 'Cloud balance', expense: 'Daily spend',
-    noData: 'No data', moscow: 'MSK',
+    analytics: 'Analytics', visitors: 'Unique visitors', balance: 'Cloud balance', accounts: 'Registered users',
+    yesterday: 'yesterday', previous: 'previous period', noData: 'No data', noExpense: 'Spending unavailable',
     unknownDate: 'Unknown date', next: 'Next users', first: 'Back to first page',
     users: 'Users', email: 'User', registered: 'Joined', visited: 'Last visited',
     title: 'Materials',
@@ -39,27 +39,30 @@ function countedHeading(title, count) {
   return `<h1>${title}&#8239;<sup class="account-count">${count}</sup></h1>`;
 }
 
-function analyticsSection(data, lang) {
+function analyticsSection({ visitors, balance, expense }, total, lang) {
   const t = text[lang];
   const locale = lang === 'ru' ? 'ru-RU' : 'en-GB';
-  const dayFormat = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-  const balanceFormat = new Intl.DateTimeFormat(locale, {
-    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow',
-  });
-  function metric(name, label) {
-    const sample = data[name];
-    if (!sample) return `<div><dt>${label}</dt><dd>${t.noData}</dd></div>`;
-    const isSpend = name === 'expense';
-    const value = name === 'visitors' ? sample.value.toLocaleString(locale) : new Intl.NumberFormat(locale, {
-      style: 'currency', currency: sample.currency, currencyDisplay: 'narrowSymbol',
-    }).format(isSpend && sample.value !== 0 ? -sample.value : sample.value);
-    const date = name === 'balance' ? sample.at : sample.day;
-    const display = name === 'balance' ? balanceFormat.format(new Date(date)) : dayFormat.format(new Date(date));
-    const zone = isSpend ? 'UTC' : t.moscow;
-    return `<div><dt>${label}</dt><dd>${value}<small><time datetime="${escape(date)}">${display} · ${zone}</time></small></dd></div>`;
+  const days = reportDays(Date.now());
+  const currencyFormat = currency => new Intl.NumberFormat(locale, { style: 'currency', currency, currencyDisplay: 'narrowSymbol' });
+  const balanceValue = balance && currencyFormat(balance.currency).formatToParts(balance.value).map(({ type, value }) =>
+    ['decimal', 'fraction', 'currency'].includes(type) ? `<span class="account-analytics-minor">${value}</span>` : value
+  ).join('');
+  function counter(key, label, href, value, note = '') {
+    const id = 'account-stat-' + key;
+    return `<div><dt id="${id}-label">${label}</dt>
+      <dd class="${value == null ? 'account-analytics-missing' : 'account-analytics-value'}"><a id="${id}" aria-labelledby="${id}-label ${id}" href="${href}" target="_blank" rel="noopener noreferrer">${value ?? t.noData}</a></dd>${note}</div>`;
   }
-  const overview = `<a href="https://metrika.yandex.ru/overview?id=${metrikaCounter}&amp;period=week" target="_blank" rel="noopener noreferrer">${t.visitors}</a>`;
-  return `<h1>${t.analytics}</h1><dl class="account-analytics">${metric('visitors', overview)}${metric('balance', t.balance)}${metric('expense', t.expense)}</dl>`;
+  const overview = `https://metrika.yandex.ru/overview?id=${metrikaCounter}&amp;period=week`;
+  const billing = 'https://center.yandex.cloud/billing/accounts/' + encodeURIComponent(process.env.BILLING_ACCOUNT_ID ?? '');
+  const period = visitors ? `<dd class="account-analytics-note">${visitors.day === days.moscow ? t.yesterday : t.previous}</dd>` : '';
+  const spending = expense
+    ? `<dd class="account-analytics-note account-analytics-expense">${currencyFormat(expense.currency).format(-expense.value || 0).replace('-', '−')} ${expense.day === days.utc ? t.yesterday : t.previous}</dd>`
+    : `<dd class="account-analytics-note">${t.noExpense}</dd>`;
+  return `<h1>${t.analytics}</h1><dl class="account-analytics">
+    ${counter('visitors', t.visitors, overview, visitors?.value.toLocaleString(locale), period)}
+    ${counter('balance', t.balance, billing, balanceValue, spending)}
+    ${counter('users', t.accounts, 'https://console.yandex.cloud/link/ydb', total.toLocaleString(locale))}
+  </dl>`;
 }
 
 function usersTable(users, lang) {
@@ -124,7 +127,7 @@ export function accountPage(layouts, lang, view, { items = [], users = [], total
   if (view === 'users') {
     const first = continued ? `<p><a href="?lang=${lang}">${t.first}</a></p>` : '';
     const next = after ? `<p><a href="?lang=${lang}&amp;after=${encodeURIComponent(after)}">${t.next}</a></p>` : '';
-    const content = analyticsSection(analytics, lang) + countedHeading(t.users, total) + first + usersTable(users, lang) + next + countedHeading(t.title, 0);
+    const content = analyticsSection(analytics, total, lang) + countedHeading(t.users, total) + first + usersTable(users, lang) + next + countedHeading(t.title, 0);
     return render(t.users, reading(content));
   }
   if (view !== 'profile') throw new Error('Unknown account page');

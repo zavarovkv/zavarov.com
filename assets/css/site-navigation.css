@@ -267,9 +267,11 @@ html:has(.account-dialog[open]) { overflow: hidden; }
     justify-self: start;
     min-block-size: 44px;
   }
-  .beauty-scroll:has(> .account-users) + h1,
-  .account-analytics + h1 {
+  .beauty-scroll:has(> .account-users) + h1 {
     margin-block-start: 2.25lh;
+  }
+  .account-analytics + h1 {
+    margin-block-start: clamp(4rem, 9vw, 6rem);
   }
   main:has(.materials-title-desktop) + footer {
     margin-block-start: max(var(--footer-gap), min(20svh, 12rem));
@@ -280,19 +282,62 @@ html:has(.account-dialog[open]) { overflow: hidden; }
 }
 .account-analytics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: var(--content-group-gap);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: var(--content-group-gap);
   margin: 0;
+}
+.account-analytics > div {
+  display: grid;
+  position: relative;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+}
+.account-analytics dt {
+  grid-row: 2;
+  line-height: 1.25;
 }
 .account-analytics dd {
   margin: 0;
-  font-variant-numeric: tabular-nums;
-  font-size: var(--beauty-h2-size);
 }
-.account-analytics small {
-  display: block;
+.account-analytics-value,
+.account-analytics-missing {
+  grid-row: 1;
+  align-self: end;
+}
+.account-analytics-value {
+  font: var(--font-weight-title) clamp(3.5rem, 5vw, 4.25rem)/1.1 var(--font-title);
+  font-variant-numeric: tabular-nums;
+  color: var(--beauty-heading);
+  overflow-wrap: anywhere;
+}
+.account-analytics-minor {
+  font-size: 0.55em;
+}
+.account-analytics a {
+  font-weight: inherit;
+}
+.account-analytics a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.account-analytics-note {
+  grid-row: 3;
   font-size: var(--beauty-fine-print-size);
   color: var(--color-secondary);
+}
+.account-analytics .account-analytics-expense {
+  color: var(--beauty-danger);
+}
+@media (max-width: 48rem) {
+  .account-analytics {
+    grid-template-columns: 1fr;
+    row-gap: var(--content-group-gap);
+  }
+  .account-analytics > div {
+    grid-row: auto;
+    grid-template-rows: auto auto auto;
+  }
 }
 @media screen and (width > 48rem) {
   .profile-header { column-gap: 12px; }

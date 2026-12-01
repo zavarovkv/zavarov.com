@@ -61,3 +61,17 @@ export async function metrikaVisitors(day, token, request = fetch) {
   if (!Number.isSafeInteger(value) || value < 0) throw new Error('Invalid visitor count');
   return { value, day };
 }
+
+// Only the timer needs the token. Secret rotation and Lockbox outages stay off the sign-in path.
+export async function metrikaToken(secretId, iamToken, request = fetch) {
+  if (!secretId) throw new Error('Missing Metrika secret ID');
+  const url = 'https://payload.lockbox.api.cloud.yandex.net/lockbox/v1/secrets/' + encodeURIComponent(secretId) + '/payload';
+  const response = await request(url, {
+    headers: { Authorization: 'Bearer ' + iamToken }, redirect: 'error', signal: AbortSignal.timeout(6000),
+  });
+  if (!response.ok) throw new Error('Lockbox HTTP ' + response.status);
+  const { entries } = await response.json();
+  const token = entries?.find(entry => entry.key === 'token')?.textValue;
+  if (typeof token !== 'string' || !token.trim()) throw new Error('Missing Metrika token in Lockbox');
+  return token.trim();
+}

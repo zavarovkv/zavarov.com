@@ -201,12 +201,41 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.reload();
     const sections = page.getByRole('main').getByRole('heading', { level: 1 });
     await expect(sections).toHaveText(['Analytics', 'Users 1', 'Materials 0']);
-    const overview = page.locator('.account-analytics a');
+    const overview = page.getByRole('link', { name: 'Unique visitors 42' });
     await expect(overview).toHaveAttribute('href', 'https://metrika.yandex.ru/overview?id=106247763&period=week');
     await expect(overview).toHaveAttribute('target', '_blank');
     await expect(page.locator('.account-analytics dd').first()).toContainText('42');
+    const counters = page.locator('.account-analytics > div');
+    for (const link of await counters.getByRole('link').all()) {
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', /noopener/);
+    }
+    await expect(counters.locator('dt')).toHaveText(['Unique visitors', 'Cloud balance', 'Registered users']);
+    await expect(counters.nth(1).locator('.account-analytics-expense')).toContainText('1.23');
+    await expect(counters.last().locator('.account-analytics-value')).toHaveText('1');
+    await expect(counters.locator('time')).toHaveCount(0);
+    const boxes = () => counters.evaluateAll(elements => elements.map(el => {
+      const { x, y, bottom } = el.getBoundingClientRect();
+      return { x, y, bottom };
+    }));
+    const desktop = await boxes();
+    expect(desktop).toHaveLength(3);
+    expect(desktop.every(box => box.y === desktop[0].y)).toBe(true);
+    expect(desktop[0].x).toBeLessThan(desktop[1].x);
+    expect(desktop[1].x).toBeLessThan(desktop[2].x);
+    const valueSize = await counters.first().locator('.account-analytics-value').evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    expect(valueSize).toBeGreaterThanOrEqual(56);
+    for (const counter of await counters.all()) {
+      const value = await counter.locator('.account-analytics-value').boundingBox();
+      expect((await counter.locator('dt').boundingBox()).y).toBeGreaterThanOrEqual(value.y + value.height - 1);
+    }
     for (const section of await sections.all()) await expect(section).toHaveCSS('font-size', desktopTitleSize);
     await page.setViewportSize({ width: 320, height: 640 });
+    const mobile = await boxes();
+    expect(mobile.every(box => box.x === mobile[0].x)).toBe(true);
+    expect(mobile[1].y).toBeGreaterThan(mobile[0].bottom);
+    expect(mobile[2].y).toBeGreaterThan(mobile[1].bottom);
+    expect((await sections.nth(1).boundingBox()).y - mobile[2].bottom).toBeGreaterThanOrEqual(64);
     await expect(sections.locator('sup')).toHaveText(['1', '0']);
     for (const section of await sections.all()) {
       await expect(section).toHaveCSS('font-family', titleFont.fontFamily);
