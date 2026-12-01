@@ -36,7 +36,7 @@ Both languages use `https://zavarov.com/profile`. A Yandex Cloud Function sends 
 HTTP 404. The profile lists the materials granted to the signed-in address. Each opening checks the grant before redirecting to private Object Storage.
 
 Hugo publishes the form and the shared RU/EN layout. The site check rejects static profile files. YDB stores
-link and session hashes, rate limits and confirmed account records. The configured owner sees the user directory at the same profile URL. Deployment,
+link and session hashes, rate limits and confirmed account records. The configured owner sees cached Metrika and cloud billing figures above the user directory at the same profile URL. Deployment,
 verification and storage boundaries are in [the account guide](../account/README.md).
 
 ## Search

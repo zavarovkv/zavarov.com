@@ -10,10 +10,23 @@ exports.handler = async function handler(event, context) {
     return { statusCode: 503, headers: { 'Cache-Control': 'no-store' }, body: '' };
   }
   const call = documentAPI(process.env.DOCUMENT_API_ENDPOINT, iamToken);
+  if (!event.requestContext && event.messages?.[0]?.event_metadata?.event_type === 'yandex.cloud.events.serverless.triggers.TimerMessage') {
+    const { collectAnalytics, metrikaVisitors } = await import('./analytics.mjs');
+    const { cloudBalance, cloudExpense } = await import('./billing.mjs');
+    const account = process.env.BILLING_ACCOUNT_ID;
+    const failed = await collectAnalytics({ call, sources: {
+      visitors: dates => metrikaVisitors(dates.moscow, process.env.METRIKA_TOKEN),
+      balance: () => cloudBalance(account, iamToken),
+      expense: dates => cloudExpense(account, process.env.BILLING_CLOUD_ID, iamToken, dates.utc),
+    } });
+    if (failed.length) console.error('Analytics refresh failed: ' + failed.join(', '));
+    return { failed };
+  }
   return handleAccount(event, {
     store: accountStore(call),
     adminOwner: adminEmail ? accountId(adminEmail) : null,
     materials: materialStore(call),
+    analytics: async () => (await import('./analytics.mjs')).readAnalytics(call),
     layout: async lang => (await import('./layout.mjs')).getSiteLayout(lang),
     sign: async objectKey => {
       const { signMaterial } = await import('./storage.mjs');

@@ -1,0 +1,19 @@
+// Fields used from yandex-cloud/cloudapi, yandex/cloud/billing/usage_records/v1.
+syntax = "proto3";
+package yandex.cloud.billing.usage_records.v1;
+import "google/protobuf/timestamp.proto";
+
+service ConsumptionCoreService {
+  rpc GetBillingAccountUsageReport(UsageReportRequest) returns (BillingAccountUsageReportResponse);
+}
+message UsageReportRequest {
+  string billing_account_id = 1;
+  google.protobuf.Timestamp start_date = 2;
+  google.protobuf.Timestamp end_date = 3;
+  repeated string cloud_ids = 4;
+  TimeGrouping aggregation_period = 10;
+}
+enum TimeGrouping { TIME_GROUPING_UNSPECIFIED = 0; DAY = 1; }
+enum Currency { CURRENCY_UNSPECIFIED = 0; RUB = 1; USD = 2; KZT = 3; EUR = 4; }
+message StringDecimal { string value = 1; }
+message BillingAccountUsageReportResponse { Currency currency = 1; StringDecimal expense = 4; }

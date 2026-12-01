@@ -60,7 +60,11 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         requestContext: { http: { method: req.method, sourceIp: req.socket.remoteAddress } },
         rawPath: url.pathname, queryStringParameters: Object.fromEntries(url.searchParams),
         headers: req.headers, body: Buffer.concat(chunks).toString(),
-      }, { store, layout, adminOwner: 'test-admin', materials: { list: async () => {
+      }, { store, layout, adminOwner: 'test-admin', analytics: async () => ({
+        visitors: { value: 42, day: '2026-11-29' },
+        balance: { value: 120, currency: 'RUB', at: '2026-11-30T06:00:00Z' },
+        expense: { value: 1.23, currency: 'RUB', day: '2026-11-29' },
+      }), materials: { list: async () => {
         if (!libraryAvailable) throw new Error('Library offline');
         return items;
       } }, origin: site });
@@ -196,7 +200,11 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.reload();
     const sections = page.getByRole('main').getByRole('heading', { level: 1 });
-    await expect(sections).toHaveText(['Users 1', 'Materials 0']);
+    await expect(sections).toHaveText(['Analytics', 'Users 1', 'Materials 0']);
+    const overview = page.locator('.account-analytics a');
+    await expect(overview).toHaveAttribute('href', 'https://metrika.yandex.ru/overview?id=106247763&period=week');
+    await expect(overview).toHaveAttribute('target', '_blank');
+    await expect(page.locator('.account-analytics dd').first()).toContainText('42');
     for (const section of await sections.all()) await expect(section).toHaveCSS('font-size', desktopTitleSize);
     await page.setViewportSize({ width: 320, height: 640 });
     await expect(sections.locator('sup')).toHaveText(['1', '0']);
@@ -227,11 +235,11 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(page.locator('main .materials-title-mobile')).toHaveCount(0);
     await page.locator('footer .lang-toggle').click();
-    await expect(sections).toHaveText(['Пользователи 1', 'Материалы 0']);
+    await expect(sections).toHaveText(['Аналитика', 'Пользователи 1', 'Материалы 0']);
     await expect(page.getByRole('columnheader')).toHaveText(['Пользователь', 'Зарегистрировался', 'Посетил']);
     await expect(page.locator('.account-users time')).toHaveText(['29.11.2026', '01.12.2026']);
     await page.locator('footer .lang-toggle').click();
-    await expect(sections).toHaveText(['Users 1', 'Materials 0']);
+    await expect(sections).toHaveText(['Analytics', 'Users 1', 'Materials 0']);
     await page.emulateMedia({ media: 'print' });
     await expect(emailCell).toHaveCSS('white-space', 'normal');
     expect(await emailCell.evaluate(cell => cell.scrollWidth <= cell.clientWidth + 1)).toBe(true);

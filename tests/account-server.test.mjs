@@ -3,6 +3,7 @@ import test, { before } from 'node:test';
 import { migrateDirectory } from '../account/deploy/migrate-directory.mjs';
 import tableSchema from '../account/deploy/table.json' with { type: 'json' };
 import { accountId } from '../account/function/identity.mjs';
+import { collectAnalytics, metrikaVisitors, readAnalytics, reportDays } from '../account/function/analytics.mjs';
 import { materialStore } from '../account/function/materials.mjs';
 import { materialAdmin } from '../account/material-admin.mjs';
 import { PostboxRejection } from '../account/function/mail.mjs';
@@ -152,6 +153,44 @@ before(async () => {
   await migrateDirectory(call);
 });
 
+test('analytics requests unique Metrika visitors for the completed Moscow day, including a real zero', async () => {
+  const { moscow, utc } = reportDays(Date.parse('2027-01-01T22:00:00Z'));
+  assert.equal(moscow, '2027-01-01');
+  assert.equal(utc, '2026-12-31');
+  const result = await metrikaVisitors(moscow, 'test', async (url, { headers }) => {
+    assert.equal(url.origin, 'https://api-metrika.yandex.net');
+    assert.equal(url.searchParams.get('metrics'), 'ym:s:users');
+    assert.equal(url.searchParams.get('timezone'), '+03:00');
+    assert.equal(url.searchParams.get('date1'), moscow);
+    assert.equal(url.searchParams.get('date2'), moscow);
+    assert.equal(headers.Authorization, 'OAuth test');
+    return Response.json({ totals: [0] });
+  });
+  assert.deepEqual(result, { value: 0, day: moscow });
+  await assert.rejects(metrikaVisitors(moscow, 'test', async () => Response.json({})));
+});
+
+test('analytics keeps the last successful reading per source across failures and out-of-order refreshes',
+  { skip: !endpoint }, async () => {
+    const now = Date.now();
+    const sources = {
+      visitors: ({ moscow }) => ({ value: 8, day: moscow }),
+      balance: () => ({ value: 75.20, currency: 'RUB' }),
+      expense: ({ utc }) => ({ value: 0, currency: 'RUB', day: utc }),
+    };
+    assert.deepEqual(await collectAnalytics({ call, sources, now }), []);
+    assert.deepEqual(await collectAnalytics({ call, sources: { ...sources,
+      visitors: () => { throw new Error('Metrika offline'); },
+      balance: () => ({ value: 74.15, currency: 'RUB' }),
+    }, now: now + 1000 }), ['visitors']);
+    await collectAnalytics({ call, sources: { ...sources, visitors: () => { throw new Error('offline'); } }, now });
+    const { visitors, balance, expense } = await readAnalytics(call);
+    assert.equal(visitors.value, 8);
+    assert.equal(visitors.at, new Date(now).toISOString());
+    assert.equal(balance.value, 74.15);
+    assert.equal(expense.value, 0);
+  });
+
 test('Document API atomically redeems one link across instances, expires sessions and enforces mail budgets',
   { skip: !endpoint }, async () => {
     let now = Math.floor(Date.now() / 1000);
@@ -269,7 +308,8 @@ test('only a verified owner session can read the directory and HEAD never loads 
   let reads = 0;
   let visits = 0;
   let lists = 0;
-  const deps = { adminOwner: admin, store: {
+  let analyticsReads = 0;
+  const deps = { adminOwner: admin, analytics: async () => { analyticsReads++; return {}; }, store: {
     session: async () => ({ owner, lang: 'ru' }),
     recordVisit: async who => { assert.equal(who, owner); visits++; },
     listUsers: async () => {
@@ -283,10 +323,11 @@ test('only a verified owner session can read the directory and HEAD never loads 
   for (const adminOwner of [undefined, admin]) {
     const page = await invoke({ ...deps, adminOwner }, 'GET', path, { cookies });
     assert.match(page.body, /Материалы/);
-    assert.doesNotMatch(page.body, /reader&amp;one|account-users|account-count/);
+    assert.doesNotMatch(page.body, /reader&amp;one|account-users|account-count|account-analytics/);
   }
   owner = admin;
   await invoke(deps, 'HEAD', '/profile', { cookies });
+  assert.equal(analyticsReads, 0);
   assert.deepEqual([reads, visits, lists], [0, 2, 2]);
   for (const [lang, title, materials] of [['ru', 'Пользователи', 'Материалы'], ['en', 'Users', 'Materials']]) {
     const page = await invoke(deps, 'GET', '/profile?lang=' + lang, { cookies });
@@ -298,6 +339,11 @@ test('only a verified owner session can read the directory and HEAD never loads 
     assert.doesNotMatch(page.body, /materials-empty|materials-title-desktop/);
   }
   assert.deepEqual([reads, visits, lists], [2, 4, 2]);
+  assert.equal(analyticsReads, 2);
+  const partial = await invoke({ ...deps, analytics: async () => { throw new Error('offline'); } }, 'GET', '/profile', { cookies });
+  assert.equal(partial.statusCode, 200);
+  assert.match(partial.body, /Нет данных/);
+  assert.match(partial.body, /reader&amp;one@example.org/);
 });
 
 test('the directory includes only confirmed accounts, newest first, and visits advance by Moscow calendar day',

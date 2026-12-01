@@ -16,7 +16,7 @@ function sessionToken(event, headers) {
 }
 
 // API Gateway payload format 2.0. Only the gateway identity may invoke this function.
-export async function handleAccount(event, { store, deliver, materials, sign, layout, adminOwner, origin = 'https://zavarov.com' }) {
+export async function handleAccount(event, { store, deliver, materials, sign, layout, analytics, adminOwner, origin = 'https://zavarov.com' }) {
   const { method, sourceIp } = event.requestContext.http;
   const path = event.rawPath;
   const headers = new Headers(event.headers);
@@ -128,7 +128,15 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
         let data;
         if (method === 'GET') {
           await recordVisit(session.owner);
-          data = isAdmin ? await store.listUsers(event.queryStringParameters?.after) : { items: await materials.list(session.owner, pageLang) };
+          if (isAdmin) {
+            const [directory, snapshot] = await Promise.all([
+              store.listUsers(event.queryStringParameters?.after),
+              analytics().catch(() => { console.error('Analytics cache unavailable'); return {}; }),
+            ]);
+            data = { ...directory, analytics: snapshot };
+          } else {
+            data = { items: await materials.list(session.owner, pageLang) };
+          }
         }
         const response = await page(200, pageLang, isAdmin ? 'users' : 'profile', data);
         if (response.statusCode === 200) response.headers['X-Account-Session'] = 'active';

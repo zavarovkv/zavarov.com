@@ -267,7 +267,8 @@ html:has(.account-dialog[open]) { overflow: hidden; }
     justify-self: start;
     min-block-size: 44px;
   }
-  .beauty-scroll:has(> .account-users) + h1 {
+  .beauty-scroll:has(> .account-users) + h1,
+  .account-analytics + h1 {
     margin-block-start: 2.25lh;
   }
   main:has(.materials-title-desktop) + footer {
@@ -276,6 +277,22 @@ html:has(.account-dialog[open]) { overflow: hidden; }
   main:has(.materials-empty) + footer {
     margin-block-start: clamp(12rem, 48svh, 32rem);
   }
+}
+.account-analytics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--content-group-gap);
+  margin: 0;
+}
+.account-analytics dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--beauty-h2-size);
+}
+.account-analytics small {
+  display: block;
+  font-size: var(--beauty-fine-print-size);
+  color: var(--color-secondary);
 }
 @media screen and (width > 48rem) {
   .profile-header { column-gap: 12px; }

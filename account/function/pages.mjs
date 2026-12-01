@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
+import { metrikaCounter } from './analytics.mjs';
 
 const text = {
   ru: {
+    analytics: 'Аналитика', visitors: 'Уникальные посетители', balance: 'Баланс в облаке', expense: 'Расход за день',
+    noData: 'Нет данных', moscow: 'МСК',
     unknownDate: 'Дата неизвестна', next: 'Следующие пользователи', first: 'К началу списка',
     users: 'Пользователи', email: 'Пользователь', registered: 'Зарегистрировался', visited: 'Посетил',
     title: 'Материалы',
@@ -15,6 +18,8 @@ const text = {
     reload: 'Попробовать снова',
   },
   en: {
+    analytics: 'Analytics', visitors: 'Unique visitors', balance: 'Cloud balance', expense: 'Daily spend',
+    noData: 'No data', moscow: 'MSK',
     unknownDate: 'Unknown date', next: 'Next users', first: 'Back to first page',
     users: 'Users', email: 'User', registered: 'Joined', visited: 'Last visited',
     title: 'Materials',
@@ -32,6 +37,29 @@ const escape = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').r
 
 function countedHeading(title, count) {
   return `<h1>${title}&#8239;<sup class="account-count">${count}</sup></h1>`;
+}
+
+function analyticsSection(data, lang) {
+  const t = text[lang];
+  const locale = lang === 'ru' ? 'ru-RU' : 'en-GB';
+  const dayFormat = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const balanceFormat = new Intl.DateTimeFormat(locale, {
+    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow',
+  });
+  function metric(name, label) {
+    const sample = data[name];
+    if (!sample) return `<div><dt>${label}</dt><dd>${t.noData}</dd></div>`;
+    const isSpend = name === 'expense';
+    const value = name === 'visitors' ? sample.value.toLocaleString(locale) : new Intl.NumberFormat(locale, {
+      style: 'currency', currency: sample.currency, currencyDisplay: 'narrowSymbol',
+    }).format(isSpend && sample.value !== 0 ? -sample.value : sample.value);
+    const date = name === 'balance' ? sample.at : sample.day;
+    const display = name === 'balance' ? balanceFormat.format(new Date(date)) : dayFormat.format(new Date(date));
+    const zone = isSpend ? 'UTC' : t.moscow;
+    return `<div><dt>${label}</dt><dd>${value}<small><time datetime="${escape(date)}">${display} · ${zone}</time></small></dd></div>`;
+  }
+  const overview = `<a href="https://metrika.yandex.ru/overview?id=${metrikaCounter}&amp;period=week" target="_blank" rel="noopener noreferrer">${t.visitors}</a>`;
+  return `<h1>${t.analytics}</h1><dl class="account-analytics">${metric('visitors', overview)}${metric('balance', t.balance)}${metric('expense', t.expense)}</dl>`;
 }
 
 function usersTable(users, lang) {
@@ -74,7 +102,7 @@ export function enterPage(lang, token) {
 
 export const unavailableMessage = lang => text[lang].unavailable;
 
-export function accountPage(layouts, lang, view, { items = [], users = [], total = users.length, after, continued, signedIn = false } = {}) {
+export function accountPage(layouts, lang, view, { items = [], users = [], total = users.length, analytics = {}, after, continued, signedIn = false } = {}) {
   if (view === 'not-found') return layouts.blog('404');
   const t = text[lang];
   const render = signedIn && layouts.profile ? layouts.profile : layouts.blog;
@@ -96,7 +124,7 @@ export function accountPage(layouts, lang, view, { items = [], users = [], total
   if (view === 'users') {
     const first = continued ? `<p><a href="?lang=${lang}">${t.first}</a></p>` : '';
     const next = after ? `<p><a href="?lang=${lang}&amp;after=${encodeURIComponent(after)}">${t.next}</a></p>` : '';
-    const content = countedHeading(t.users, total) + first + usersTable(users, lang) + next + countedHeading(t.title, 0);
+    const content = analyticsSection(analytics, lang) + countedHeading(t.users, total) + first + usersTable(users, lang) + next + countedHeading(t.title, 0);
     return render(t.users, reading(content));
   }
   if (view !== 'profile') throw new Error('Unknown account page');
