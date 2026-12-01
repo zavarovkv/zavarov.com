@@ -32,7 +32,7 @@ the user directory (`#users`), and the billing account. Visitors are GA4 `totalU
 last completed day in the reporting timezone of property `422747198`. The change below Visitors compares that day's unique
 visitors with the preceding day. The change below Users counts confirmed registrations
 on the previous Moscow calendar day using the directory index. Positive changes are green,
-negative changes red, and zero neutral. Daily spend appears below the current balance,
+negative changes red. Changes that round to zero have no caption. Daily spend appears below the current balance,
 using the selected cloud's net expense for the previous UTC day. Billing may
 revise the amount. The display rounds daily spending to the nearest whole currency unit
 and discards the fractional part of the balance. Cached amounts retain full precision.

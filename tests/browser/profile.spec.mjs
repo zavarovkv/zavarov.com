@@ -377,10 +377,8 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(counters.first().getByRole('link')).toHaveText('0');
     visitorCount = 45;
     await page.reload();
-    const unchanged = counters.first().locator('.account-analytics-change');
-    await expect(unchanged).toHaveText('0 yesterday');
-    await expect(unchanged).not.toHaveAttribute('data-direction');
-    await expect(unchanged).toHaveCSS('font-size', '13px');
+    await expect(counters.first().locator('.account-analytics-change')).toHaveCount(0);
+    await expect(counters.nth(1).locator('.beauty-stat-delta')).toHaveCSS('font-size', '13px');
     await expect(counters.first().locator('dt')).toHaveCSS('font-size', '16px');
     directoryOwner = false;
     await page.setViewportSize({ width: 1280, height: 800 });

@@ -56,15 +56,19 @@ function analyticsCounters({ visitors, registrations, balance, expense }, total,
   }
   const billing = 'https://center.yandex.cloud/billing/accounts/' + encodeURIComponent(process.env.BILLING_ACCOUNT_ID ?? '');
   function dailyChange(value, isYesterday) {
-    if (!Number.isSafeInteger(value)) return '';
-    const sign = value > 0 ? '+' : value < 0 ? '−' : '';
-    const direction = value > 0 ? ' data-direction="up"' : value < 0 ? ' data-direction="down"' : '';
-    return `<dd class="beauty-stat-delta account-analytics-change"${direction}>${sign}${Math.abs(value).toLocaleString(locale)} ${isYesterday ? t.yesterday : t.previous}</dd>`;
+    if (!Number.isSafeInteger(value) || value === 0) return '';
+    const sign = value > 0 ? '+' : '−';
+    const direction = value > 0 ? 'up' : 'down';
+    return `<dd class="beauty-stat-delta account-analytics-change" data-direction="${direction}">${sign}${Math.abs(value).toLocaleString(locale)} ${isYesterday ? t.yesterday : t.previous}</dd>`;
   }
   const visitorChange = visitors && dailyChange(visitors.change, visitors.day === ga4ReportDays(visitors.timeZone).yesterday);
-  const spending = expense
-    ? `<dd class="beauty-stat-delta account-analytics-expense" data-direction="down">${wholeCurrency(expense.currency, 'halfExpand').format(-expense.value).replace('-', '−')} ${expense.day === days.utc ? t.yesterday : t.previous}</dd>`
-    : balance ? `<dd class="beauty-stat-delta account-analytics-expense" data-direction="down">${missing(t.noExpense)}</dd>` : '';
+  let spending = '';
+  if (expense && Math.abs(expense.value) >= 0.5) {
+    const amount = wholeCurrency(expense.currency, 'halfExpand').format(-expense.value).replace('-', '−');
+    spending = `<dd class="beauty-stat-delta account-analytics-expense" data-direction="down">${amount} ${expense.day === days.utc ? t.yesterday : t.previous}</dd>`;
+  } else if (!expense && balance) {
+    spending = `<dd class="beauty-stat-delta account-analytics-expense">${missing(t.noExpense)}</dd>`;
+  }
   return `<dl class="account-analytics">
     ${counter('visitors', t.visitors, ga4Overview, visitors?.value.toLocaleString(locale), visitorChange || '')}
     ${counter('users', t.users, '#users', total.toLocaleString(locale), dailyChange(registrations?.value, registrations?.day === days.moscow))}

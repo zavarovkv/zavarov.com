@@ -343,15 +343,17 @@ test('one catalog item can be independently granted, renamed and revoked across 
 
 
 test('the owner sees whole-ruble daily spending in both languages, with ties rounded away from zero', () => {
-  for (const [amount, rubles] of [[3.58, 4], [3.5, 4], [3.49, 3], [0.5, 1], [0.49, 0], [0, 0], [-1.5, -2]]) {
+  for (const [amount, rubles] of [[3.58, 4], [3.5, 4], [3.49, 3], [0.5, 1], [0.49, 0], [0, 0], [-0.49, 0], [-1.5, -2]]) {
     for (const lang of ['ru', 'en']) {
       const body = accountPage({ profile: (_, html) => html }, lang, 'users', {
-        signedIn: true, analytics: { expense: { value: amount, currency: 'RUB', day: '2026-11-29' } },
+        signedIn: true, analytics: { registrations: { value: 0 }, expense: { value: amount, currency: 'RUB', day: '2026-11-29' } },
       });
       const number = Math.abs(rubles);
       const signed = rubles > 0 ? '−' : '';
       const expected = lang === 'ru' ? signed + number + '\u00a0₽' : signed + '₽' + number;
-      assert.ok(body.includes(`account-analytics-expense" data-direction="down">${expected} `), `${lang}: ${amount}`);
+      assert.doesNotMatch(body, /account-analytics-change/);
+      if (rubles === 0) assert.doesNotMatch(body, /account-analytics-expense/);
+      else assert.ok(body.includes(`account-analytics-expense" data-direction="down">${expected} `), `${lang}: ${amount}`);
     }
   }
 });
