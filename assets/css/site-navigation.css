@@ -306,7 +306,7 @@ html:has(.account-dialog[open]) { overflow: hidden; }
 }
 .account-analytics > div {
   display: grid;
-  grid-row: span 4;
+  grid-row: span 3;
   grid-template-rows: subgrid;
   grid-template-columns: fit-content(100%) minmax(0, 1fr);
   justify-items: start;
@@ -337,10 +337,6 @@ html:has(.account-dialog[open]) { overflow: hidden; }
   font-weight: inherit;
   cursor: pointer;
 }
-.account-analytics-note {
-  grid-column: 1 / -1;
-  grid-row: 4;
-}
 .account-analytics .account-analytics-change,
 .account-analytics .account-analytics-expense {
   grid-row: 2;
@@ -348,13 +344,6 @@ html:has(.account-dialog[open]) { overflow: hidden; }
 }
 .account-analytics-change {
   grid-column: 1 / -1;
-}
-.account-analytics-change[data-direction="up"] {
-  color: var(--color-success);
-}
-.account-analytics-change[data-direction="down"],
-.account-analytics-expense {
-  color: var(--beauty-danger);
 }
 .account-analytics .account-analytics-expense {
   /* The amount alone sets this track's width, even when the period wraps. */

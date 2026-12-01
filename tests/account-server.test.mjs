@@ -1,10 +1,11 @@
+import { ga4Property, googleAccessToken, googleVisitors } from '../account/function/google-analytics.mjs';
 import assert from 'node:assert/strict';
 import test, { before } from 'node:test';
 import { migrateDirectory } from '../account/deploy/migrate-directory.mjs';
 import tableSchema from '../account/deploy/table.json' with { type: 'json' };
 import { accountId } from '../account/function/identity.mjs';
 import { countRegistrations } from '../account/function/directory.mjs';
-import { collectAnalytics, metrikaToken, metrikaVisitors, readAnalytics, reportDays } from '../account/function/analytics.mjs';
+import { collectAnalytics, readAnalytics, reportDays } from '../account/function/analytics.mjs';
 import { materialStore } from '../account/function/materials.mjs';
 import { materialAdmin } from '../account/material-admin.mjs';
 import { PostboxRejection } from '../account/function/mail.mjs';
@@ -155,53 +156,58 @@ before(async () => {
   await migrateDirectory(call);
 });
 
-test('analytics requests unique Metrika visitors for the completed Moscow day, including a real zero', async () => {
-  const { moscow, utc } = reportDays(Date.parse('2027-01-01T22:00:00Z'));
+test('GA4 counts distinct visitors by property day and separates empty days from missing statistics', async () => {
+  const now = Date.parse('2027-01-01T22:00:00Z');
+  const { moscow, utc } = reportDays(now);
   assert.equal(moscow, '2027-01-01');
   assert.equal(utc, '2026-12-31');
-  const result = await metrikaVisitors(moscow, 'test', async (url, { headers }) => {
-    assert.equal(url.origin, 'https://api-metrika.yandex.net');
-    assert.equal(url.pathname, '/stat/v1/data/bytime');
-    assert.equal(url.searchParams.get('metrics'), 'ym:s:users');
-    assert.equal(url.searchParams.get('timezone'), '+03:00');
-    assert.equal(url.searchParams.get('date1'), '2026-12-31');
-    assert.equal(url.searchParams.get('group'), 'day');
-    assert.equal(url.searchParams.get('date2'), moscow);
-    assert.equal(headers.Authorization, 'OAuth test');
-    return Response.json({ totals: [[8, 0]] });
-  });
-  assert.deepEqual(result, { value: 0, change: -8, day: moscow });
-  for (const counts of [[0, 0], [0, 4], [4, 2]]) {
-    const sample = await metrikaVisitors(moscow, 'test', async () => Response.json({ totals: [counts] }));
-    assert.equal(sample.change, counts[1] - counts[0]);
-  }
-  await assert.rejects(metrikaVisitors(moscow, 'test', async () => Response.json({ totals: [[null, 2]] })));
-  await assert.rejects(metrikaVisitors(moscow, 'test', async () => Response.json({})));
+  const base = { dimensionHeaders: [{ name: 'date' }], metricHeaders: [{ name: 'totalUsers' }], metadata: { timeZone: 'Europe/Moscow' } };
+  const row = (date, value) => ({ dimensionValues: [{ value: date }], metricValues: [{ value }] });
+  const result = await googleVisitors('test', { now, request: async (url, options) => {
+    assert.equal(url, 'https://analyticsdata.googleapis.com/v1beta/properties/422747198:runReport');
+    assert.equal(options.headers.Authorization, 'Bearer test');
+    const query = JSON.parse(options.body);
+    assert.deepEqual(query.metrics, [{ name: 'totalUsers' }]);
+    assert.deepEqual(query.dimensions, [{ name: 'date' }]);
+    assert.deepEqual(query.dateRanges, [{ startDate: '2daysAgo', endDate: 'yesterday' }]);
+    assert.deepEqual(query.dimensionFilter.filter.inListFilter.values, ['zavarov.com', 'www.zavarov.com']);
+    return Response.json({ ...base, rows: [row('20261231', '8')], rowCount: 1 });
+  } });
+  assert.deepEqual(result, { property: ga4Property, value: 0, change: -8, day: moscow, timeZone: 'Europe/Moscow' });
+  const report = fields => googleVisitors('test', { now, request: async () => Response.json({ ...base, ...fields }) });
+  assert.equal((await report({})).value, 0);
+  assert.equal((await report({ rowCount: 2, rows: [row('20270101', '9'), row('20261231', '4')] })).change, 5);
+  assert.equal((await report({ metadata: { timeZone: 'America/New_York' } })).day, utc);
+  await assert.rejects(report({ metadata: { timeZone: 'Europe/Moscow', subjectToThresholding: true } }));
+  await assert.rejects(report({ rowCount: 1, rows: [row('20270101', '')] }));
+  await assert.rejects(report({ rowCount: 1, rows: [row('20260101', '4')] }));
+  await assert.rejects(report({ rowCount: 2, rows: [row('20270101', '4')] }));
+  await assert.rejects(report({ metricHeaders: [] }));
+  await assert.rejects(googleVisitors('test', { request: async () => new Response(null, { status: 403 }) }));
 });
 
-test('only the configured Lockbox text entry supplies the Metrika credential', async () => {
-  const token = await metrikaToken('test-id', 'runtime', async (url, options) => {
+test('missing or unrelated Lockbox entries cannot authorize a Google report', async () => {
+  await assert.rejects(googleAccessToken('test-id', 'runtime', async (url, options) => {
     assert.equal(url, 'https://payload.lockbox.api.cloud.yandex.net/lockbox/v1/secrets/test-id/payload');
     assert.equal(options.headers.Authorization, 'Bearer runtime');
-    assert.equal(options.redirect, 'error');
-    return Response.json({ entries: [{ key: 'other', textValue: 'ignore' }, { key: 'token', textValue: 'credential' }] });
-  });
-  assert.equal(token, 'credential');
-  await assert.rejects(metrikaToken('test-id', 'runtime', async () => Response.json({ entries: [] })));
+    return Response.json({ entries: [{ key: 'token', textValue: 'legacy' }] });
+  }), /Missing GA4 service account/);
+  await assert.rejects(googleAccessToken('test-id', 'runtime', async () =>
+    Response.json({ entries: [{ key: 'service_account', textValue: '{"type":"authorized_user"}' }] })), /Invalid GA4 service account/);
 });
 
 test('analytics keeps the last successful reading per source across failures and out-of-order refreshes',
   { skip: !endpoint }, async () => {
     const now = Date.now();
     const sources = {
-      visitors: ({ moscow }) => ({ value: 8, day: moscow }),
+      visitors: ({ moscow }) => ({ value: 8, change: 2, day: moscow, timeZone: 'Europe/Moscow', property: ga4Property }),
       registrations: ({ moscow }) => ({ value: 3, day: moscow }),
       balance: () => ({ value: 75.20, currency: 'RUB' }),
       expense: ({ utc }) => ({ value: 0, currency: 'RUB', day: utc }),
     };
     assert.deepEqual(await collectAnalytics({ call, sources, now }), []);
     assert.deepEqual(await collectAnalytics({ call, sources: { ...sources,
-      visitors: () => { throw new Error('Metrika offline'); },
+      visitors: () => { throw new Error('GA4 offline'); },
       balance: () => ({ value: 74.15, currency: 'RUB' }),
     }, now: now + 1000 }), ['visitors']);
     await collectAnalytics({ call, sources: { ...sources, visitors: () => { throw new Error('offline'); } }, now });
@@ -345,7 +351,7 @@ test('the owner sees whole-ruble daily spending in both languages, with ties rou
       const number = Math.abs(rubles);
       const signed = rubles > 0 ? '−' : '';
       const expected = lang === 'ru' ? signed + number + '\u00a0₽' : signed + '₽' + number;
-      assert.ok(body.includes(`account-analytics-expense">${expected} `), `${lang}: ${amount}`);
+      assert.ok(body.includes(`account-analytics-expense" data-direction="down">${expected} `), `${lang}: ${amount}`);
     }
   }
 });

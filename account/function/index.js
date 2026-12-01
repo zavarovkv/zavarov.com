@@ -11,12 +11,13 @@ exports.handler = async function handler(event, context) {
   }
   const call = documentAPI(process.env.DOCUMENT_API_ENDPOINT, iamToken);
   if (!event.requestContext && event.messages?.[0]?.event_metadata?.event_type === 'yandex.cloud.events.serverless.triggers.TimerMessage') {
-    const { collectAnalytics, metrikaToken, metrikaVisitors } = await import('./analytics.mjs');
+    const { collectAnalytics } = await import('./analytics.mjs');
+    const { googleAccessToken, googleVisitors } = await import('./google-analytics.mjs');
     const { countRegistrations } = await import('./directory.mjs');
     const { cloudBalance, cloudExpense } = await import('./billing.mjs');
     const account = process.env.BILLING_ACCOUNT_ID;
     const failed = await collectAnalytics({ call, sources: {
-      visitors: async dates => metrikaVisitors(dates.moscow, await metrikaToken(process.env.METRIKA_SECRET_ID, iamToken)),
+      visitors: async () => googleVisitors(await googleAccessToken(process.env.GA4_SECRET_ID, iamToken)),
       registrations: dates => countRegistrations(call, dates.moscow),
       balance: () => cloudBalance(account, iamToken),
       expense: dates => cloudExpense(account, process.env.BILLING_CLOUD_ID, iamToken, dates.utc),

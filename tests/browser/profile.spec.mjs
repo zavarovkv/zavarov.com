@@ -64,7 +64,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         rawPath: url.pathname, queryStringParameters: Object.fromEntries(url.searchParams),
         headers: req.headers, body: Buffer.concat(chunks).toString(),
       }, { store, layout, adminOwner: 'test-admin', analytics: async () => ({
-        visitors: visitorCount == null ? undefined : { value: visitorCount, change: visitorCount - 45, day: reportDays(Date.now()).moscow },
+        visitors: visitorCount == null ? undefined : { value: visitorCount, change: visitorCount - 45, timeZone: 'Europe/Moscow', day: reportDays(Date.now()).moscow },
         registrations: { value: 1, day: reportDays(Date.now()).moscow },
         balance: { value: balanceAmount, currency: 'RUB', at: '2026-11-30T06:00:00Z' },
         expense: { value: 3.58, currency: 'RUB', day: '2026-11-29' },
@@ -206,7 +206,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     const sections = page.getByRole('main').getByRole('heading', { level: 1 });
     await expect(sections).toHaveText(['Analytics', 'Users', 'Materials']);
     const overview = page.getByRole('link', { name: 'Visitors 42' });
-    await expect(overview).toHaveAttribute('href', 'https://metrika.yandex.ru/overview?id=106247763&period=week');
+    await expect(overview).toHaveAttribute('href', 'https://analytics.google.com/analytics/web/#/a298430341p422747198/reports/intelligenthome');
     await expect(overview).toHaveAttribute('target', '_blank');
     await expect(overview).toHaveText('42');
     const counters = page.locator('.account-analytics > div');
@@ -233,7 +233,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     const changes = counters.locator('.account-analytics-change');
     await expect(changes).toHaveText(['−3 yesterday', '+1 yesterday']);
     await expect(changes.first()).toHaveCSS('color', await counters.last().locator('.account-analytics-expense').evaluate(el => getComputedStyle(el).color));
-    const successColor = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-success').trim());
+    const successColor = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--beauty-success').trim());
     await expect(changes.last()).toHaveCSS('color', await page.evaluate(color => {
       const el = document.createElement('span');
       el.style.color = color;
@@ -265,6 +265,17 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     }
     await consultation.close();
     const labelTops = () => counters.locator('dt').evaluateAll(labels => labels.map(el => el.getBoundingClientRect().top));
+    const checkDailyChanges = async () => {
+      for (const counter of (await counters.all()).slice(0, 2)) {
+        const value = await counter.locator('.beauty-stat-value').boundingBox();
+        const change = await counter.locator('.beauty-stat-delta').boundingBox();
+        const label = await counter.locator('dt').boundingBox();
+        expect(change.x).toBeCloseTo(value.x, 0);
+        expect(change.y).toBeGreaterThanOrEqual(value.y + value.height - 9);
+        expect(change.y + change.height).toBeLessThanOrEqual(label.y + 1);
+      }
+    };
+    await checkDailyChanges();
     expect(new Set(await labelTops()).size).toBe(1);
     for (const counter of await counters.all()) {
       const value = await counter.locator('.beauty-stat-value').boundingBox();
@@ -308,6 +319,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     };
     await checkSectionSpacing();
     await page.setViewportSize({ width: 320, height: 640 });
+    await checkDailyChanges();
     await checkExpenseAlignment();
     await checkSectionSpacing();
     const [visitorLabel, userLabel] = await labelTops();
@@ -367,7 +379,9 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.reload();
     const unchanged = counters.first().locator('.account-analytics-change');
     await expect(unchanged).toHaveText('0 yesterday');
-    await expect(unchanged).toHaveCSS('color', await counters.first().locator('dt').evaluate(el => getComputedStyle(el).color));
+    await expect(unchanged).not.toHaveAttribute('data-direction');
+    await expect(unchanged).toHaveCSS('font-size', '13px');
+    await expect(counters.first().locator('dt')).toHaveCSS('font-size', '16px');
     directoryOwner = false;
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.addInitScript(() => {

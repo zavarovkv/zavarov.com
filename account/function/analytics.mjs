@@ -1,7 +1,7 @@
+import { ga4Property, ga4ReportDays } from './google-analytics.mjs';
 import { dayOf } from './directory.mjs';
 import { table } from './store.mjs';
 
-export const metrikaCounter = '106247763';
 const key = { id: { S: 'admin:analytics' } };
 const metrics = ['visitors', 'registrations', 'balance', 'expense'];
 
@@ -13,6 +13,8 @@ export function reportDays(now) {
 function validSample(name, sample) {
   if (typeof sample?.at !== 'string' || !Number.isFinite(Date.parse(sample.at))) return false;
   if (name !== 'balance' && (typeof sample.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(sample.day) || !Number.isFinite(Date.parse(sample.day)))) return false;
+  if (name === 'visitors' && (sample.property !== ga4Property || !Number.isSafeInteger(sample.change) ||
+      ga4ReportDays(sample.timeZone, Date.parse(sample.at)).yesterday !== sample.day)) return false;
   if (name === 'visitors' || name === 'registrations') return Number.isSafeInteger(sample.value) && sample.value >= 0;
   return Number.isFinite(sample.value) && typeof sample.currency === 'string' && /^[A-Z]{3}$/.test(sample.currency);
 }
@@ -48,32 +50,4 @@ export async function collectAnalytics({ call, sources, now = Date.now() }) {
     }
   }));
   return metrics.filter((_, i) => results[i].status === 'rejected');
-}
-
-export async function metrikaVisitors(day, token, request = fetch) {
-  if (!token) throw new Error('Missing Metrika credentials');
-  const previous = new Date(Date.parse(day + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10);
-  const url = new URL('https://api-metrika.yandex.net/stat/v1/data/bytime');
-  url.search = new URLSearchParams({ ids: metrikaCounter, metrics: 'ym:s:users', date1: previous, date2: day, group: 'day', timezone: '+03:00', accuracy: 'full' });
-  const response = await request(url, { headers: { Authorization: 'OAuth ' + token }, redirect: 'error', signal: AbortSignal.timeout(6000) });
-  if (!response.ok) throw new Error('Metrika HTTP ' + response.status);
-  const { totals } = await response.json();
-  const counts = totals?.[0];
-  if (!Array.isArray(counts) || counts.length !== 2 || !counts.every(n => Number.isSafeInteger(n) && n >= 0)) throw new Error('Invalid daily visitor counts');
-  const [before, value] = counts;
-  return { value, change: value - before, day };
-}
-
-// Only the timer needs the token. Secret rotation and Lockbox outages stay off the sign-in path.
-export async function metrikaToken(secretId, iamToken, request = fetch) {
-  if (!secretId) throw new Error('Missing Metrika secret ID');
-  const url = 'https://payload.lockbox.api.cloud.yandex.net/lockbox/v1/secrets/' + encodeURIComponent(secretId) + '/payload';
-  const response = await request(url, {
-    headers: { Authorization: 'Bearer ' + iamToken }, redirect: 'error', signal: AbortSignal.timeout(6000),
-  });
-  if (!response.ok) throw new Error('Lockbox HTTP ' + response.status);
-  const { entries } = await response.json();
-  const token = entries?.find(entry => entry.key === 'token')?.textValue;
-  if (typeof token !== 'string' || !token.trim()) throw new Error('Missing Metrika token in Lockbox');
-  return token.trim();
 }

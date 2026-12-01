@@ -27,11 +27,11 @@ verified sign-in restores a missing email address without changing its registrat
 
 ## Owner analytics
 
-The three counters above the directory link to the weekly Metrika overview,
-the user directory (`#users`), and the billing account. Visitors are `ym:s:users` for the
-previous Moscow calendar day. The change below Visitors compares that day's unique
+The three counters above the directory link to the GA4 Reports overview,
+the user directory (`#users`), and the billing account. Visitors are GA4 `totalUsers` on zavarov.com and www.zavarov.com for the
+last completed day in the reporting timezone of property `422747198`. The change below Visitors compares that day's unique
 visitors with the preceding day. The change below Users counts confirmed registrations
-on the same Moscow date using the directory index. Positive changes are green,
+on the previous Moscow calendar day using the directory index. Positive changes are green,
 negative changes red, and zero neutral. Daily spend appears below the current balance,
 using the selected cloud's net expense for the previous UTC day. Billing may
 revise the amount. The display rounds daily spending to the nearest whole currency unit
@@ -48,9 +48,12 @@ Ordinary profiles and session probes skip this read.
 
 Set `BILLING_ACCOUNT_ID` and `BILLING_CLOUD_ID` on the function, and give its
 service account `billing.accounts.viewer` on that billing account. Set
-`METRIKA_SECRET_ID` to the ID of the Lockbox secret `blog-metrika-read` and grant
-the function identity `lockbox.payloadViewer` on that secret. The timer reads
-its current version's text entry `token` (a Metrika OAuth token with `metrika:read`).
+`GA4_SECRET_ID` to a Lockbox secret and grant the function identity
+`lockbox.payloadViewer` on that secret. Enable the Google Analytics Data API in
+the Google Cloud project that owns the service account and grant its email the
+Viewer role on GA4 property `422747198`. Store the service account JSON as the
+text entry `service_account` in Lockbox. The timer exchanges it for a short-lived
+`analytics.readonly` access token. The website and its pages receive only counts.
 Adding a version takes effect at the next refresh without a deployment.
 Schedule a single timer with cron `17 * ? * * *` using an identity with
 `functions.functionInvoker` on the private function.
@@ -92,7 +95,12 @@ The tests create the table from the deployment schema and use a test identity.
    verification. Allow `info@zavarov.com` as the sender and grant the function
    identity `postbox.sender` in the Postbox folder. Leave link tracking off
    for sign-in messages.
-3. Create a **private function**. Give the gateway's separate identity
+3. For changes that introduce new markup and styles together, publish the Hugo build
+   first. Check that both `/account-layout.html` and `/en/account-layout.html`
+   reference the new stylesheets and that the assets load before activating the
+   function version. A new function instance then reads the matching layout.
+
+   Create a **private function**. Give the gateway's separate identity
    `functions.functionInvoker` on that function. Package the committed function
    files and their lockfile from the repository root:
 
@@ -102,7 +110,7 @@ The tests create the table from the deployment schema and use a test identity.
    yc serverless function version create \
      --function-id "$FUNCTION_ID" --runtime nodejs22 --entrypoint index.handler \
      --source-path "$package_dir/function.zip" --service-account-id "$FUNCTION_SA_ID" \
-     --environment "DOCUMENT_API_ENDPOINT=$DOCUMENT_API_ENDPOINT,MATERIALS_BUCKET=$MATERIALS_BUCKET,SITE_LAYOUT_ORIGIN=https://storage.yandexcloud.net/$YC_SITE_BUCKET/,ACCOUNT_ADMIN_EMAIL=$ACCOUNT_ADMIN_EMAIL,BILLING_ACCOUNT_ID=$BILLING_ACCOUNT_ID,BILLING_CLOUD_ID=$BILLING_CLOUD_ID,METRIKA_SECRET_ID=$METRIKA_SECRET_ID" \
+     --environment "DOCUMENT_API_ENDPOINT=$DOCUMENT_API_ENDPOINT,MATERIALS_BUCKET=$MATERIALS_BUCKET,SITE_LAYOUT_ORIGIN=https://storage.yandexcloud.net/$YC_SITE_BUCKET/,ACCOUNT_ADMIN_EMAIL=$ACCOUNT_ADMIN_EMAIL,BILLING_ACCOUNT_ID=$BILLING_ACCOUNT_ID,BILLING_CLOUD_ID=$BILLING_CLOUD_ID,GA4_SECRET_ID=$GA4_SECRET_ID" \
      --execution-timeout 30s --memory 128m
    ```
 

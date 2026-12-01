@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { metrikaCounter, reportDays } from './analytics.mjs';
+import { reportDays } from './analytics.mjs';
+import { ga4Overview, ga4ReportDays } from './google-analytics.mjs';
 
 const text = {
   ru: {
@@ -53,22 +54,20 @@ function analyticsCounters({ visitors, registrations, balance, expense }, total,
     return `<div><dt class="beauty-stat-label" id="${id}-label">${label}</dt>
       <dd class="beauty-stat-value"><a id="${id}" aria-labelledby="${id}-label ${id}" href="${href}"${external}>${value ?? missing(t.noData)}</a></dd>${note}</div>`;
   }
-  const overview = `https://metrika.yandex.ru/overview?id=${metrikaCounter}&amp;period=week`;
   const billing = 'https://center.yandex.cloud/billing/accounts/' + encodeURIComponent(process.env.BILLING_ACCOUNT_ID ?? '');
-  function dailyChange(value, day) {
+  function dailyChange(value, isYesterday) {
     if (!Number.isSafeInteger(value)) return '';
     const sign = value > 0 ? '+' : value < 0 ? '−' : '';
     const direction = value > 0 ? ' data-direction="up"' : value < 0 ? ' data-direction="down"' : '';
-    return `<dd class="beauty-stat-label account-analytics-change"${direction}>${sign}${Math.abs(value).toLocaleString(locale)} ${day === days.moscow ? t.yesterday : t.previous}</dd>`;
+    return `<dd class="beauty-stat-delta account-analytics-change"${direction}>${sign}${Math.abs(value).toLocaleString(locale)} ${isYesterday ? t.yesterday : t.previous}</dd>`;
   }
-  const visitorChange = dailyChange(visitors?.change, visitors?.day);
-  const period = visitors && !visitorChange ? `<dd class="beauty-stat-label account-analytics-note">${visitors.day === days.moscow ? t.yesterday : t.previous}</dd>` : '';
+  const visitorChange = visitors && dailyChange(visitors.change, visitors.day === ga4ReportDays(visitors.timeZone).yesterday);
   const spending = expense
-    ? `<dd class="beauty-stat-label account-analytics-expense">${wholeCurrency(expense.currency, 'halfExpand').format(-expense.value).replace('-', '−')} ${expense.day === days.utc ? t.yesterday : t.previous}</dd>`
-    : balance ? `<dd class="beauty-stat-label account-analytics-expense">${missing(t.noExpense)}</dd>` : '';
+    ? `<dd class="beauty-stat-delta account-analytics-expense" data-direction="down">${wholeCurrency(expense.currency, 'halfExpand').format(-expense.value).replace('-', '−')} ${expense.day === days.utc ? t.yesterday : t.previous}</dd>`
+    : balance ? `<dd class="beauty-stat-delta account-analytics-expense" data-direction="down">${missing(t.noExpense)}</dd>` : '';
   return `<dl class="account-analytics">
-    ${counter('visitors', t.visitors, overview, visitors?.value.toLocaleString(locale), visitorChange || period)}
-    ${counter('users', t.users, '#users', total.toLocaleString(locale), dailyChange(registrations?.value, registrations?.day))}
+    ${counter('visitors', t.visitors, ga4Overview, visitors?.value.toLocaleString(locale), visitorChange || '')}
+    ${counter('users', t.users, '#users', total.toLocaleString(locale), dailyChange(registrations?.value, registrations?.day === days.moscow))}
     ${counter('balance', t.balance, billing, balanceValue, spending)}
   </dl>`;
 }
