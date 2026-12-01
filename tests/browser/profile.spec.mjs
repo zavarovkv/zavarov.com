@@ -17,6 +17,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
   let libraryAvailable = true;
   let items = [{ id: 'webinar', title: 'Запись вебинара' }];
   let directoryOwner = false;
+  let visitorCount = 42;
   const readerEmail = 'reader-with-a-long-address-to-check-the-table-on-small-phones@example.org';
   const store = {
     recordVisit: async () => {},
@@ -61,7 +62,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         rawPath: url.pathname, queryStringParameters: Object.fromEntries(url.searchParams),
         headers: req.headers, body: Buffer.concat(chunks).toString(),
       }, { store, layout, adminOwner: 'test-admin', analytics: async () => ({
-        visitors: { value: 42, day: '2026-11-29' },
+        visitors: visitorCount == null ? undefined : { value: visitorCount, day: '2026-11-29' },
         balance: { value: 120.99, currency: 'RUB', at: '2026-11-30T06:00:00Z' },
         expense: { value: 1.23, currency: 'RUB', day: '2026-11-29' },
       }), materials: { list: async () => {
@@ -200,26 +201,26 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.reload();
     const sections = page.getByRole('main').getByRole('heading', { level: 1 });
-    await expect(sections).toHaveText(['Analytics', 'Users 1', 'Materials 0']);
+    await expect(sections).toHaveText(['Analytics', 'Users', 'Materials']);
     const overview = page.getByRole('link', { name: 'Visitors 42' });
     await expect(overview).toHaveAttribute('href', 'https://metrika.yandex.ru/overview?id=106247763&period=week');
     await expect(overview).toHaveAttribute('target', '_blank');
     await expect(overview).toHaveText('42');
     const counters = page.locator('.account-analytics > div');
-    const headingColor = await sections.first().evaluate(el => getComputedStyle(el).color);
+    const linkColor = await profileTitle.evaluate(el => getComputedStyle(el).color);
     for (const link of await counters.getByRole('link').all()) {
       await expect(link).toHaveAttribute('target', '_blank');
       await expect(link).toHaveAttribute('rel', /noopener/);
-      await expect(link).toHaveCSS('color', headingColor);
+      await expect(link).toHaveCSS('color', linkColor);
       await link.hover();
-      await expect(link).toHaveCSS('color', headingColor);
+      await expect(link).toHaveCSS('color', linkColor);
       await expect(link).toHaveCSS('text-decoration-line', 'none');
       await expect(link).toHaveCSS('cursor', 'pointer');
     }
-    await expect(counters.locator('dt')).toHaveText(['Users', 'Visitors', 'Balance']);
+    await expect(counters.locator('dt')).toHaveText(['Visitors', 'Users', 'Balance']);
     await expect(counters.last().locator('.account-analytics-expense')).toContainText('1.23');
     await expect(counters.last().getByRole('link')).toHaveText('₽120');
-    await expect(counters.first().locator('.account-analytics-value')).toHaveText('1');
+    await expect(counters.nth(1).locator('.account-analytics-value')).toHaveText('1');
     await expect(counters.locator('time')).toHaveCount(0);
     const boxes = () => counters.evaluateAll(elements => elements.map(el => {
       const { x, y, bottom } = el.getBoundingClientRect();
@@ -234,16 +235,27 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     expect(valueSize).toBeGreaterThanOrEqual(56);
     for (const counter of await counters.all()) {
       const value = await counter.locator('.account-analytics-value').boundingBox();
-      expect((await counter.locator('dt').boundingBox()).y).toBeGreaterThanOrEqual(value.y + value.height - 1);
+      const label = counter.locator('dt');
+      expect((await label.boundingBox()).y).toBeGreaterThanOrEqual(value.y + value.height - 1);
+      await label.scrollIntoViewIfNeeded();
+      expect(await label.evaluate(el => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return document.elementFromPoint(x + width / 2, y + height / 2)?.closest('a') === null;
+      })).toBe(true);
     }
+    const expenseLine = await counters.last().locator('.account-analytics-expense').boundingBox();
+    const balanceNumber = await counters.last().locator('.account-analytics-value').boundingBox();
+    expect(expenseLine.y).toBeGreaterThanOrEqual(balanceNumber.y + balanceNumber.height - 1);
+    expect((await counters.last().locator('dt').boundingBox()).y).toBeGreaterThanOrEqual(expenseLine.y + expenseLine.height - 1);
     for (const section of await sections.all()) await expect(section).toHaveCSS('font-size', desktopTitleSize);
     await page.setViewportSize({ width: 320, height: 640 });
     const mobile = await boxes();
-    expect(mobile.every(box => box.x === mobile[0].x)).toBe(true);
-    expect(mobile[1].y).toBeGreaterThan(mobile[0].bottom);
+    expect(mobile[1].x).toBeGreaterThan(mobile[0].x);
+    expect(mobile[1].y).toBe(mobile[0].y);
+    expect(mobile[2].x).toBe(mobile[0].x);
     expect(mobile[2].y).toBeGreaterThan(mobile[1].bottom);
     expect((await sections.nth(1).boundingBox()).y - mobile[2].bottom).toBeGreaterThanOrEqual(64);
-    await expect(sections.locator('sup')).toHaveText(['1', '0']);
+    await expect(sections.locator('sup')).toHaveCount(0);
     for (const section of await sections.all()) {
       await expect(section).toHaveCSS('font-family', titleFont.fontFamily);
       await expect(section).toHaveCSS('font-weight', titleFont.fontWeight);
@@ -271,17 +283,26 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(page.locator('main .materials-title-mobile')).toHaveCount(0);
     await page.locator('footer .lang-toggle').click();
-    await expect(sections).toHaveText(['Аналитика', 'Пользователи 1', 'Материалы 0']);
-    await expect(counters.locator('dt')).toHaveText(['Пользователи', 'Посетители', 'Баланс']);
+    await expect(sections).toHaveText(['Аналитика', 'Пользователи', 'Материалы']);
+    await expect(counters.locator('dt')).toHaveText(['Посетители', 'Пользователи', 'Баланс']);
     await expect(counters.last().getByRole('link')).toHaveText(/120\s*₽/);
     await expect(page.getByRole('columnheader')).toHaveText(['Пользователь', 'Зарегистрировался', 'Посетил']);
     await expect(page.locator('.account-users time')).toHaveText(['29.11.2026', '01.12.2026']);
     await page.locator('footer .lang-toggle').click();
-    await expect(sections).toHaveText(['Analytics', 'Users 1', 'Materials 0']);
+    await expect(sections).toHaveText(['Analytics', 'Users', 'Materials']);
     await page.emulateMedia({ media: 'print' });
     await expect(emailCell).toHaveCSS('white-space', 'normal');
     expect(await emailCell.evaluate(cell => cell.scrollWidth <= cell.clientWidth + 1)).toBe(true);
     await page.emulateMedia({ media: 'screen' });
+    visitorCount = null;
+    await page.reload();
+    const missing = counters.first().getByRole('img', { name: 'No data' });
+    await expect(missing).toHaveText('無');
+    await expect(missing).toHaveCSS('color', await counters.last().locator('.account-analytics-expense').evaluate(el => getComputedStyle(el).color));
+    expect(await page.evaluate(async () => (await document.fonts.load('500 56px "Noto Serif TC Account"', '無')).length)).toBe(1);
+    visitorCount = 0;
+    await page.reload();
+    await expect(counters.first().getByRole('link')).toHaveText('0');
     directoryOwner = false;
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.addInitScript(() => {

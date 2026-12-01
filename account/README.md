@@ -36,7 +36,9 @@ revise the amount. Registered users is the directory total across all pages.
 An hourly Cloud Functions timer refreshes the three metrics independently.
 One private YDB item keeps the last successful value and its date for each source.
 The admin page reads it alongside the directory. A missing reading displays
-“No data” and an older daily reading is labeled “previous period”.
+the red character 無 with a localized accessible label. Its single-glyph Noto
+Serif TC subset and OFL license are served with the site. An older daily
+reading is labeled “previous period”.
 Ordinary profiles and session probes skip this read.
 
 Set `BILLING_ACCOUNT_ID` and `BILLING_CLOUD_ID` on the function, and give its

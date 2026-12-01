@@ -35,10 +35,6 @@ const text = {
 };
 const escape = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
-function countedHeading(title, count) {
-  return `<h1>${title}&#8239;<sup class="account-count">${count}</sup></h1>`;
-}
-
 function analyticsSection({ visitors, balance, expense }, total, lang) {
   const t = text[lang];
   const locale = lang === 'ru' ? 'ru-RU' : 'en-GB';
@@ -48,20 +44,21 @@ function analyticsSection({ visitors, balance, expense }, total, lang) {
   const balanceValue = balance && wholeBalance.formatToParts(Math.trunc(balance.value) || 0).map(({ type, value }) =>
     type === 'currency' ? `<span class="account-analytics-minor">${value}</span>` : value
   ).join('');
+  const missing = label => `<span class="account-analytics-empty" role="img" aria-label="${label}">無</span>`;
   function counter(key, label, href, value, note = '') {
     const id = 'account-stat-' + key;
     return `<div><dt id="${id}-label">${label}</dt>
-      <dd class="${value == null ? 'account-analytics-missing' : 'account-analytics-value'}"><a id="${id}" aria-labelledby="${id}-label ${id}" href="${href}" target="_blank" rel="noopener noreferrer">${value ?? t.noData}</a></dd>${note}</div>`;
+      <dd class="account-analytics-value"><a id="${id}" aria-labelledby="${id}-label ${id}" href="${href}" target="_blank" rel="noopener noreferrer">${value ?? missing(t.noData)}</a></dd>${note}</div>`;
   }
   const overview = `https://metrika.yandex.ru/overview?id=${metrikaCounter}&amp;period=week`;
   const billing = 'https://center.yandex.cloud/billing/accounts/' + encodeURIComponent(process.env.BILLING_ACCOUNT_ID ?? '');
   const period = visitors ? `<dd class="account-analytics-note">${visitors.day === days.moscow ? t.yesterday : t.previous}</dd>` : '';
   const spending = expense
     ? `<dd class="account-analytics-note account-analytics-expense">${currencyFormat(expense.currency).format(-expense.value || 0).replace('-', '−')} ${expense.day === days.utc ? t.yesterday : t.previous}</dd>`
-    : `<dd class="account-analytics-note">${t.noExpense}</dd>`;
+    : balance ? `<dd class="account-analytics-note account-analytics-expense">${missing(t.noExpense)}</dd>` : '';
   return `<h1>${t.analytics}</h1><dl class="account-analytics">
-    ${counter('users', t.users, 'https://console.yandex.cloud/link/ydb', total.toLocaleString(locale))}
     ${counter('visitors', t.visitors, overview, visitors?.value.toLocaleString(locale), period)}
+    ${counter('users', t.users, 'https://console.yandex.cloud/link/ydb', total.toLocaleString(locale))}
     ${counter('balance', t.balance, billing, balanceValue, spending)}
   </dl>`;
 }
@@ -128,7 +125,7 @@ export function accountPage(layouts, lang, view, { items = [], users = [], total
   if (view === 'users') {
     const first = continued ? `<p><a href="?lang=${lang}">${t.first}</a></p>` : '';
     const next = after ? `<p><a href="?lang=${lang}&amp;after=${encodeURIComponent(after)}">${t.next}</a></p>` : '';
-    const content = analyticsSection(analytics, total, lang) + countedHeading(t.users, total) + first + usersTable(users, lang) + next + countedHeading(t.title, 0);
+    const content = `${analyticsSection(analytics, total, lang)}<h1>${t.users}</h1>${first}${usersTable(users, lang)}${next}<h1>${t.title}</h1>`;
     return render(t.users, reading(content));
   }
   if (view !== 'profile') throw new Error('Unknown account page');

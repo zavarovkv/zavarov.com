@@ -280,6 +280,13 @@ html:has(.account-dialog[open]) { overflow: hidden; }
     margin-block-start: clamp(12rem, 48svh, 32rem);
   }
 }
+@font-face {
+  font-family: "Noto Serif TC Account";
+  src: url("/fonts/account/noto-serif-tc-wu.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+7121;
+}
 .account-analytics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -287,60 +294,58 @@ html:has(.account-dialog[open]) { overflow: hidden; }
   margin: 0;
 }
 .account-analytics > div {
-  display: grid;
-  position: relative;
-  grid-row: span 3;
-  grid-template-rows: subgrid;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 }
 .account-analytics dt {
-  grid-row: 2;
+  order: 1;
+  color: var(--color-secondary);
+  font-size: var(--beauty-fine-print-size);
+  font-weight: var(--font-weight-body);
   line-height: 1.25;
 }
 .account-analytics dd {
   margin: 0;
 }
-.account-analytics-value,
-.account-analytics-missing {
-  grid-row: 1;
-  align-self: end;
-}
 .account-analytics-value {
   font: var(--font-weight-title) clamp(3.5rem, 5vw, 4.25rem)/1.1 var(--font-title);
   font-variant-numeric: tabular-nums;
-  color: var(--beauty-heading);
   overflow-wrap: anywhere;
+}
+.account-analytics-empty {
+  color: var(--beauty-danger);
+  font-family: "Noto Serif TC Account", serif;
+  font-weight: 500;
 }
 .account-analytics-minor {
   font-size: 0.55em;
 }
 .account-analytics a {
-  --beauty-link: var(--beauty-heading);
-  --beauty-hover: var(--beauty-heading);
+  --beauty-link: var(--color-primary);
+  --beauty-hover: var(--color-primary);
   --beauty-link-decoration: none;
+  border: 0;
   font-weight: inherit;
   cursor: pointer;
 }
-.account-analytics a::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
 .account-analytics-note {
-  grid-row: 3;
+  order: 2;
+  line-height: 1.25;
   font-size: var(--beauty-fine-print-size);
   color: var(--color-secondary);
 }
 .account-analytics .account-analytics-expense {
+  order: 0;
   color: var(--beauty-danger);
 }
 @media (max-width: 48rem) {
   .account-analytics {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: var(--content-group-gap);
   }
-  .account-analytics > div {
-    grid-row: auto;
-    grid-template-rows: auto auto auto;
+  .account-analytics > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 @media screen and (width > 48rem) {
@@ -349,12 +354,6 @@ html:has(.account-dialog[open]) { overflow: hidden; }
 .profile-title-short,
 .materials-title-mobile { display: none; }
 .profile-header form { margin: 0; }
-.account-count {
-  font: var(--font-weight-body) 0.44em/0 var(--font-main);
-  letter-spacing: normal;
-  vertical-align: 0.9em;
-  color: var(--beauty-muted);
-}
 .profile-exit {
   display: grid;
   place-items: center;
