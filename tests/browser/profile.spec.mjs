@@ -64,7 +64,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
       }, { store, layout, adminOwner: 'test-admin', analytics: async () => ({
         visitors: visitorCount == null ? undefined : { value: visitorCount, day: '2026-11-29' },
         balance: { value: 120.99, currency: 'RUB', at: '2026-11-30T06:00:00Z' },
-        expense: { value: 1.23, currency: 'RUB', day: '2026-11-29' },
+        expense: { value: 3.58, currency: 'RUB', day: '2026-11-29' },
       }), materials: { list: async () => {
         if (!libraryAvailable) throw new Error('Library offline');
         return items;
@@ -208,9 +208,18 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(overview).toHaveText('42');
     const counters = page.locator('.account-analytics > div');
     const linkColor = await profileTitle.evaluate(el => getComputedStyle(el).color);
-    for (const link of await counters.getByRole('link').all()) {
+    for (const link of [overview, counters.last().getByRole('link')]) {
       await expect(link).toHaveAttribute('target', '_blank');
       await expect(link).toHaveAttribute('rel', /noopener/);
+    }
+    const userCount = counters.nth(1).getByRole('link');
+    await expect(userCount).toHaveAttribute('href', '#users');
+    await userCount.click();
+    await expect(page).toHaveURL(/\/profile\?lang=en#users$/);
+    await page.goto(site + '/profile?lang=en#page-title-2');
+    await page.reload();
+    await expect(page).toHaveURL(/\/profile\?lang=en#users$/);
+    for (const link of await counters.getByRole('link').all()) {
       await expect(link).toHaveCSS('color', linkColor);
       await link.hover();
       await expect(link).toHaveCSS('color', linkColor);
@@ -218,9 +227,9 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
       await expect(link).toHaveCSS('cursor', 'pointer');
     }
     await expect(counters.locator('dt')).toHaveText(['Visitors', 'Users', 'Balance']);
-    await expect(counters.last().locator('.account-analytics-expense')).toContainText('1.23');
+    await expect(counters.last().locator('.account-analytics-expense')).toHaveText(/^−₽4 /);
     await expect(counters.last().getByRole('link')).toHaveText('₽120');
-    await expect(counters.nth(1).locator('.account-analytics-value')).toHaveText('1');
+    await expect(userCount).toHaveText('1');
     await expect(counters.locator('time')).toHaveCount(0);
     const boxes = () => counters.evaluateAll(elements => elements.map(el => {
       const { x, y, bottom } = el.getBoundingClientRect();
@@ -231,10 +240,22 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     expect(desktop.every(box => box.y === desktop[0].y)).toBe(true);
     expect(desktop[0].x).toBeLessThan(desktop[1].x);
     expect(desktop[1].x).toBeLessThan(desktop[2].x);
-    const valueSize = await counters.first().locator('.account-analytics-value').evaluate(el => parseFloat(getComputedStyle(el).fontSize));
-    expect(valueSize).toBeGreaterThanOrEqual(56);
+    const consultation = await context.newPage();
+    await consultation.goto(site + '/en/consultation/');
+    for (const role of ['value', 'unit', 'label']) {
+      const selector = '.beauty-stat-' + role;
+      const typography = el => {
+        const { fontSize, fontFamily, fontWeight, lineHeight } = getComputedStyle(el);
+        return { fontSize, fontFamily, fontWeight, lineHeight };
+      };
+      expect(await counters.last().locator(selector).first().evaluate(typography))
+        .toEqual(await consultation.locator('.consultation-price ' + selector).evaluate(typography));
+    }
+    await consultation.close();
+    const labelTops = () => counters.locator('dt').evaluateAll(labels => labels.map(el => el.getBoundingClientRect().top));
+    expect(new Set(await labelTops()).size).toBe(1);
     for (const counter of await counters.all()) {
-      const value = await counter.locator('.account-analytics-value').boundingBox();
+      const value = await counter.locator('.beauty-stat-value').boundingBox();
       const label = counter.locator('dt');
       expect((await label.boundingBox()).y).toBeGreaterThanOrEqual(value.y + value.height - 1);
       await label.scrollIntoViewIfNeeded();
@@ -244,11 +265,31 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
       })).toBe(true);
     }
     const expenseLine = await counters.last().locator('.account-analytics-expense').boundingBox();
-    const balanceNumber = await counters.last().locator('.account-analytics-value').boundingBox();
-    expect(expenseLine.y).toBeGreaterThanOrEqual(balanceNumber.y + balanceNumber.height - 1);
+    const balanceNumber = await counters.last().locator('.beauty-stat-value').boundingBox();
+    const expenseOffset = expenseLine.y - (balanceNumber.y + balanceNumber.height);
+    expect(expenseOffset).toBeLessThanOrEqual(0);
+    expect(expenseOffset).toBeGreaterThanOrEqual(-3);
     expect((await counters.last().locator('dt').boundingBox()).y).toBeGreaterThanOrEqual(expenseLine.y + expenseLine.height - 1);
     for (const section of await sections.all()) await expect(section).toHaveCSS('font-size', desktopTitleSize);
+    const checkSectionSpacing = async () => {
+      const gaps = await page.locator('.account-dashboard > section').evaluateAll(sections =>
+        sections.map((section, i) => {
+          const heading = section.querySelector('h1');
+          return {
+            inside: heading.nextElementSibling && heading.nextElementSibling.getBoundingClientRect().top - heading.getBoundingClientRect().bottom,
+            before: i && section.getBoundingClientRect().top - sections[i - 1].getBoundingClientRect().bottom,
+          };
+        }));
+      expect(gaps[0].inside).toBe(gaps[1].inside);
+      expect(gaps[0].inside).toBeGreaterThan(0);
+      expect(gaps[1].before).toBe(gaps[2].before);
+      expect(gaps[1].before).toBeGreaterThan(gaps[0].inside);
+    };
+    await checkSectionSpacing();
     await page.setViewportSize({ width: 320, height: 640 });
+    await checkSectionSpacing();
+    const [visitorLabel, userLabel] = await labelTops();
+    expect(visitorLabel).toBe(userLabel);
     const mobile = await boxes();
     expect(mobile[1].x).toBeGreaterThan(mobile[0].x);
     expect(mobile[1].y).toBe(mobile[0].y);
@@ -265,15 +306,6 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(emailCell).toHaveCSS('white-space', 'nowrap');
     const directory = page.getByRole('region', { name: 'Users' });
     expect(await directory.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
-    const gaps = await directory.evaluate(region => {
-      const label = document.createRange();
-      label.selectNodeContents(region.querySelector('th'));
-      return {
-        above: label.getBoundingClientRect().top - region.previousElementSibling.getBoundingClientRect().bottom,
-        below: region.nextElementSibling.getBoundingClientRect().top - region.getBoundingClientRect().bottom,
-      };
-    });
-    expect(gaps.below).toBeGreaterThan(gaps.above);
     for (const selector of ['th', 'td']) {
       const cells = directory.locator(selector);
       for (const column of [1, 2]) await expect(cells.nth(column)).toHaveCSS('text-align', 'end');

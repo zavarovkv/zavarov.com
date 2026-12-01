@@ -35,30 +35,33 @@ const text = {
 };
 const escape = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
-function analyticsSection({ visitors, balance, expense }, total, lang) {
+function analyticsCounters({ visitors, balance, expense }, total, lang) {
   const t = text[lang];
   const locale = lang === 'ru' ? 'ru-RU' : 'en-GB';
   const days = reportDays(Date.now());
-  const currencyFormat = (currency, options) => new Intl.NumberFormat(locale, { style: 'currency', currency, currencyDisplay: 'narrowSymbol', ...options });
-  const wholeBalance = balance && currencyFormat(balance.currency, { maximumFractionDigits: 0, minimumFractionDigits: 0 });
-  const balanceValue = balance && wholeBalance.formatToParts(Math.trunc(balance.value) || 0).map(({ type, value }) =>
-    type === 'currency' ? `<span class="account-analytics-minor">${value}</span>` : value
+  const wholeCurrency = (currency, roundingMode) => new Intl.NumberFormat(locale, {
+    style: 'currency', currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: 0,
+    maximumFractionDigits: 0, roundingMode, signDisplay: 'negative',
+  });
+  const balanceValue = balance && wholeCurrency(balance.currency, 'trunc').formatToParts(balance.value).map(({ type, value }) =>
+    type === 'currency' ? `<span class="beauty-stat-unit">${value}</span>` : value
   ).join('');
   const missing = label => `<span class="account-analytics-empty" role="img" aria-label="${label}">無</span>`;
   function counter(key, label, href, value, note = '') {
     const id = 'account-stat-' + key;
-    return `<div><dt id="${id}-label">${label}</dt>
-      <dd class="account-analytics-value"><a id="${id}" aria-labelledby="${id}-label ${id}" href="${href}" target="_blank" rel="noopener noreferrer">${value ?? missing(t.noData)}</a></dd>${note}</div>`;
+    const external = href.startsWith('#') ? '' : ' target="_blank" rel="noopener noreferrer"';
+    return `<div><dt class="beauty-stat-label" id="${id}-label">${label}</dt>
+      <dd class="beauty-stat-value"><a id="${id}" aria-labelledby="${id}-label ${id}" href="${href}"${external}>${value ?? missing(t.noData)}</a></dd>${note}</div>`;
   }
   const overview = `https://metrika.yandex.ru/overview?id=${metrikaCounter}&amp;period=week`;
   const billing = 'https://center.yandex.cloud/billing/accounts/' + encodeURIComponent(process.env.BILLING_ACCOUNT_ID ?? '');
-  const period = visitors ? `<dd class="account-analytics-note">${visitors.day === days.moscow ? t.yesterday : t.previous}</dd>` : '';
+  const period = visitors ? `<dd class="beauty-stat-label account-analytics-note">${visitors.day === days.moscow ? t.yesterday : t.previous}</dd>` : '';
   const spending = expense
-    ? `<dd class="account-analytics-note account-analytics-expense">${currencyFormat(expense.currency).format(-expense.value || 0).replace('-', '−')} ${expense.day === days.utc ? t.yesterday : t.previous}</dd>`
-    : balance ? `<dd class="account-analytics-note account-analytics-expense">${missing(t.noExpense)}</dd>` : '';
-  return `<h1>${t.analytics}</h1><dl class="account-analytics">
+    ? `<dd class="beauty-stat-label account-analytics-expense">${wholeCurrency(expense.currency, 'halfExpand').format(-expense.value).replace('-', '−')} ${expense.day === days.utc ? t.yesterday : t.previous}</dd>`
+    : balance ? `<dd class="beauty-stat-label account-analytics-expense">${missing(t.noExpense)}</dd>` : '';
+  return `<dl class="account-analytics">
     ${counter('visitors', t.visitors, overview, visitors?.value.toLocaleString(locale), period)}
-    ${counter('users', t.users, 'https://console.yandex.cloud/link/ydb', total.toLocaleString(locale))}
+    ${counter('users', t.users, '#users', total.toLocaleString(locale))}
     ${counter('balance', t.balance, billing, balanceValue, spending)}
   </dl>`;
 }
@@ -112,10 +115,11 @@ export function accountPage(layouts, lang, view, { items = [], users = [], total
     ? `<form method="post" action="/profile/logout"><input type="hidden" name="lang" value="${lang}"><button class="account-signout">${t.logout}</button></form>`
     : '';
   function reading(content) {
-    return `<article class="beauty-reading" lang="${lang}">${content}${logout}</article>`;
+    return `<article class="beauty-reading${view === 'users' ? ' account-dashboard' : ''}" lang="${lang}">${content}${logout}</article>`;
   }
   function article(title, content, heading = title) {
-    return render(title, `<h1>${heading}</h1>` + reading(content));
+    const id = view === 'profile' ? 'materials' : view;
+    return render(title, `<h1 id="${id}">${heading}</h1>` + reading(content));
   }
   if (view === 'expired' || view === 'sign-in-unavailable') {
     const home = lang === 'en' ? '/en/' : '/';
@@ -125,7 +129,9 @@ export function accountPage(layouts, lang, view, { items = [], users = [], total
   if (view === 'users') {
     const first = continued ? `<p><a href="?lang=${lang}">${t.first}</a></p>` : '';
     const next = after ? `<p><a href="?lang=${lang}&amp;after=${encodeURIComponent(after)}">${t.next}</a></p>` : '';
-    const content = `${analyticsSection(analytics, total, lang)}<h1>${t.users}</h1>${first}${usersTable(users, lang)}${next}<h1>${t.title}</h1>`;
+    const content = `<section><h1 id="analytics">${t.analytics}</h1>${analyticsCounters(analytics, total, lang)}</section>
+      <section><h1 id="users">${t.users}</h1>${first}${usersTable(users, lang)}${next}</section>
+      <section><h1 id="materials">${t.title}</h1></section>`;
     return render(t.users, reading(content));
   }
   if (view !== 'profile') throw new Error('Unknown account page');

@@ -267,11 +267,19 @@ html:has(.account-dialog[open]) { overflow: hidden; }
     justify-self: start;
     min-block-size: 44px;
   }
-  .beauty-scroll:has(> .account-users) + h1 {
-    margin-block-start: 2.25lh;
+  .account-dashboard,
+  .account-dashboard > section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
-  .account-analytics + h1 {
-    margin-block-start: clamp(4rem, 9vw, 6rem);
+  .account-dashboard {
+    gap: clamp(4rem, 8vw, 5rem);
+  }
+  .account-dashboard > section {
+    gap: var(--content-group-gap);
+  }
+  .account-dashboard > section > * {
+    margin-block: 0;
   }
   main:has(.materials-title-desktop) + footer {
     margin-block-start: max(var(--footer-gap), min(20svh, 12rem));
@@ -287,6 +295,9 @@ html:has(.account-dialog[open]) { overflow: hidden; }
   font-display: swap;
   unicode-range: U+7121;
 }
+.consultation-price > span {
+  display: block;
+}
 .account-analytics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -294,32 +305,27 @@ html:has(.account-dialog[open]) { overflow: hidden; }
   margin: 0;
 }
 .account-analytics > div {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  justify-items: start;
+  min-width: 0;
 }
 .account-analytics dt {
-  order: 1;
-  color: var(--color-secondary);
-  font-size: var(--beauty-fine-print-size);
-  font-weight: var(--font-weight-body);
-  line-height: 1.25;
+  grid-row: 3;
 }
 .account-analytics dd {
   margin: 0;
 }
-.account-analytics-value {
-  font: var(--font-weight-title) clamp(3.5rem, 5vw, 4.25rem)/1.1 var(--font-title);
-  font-variant-numeric: tabular-nums;
+.account-analytics .beauty-stat-value {
+  grid-row: 1;
+  align-self: end;
   overflow-wrap: anywhere;
 }
 .account-analytics-empty {
   color: var(--beauty-danger);
   font-family: "Noto Serif TC Account", serif;
   font-weight: 500;
-}
-.account-analytics-minor {
-  font-size: 0.55em;
 }
 .account-analytics a {
   --beauty-link: var(--color-primary);
@@ -330,22 +336,22 @@ html:has(.account-dialog[open]) { overflow: hidden; }
   cursor: pointer;
 }
 .account-analytics-note {
-  order: 2;
-  line-height: 1.25;
-  font-size: var(--beauty-fine-print-size);
-  color: var(--color-secondary);
+  grid-row: 4;
 }
 .account-analytics .account-analytics-expense {
-  order: 0;
+  grid-row: 2;
+  margin-block-start: -0.15em;
   color: var(--beauty-danger);
 }
 @media (max-width: 48rem) {
   .account-analytics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: var(--content-group-gap);
   }
   .account-analytics > :last-child:nth-child(odd) {
     grid-column: 1 / -1;
+  }
+  .account-analytics > div:nth-child(n+3) {
+    margin-block-start: var(--content-group-gap);
   }
 }
 @media screen and (width > 48rem) {

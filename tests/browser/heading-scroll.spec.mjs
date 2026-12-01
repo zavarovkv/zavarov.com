@@ -1,5 +1,13 @@
 import { test, expect } from './site-test.mjs';
 
+test('old title bookmarks open the named heading in either language', async ({ page }) => {
+  for (const [path, id] of [['/leader/', 'leader'], ['/en/consultation/', 'consultation'], ['/blog/', 'blog']]) {
+    await page.goto(path + '#page-title');
+    await expect(page.locator('main h1:target')).toHaveAttribute('id', id);
+    await expect(page.locator('main h1 .heading-scroll')).toHaveAttribute('href', '#' + id);
+  }
+});
+
 test('a reader can navigate article headings by keyboard and reopen a section link', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/leader/');

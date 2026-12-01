@@ -28,10 +28,12 @@ verified sign-in restores a missing email address without changing its registrat
 ## Owner analytics
 
 The three counters above the directory link to the weekly Metrika overview,
-the billing account, and the YDB console. Visitors are `ym:s:users` for the
+the user directory (`#users`), and the billing account. Visitors are `ym:s:users` for the
 previous Moscow calendar day. Daily spend appears below the current balance,
 using the selected cloud's net expense for the previous UTC day. Billing may
-revise the amount. Registered users is the directory total across all pages.
+revise the amount. The display rounds daily spending to the nearest whole currency unit
+and discards the fractional part of the balance. Cached amounts retain full precision.
+Registered users is the directory total across all pages.
 
 An hourly Cloud Functions timer refreshes the three metrics independently.
 One private YDB item keeps the last successful value and its date for each source.

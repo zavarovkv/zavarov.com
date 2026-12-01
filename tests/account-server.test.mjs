@@ -7,6 +7,7 @@ import { collectAnalytics, metrikaToken, metrikaVisitors, readAnalytics, reportD
 import { materialStore } from '../account/function/materials.mjs';
 import { materialAdmin } from '../account/material-admin.mjs';
 import { PostboxRejection } from '../account/function/mail.mjs';
+import { accountPage } from '../account/function/pages.mjs';
 import { handleAccount } from '../account/function/server.mjs';
 import { accountStore, documentAPI, sessionLifetime } from '../account/function/store.mjs';
 
@@ -116,7 +117,7 @@ test('previewing a link is read-only and confirmed sessions open the production 
   assert.equal(unavailable.headers['X-Account-Session'], undefined);
   const retry = await invoke(offline, 'GET', '/profile?lang=en', { cookies });
   assert.equal(retry.statusCode, 503);
-  assert.match(retry.body, /<h1>Account temporarily unavailable<\/h1>/);
+  assert.match(retry.body, /<h1 id="unavailable">Account temporarily unavailable<\/h1>/);
   assert.match(retry.body, /<a href="">Try again<\/a>/);
   assert.doesNotMatch(retry.body, /\/profile\/logout/);
   // A confirmed reader can still sign out on a failed material read with an older site shell.
@@ -312,6 +313,20 @@ test('one catalog item can be independently granted, renamed and revoked across 
   });
 
 
+test('the owner sees whole-ruble daily spending in both languages, with ties rounded away from zero', () => {
+  for (const [amount, rubles] of [[3.58, 4], [3.5, 4], [3.49, 3], [0.5, 1], [0.49, 0], [0, 0], [-1.5, -2]]) {
+    for (const lang of ['ru', 'en']) {
+      const body = accountPage({ profile: (_, html) => html }, lang, 'users', {
+        signedIn: true, analytics: { expense: { value: amount, currency: 'RUB', day: '2026-11-29' } },
+      });
+      const number = Math.abs(rubles);
+      const signed = rubles > 0 ? '−' : '';
+      const expected = lang === 'ru' ? signed + number + '\u00a0₽' : signed + '₽' + number;
+      assert.ok(body.includes(`account-analytics-expense">${expected} `), `${lang}: ${amount}`);
+    }
+  }
+});
+
 test('only a verified owner session can read the directory and HEAD never loads it or counts a visit', async () => {
   const admin = accountId('owner@example.org');
   const reader = accountId('reader@example.org');
@@ -343,8 +358,8 @@ test('only a verified owner session can read the directory and HEAD never loads 
   for (const [lang, title, materials] of [['ru', 'Пользователи', 'Материалы'], ['en', 'Users', 'Materials']]) {
     const page = await invoke(deps, 'GET', '/profile?lang=' + lang, { cookies });
     assert.equal(page.headers['Cache-Control'], 'private, no-store');
-    assert.ok(page.body.includes(`<h1>${title}</h1>`));
-    assert.ok(page.body.includes(`<h1>${materials}</h1>`));
+    assert.ok(page.body.includes(`<h1 id="users">${title}</h1>`));
+    assert.ok(page.body.includes(`<h1 id="materials">${materials}</h1>`));
     assert.match(page.body, /id="account-stat-users"[^>]*>51<\/a>/);
     assert.match(page.body, /reader&amp;one@example.org/);
     assert.match(page.body, /<time datetime="2026-11-29">/);
