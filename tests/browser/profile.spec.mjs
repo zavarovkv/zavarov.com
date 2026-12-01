@@ -62,7 +62,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         headers: req.headers, body: Buffer.concat(chunks).toString(),
       }, { store, layout, adminOwner: 'test-admin', analytics: async () => ({
         visitors: { value: 42, day: '2026-11-29' },
-        balance: { value: 120, currency: 'RUB', at: '2026-11-30T06:00:00Z' },
+        balance: { value: 120.99, currency: 'RUB', at: '2026-11-30T06:00:00Z' },
         expense: { value: 1.23, currency: 'RUB', day: '2026-11-29' },
       }), materials: { list: async () => {
         if (!libraryAvailable) throw new Error('Library offline');
@@ -218,6 +218,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     }
     await expect(counters.locator('dt')).toHaveText(['Users', 'Visitors', 'Balance']);
     await expect(counters.last().locator('.account-analytics-expense')).toContainText('1.23');
+    await expect(counters.last().getByRole('link')).toHaveText('₽120');
     await expect(counters.first().locator('.account-analytics-value')).toHaveText('1');
     await expect(counters.locator('time')).toHaveCount(0);
     const boxes = () => counters.evaluateAll(elements => elements.map(el => {
@@ -272,6 +273,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.locator('footer .lang-toggle').click();
     await expect(sections).toHaveText(['Аналитика', 'Пользователи 1', 'Материалы 0']);
     await expect(counters.locator('dt')).toHaveText(['Пользователи', 'Посетители', 'Баланс']);
+    await expect(counters.last().getByRole('link')).toHaveText(/120\s*₽/);
     await expect(page.getByRole('columnheader')).toHaveText(['Пользователь', 'Зарегистрировался', 'Посетил']);
     await expect(page.locator('.account-users time')).toHaveText(['29.11.2026', '01.12.2026']);
     await page.locator('footer .lang-toggle').click();

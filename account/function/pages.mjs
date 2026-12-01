@@ -43,9 +43,10 @@ function analyticsSection({ visitors, balance, expense }, total, lang) {
   const t = text[lang];
   const locale = lang === 'ru' ? 'ru-RU' : 'en-GB';
   const days = reportDays(Date.now());
-  const currencyFormat = currency => new Intl.NumberFormat(locale, { style: 'currency', currency, currencyDisplay: 'narrowSymbol' });
-  const balanceValue = balance && currencyFormat(balance.currency).formatToParts(balance.value).map(({ type, value }) =>
-    ['decimal', 'fraction', 'currency'].includes(type) ? `<span class="account-analytics-minor">${value}</span>` : value
+  const currencyFormat = (currency, options) => new Intl.NumberFormat(locale, { style: 'currency', currency, currencyDisplay: 'narrowSymbol', ...options });
+  const wholeBalance = balance && currencyFormat(balance.currency, { maximumFractionDigits: 0, minimumFractionDigits: 0 });
+  const balanceValue = balance && wholeBalance.formatToParts(Math.trunc(balance.value) || 0).map(({ type, value }) =>
+    type === 'currency' ? `<span class="account-analytics-minor">${value}</span>` : value
   ).join('');
   function counter(key, label, href, value, note = '') {
     const id = 'account-stat-' + key;
