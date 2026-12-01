@@ -3,6 +3,7 @@ import test, { before } from 'node:test';
 import { migrateDirectory } from '../account/deploy/migrate-directory.mjs';
 import tableSchema from '../account/deploy/table.json' with { type: 'json' };
 import { accountId } from '../account/function/identity.mjs';
+import { countRegistrations } from '../account/function/directory.mjs';
 import { collectAnalytics, metrikaToken, metrikaVisitors, readAnalytics, reportDays } from '../account/function/analytics.mjs';
 import { materialStore } from '../account/function/materials.mjs';
 import { materialAdmin } from '../account/material-admin.mjs';
@@ -160,14 +161,21 @@ test('analytics requests unique Metrika visitors for the completed Moscow day, i
   assert.equal(utc, '2026-12-31');
   const result = await metrikaVisitors(moscow, 'test', async (url, { headers }) => {
     assert.equal(url.origin, 'https://api-metrika.yandex.net');
+    assert.equal(url.pathname, '/stat/v1/data/bytime');
     assert.equal(url.searchParams.get('metrics'), 'ym:s:users');
     assert.equal(url.searchParams.get('timezone'), '+03:00');
-    assert.equal(url.searchParams.get('date1'), moscow);
+    assert.equal(url.searchParams.get('date1'), '2026-12-31');
+    assert.equal(url.searchParams.get('group'), 'day');
     assert.equal(url.searchParams.get('date2'), moscow);
     assert.equal(headers.Authorization, 'OAuth test');
-    return Response.json({ totals: [0] });
+    return Response.json({ totals: [[8, 0]] });
   });
-  assert.deepEqual(result, { value: 0, day: moscow });
+  assert.deepEqual(result, { value: 0, change: -8, day: moscow });
+  for (const counts of [[0, 0], [0, 4], [4, 2]]) {
+    const sample = await metrikaVisitors(moscow, 'test', async () => Response.json({ totals: [counts] }));
+    assert.equal(sample.change, counts[1] - counts[0]);
+  }
+  await assert.rejects(metrikaVisitors(moscow, 'test', async () => Response.json({ totals: [[null, 2]] })));
   await assert.rejects(metrikaVisitors(moscow, 'test', async () => Response.json({})));
 });
 
@@ -187,6 +195,7 @@ test('analytics keeps the last successful reading per source across failures and
     const now = Date.now();
     const sources = {
       visitors: ({ moscow }) => ({ value: 8, day: moscow }),
+      registrations: ({ moscow }) => ({ value: 3, day: moscow }),
       balance: () => ({ value: 75.20, currency: 'RUB' }),
       expense: ({ utc }) => ({ value: 0, currency: 'RUB', day: utc }),
     };
@@ -196,12 +205,26 @@ test('analytics keeps the last successful reading per source across failures and
       balance: () => ({ value: 74.15, currency: 'RUB' }),
     }, now: now + 1000 }), ['visitors']);
     await collectAnalytics({ call, sources: { ...sources, visitors: () => { throw new Error('offline'); } }, now });
-    const { visitors, balance, expense } = await readAnalytics(call);
+    const { visitors, registrations, balance, expense } = await readAnalytics(call);
     assert.equal(visitors.value, 8);
     assert.equal(visitors.at, new Date(now).toISOString());
     assert.equal(balance.value, 74.15);
     assert.equal(expense.value, 0);
+    assert.equal(registrations.value, 3);
   });
+
+test('daily registrations count the matching index prefix across result pages', async () => {
+  const cursor = { directoryGroup: { S: 'users' }, directoryOrder: { S: '2026-11-30/example' } };
+  let queries = 0;
+  const result = await countRegistrations(async (op, params) => {
+    assert.equal(op, 'Query');
+    assert.equal(params.Select, 'COUNT');
+    assert.equal(params.ExpressionAttributeValues[':prefix'].S, '2026-11-30/');
+    assert.deepEqual(params.ExclusiveStartKey, queries ? cursor : undefined);
+    return ++queries === 1 ? { Count: 3, LastEvaluatedKey: cursor } : { Count: 2 };
+  }, '2026-11-30');
+  assert.deepEqual(result, { value: 5, day: '2026-11-30' });
+});
 
 test('Document API atomically redeems one link across instances, expires sessions and enforces mail budgets',
   { skip: !endpoint }, async () => {

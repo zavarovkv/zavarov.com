@@ -29,13 +29,16 @@ verified sign-in restores a missing email address without changing its registrat
 
 The three counters above the directory link to the weekly Metrika overview,
 the user directory (`#users`), and the billing account. Visitors are `ym:s:users` for the
-previous Moscow calendar day. Daily spend appears below the current balance,
+previous Moscow calendar day. The change below Visitors compares that day's unique
+visitors with the preceding day. The change below Users counts confirmed registrations
+on the same Moscow date using the directory index. Positive changes are green,
+negative changes red, and zero neutral. Daily spend appears below the current balance,
 using the selected cloud's net expense for the previous UTC day. Billing may
 revise the amount. The display rounds daily spending to the nearest whole currency unit
 and discards the fractional part of the balance. Cached amounts retain full precision.
 Registered users is the directory total across all pages.
 
-An hourly Cloud Functions timer refreshes the three metrics independently.
+An hourly Cloud Functions timer refreshes visitor statistics, registrations, balance and spending independently.
 One private YDB item keeps the last successful value and its date for each source.
 The admin page reads it alongside the directory. A missing reading displays
 the red character 無 with a localized accessible label. Its single-glyph Noto

@@ -35,7 +35,7 @@ const text = {
 };
 const escape = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
-function analyticsCounters({ visitors, balance, expense }, total, lang) {
+function analyticsCounters({ visitors, registrations, balance, expense }, total, lang) {
   const t = text[lang];
   const locale = lang === 'ru' ? 'ru-RU' : 'en-GB';
   const days = reportDays(Date.now());
@@ -55,13 +55,20 @@ function analyticsCounters({ visitors, balance, expense }, total, lang) {
   }
   const overview = `https://metrika.yandex.ru/overview?id=${metrikaCounter}&amp;period=week`;
   const billing = 'https://center.yandex.cloud/billing/accounts/' + encodeURIComponent(process.env.BILLING_ACCOUNT_ID ?? '');
-  const period = visitors ? `<dd class="beauty-stat-label account-analytics-note">${visitors.day === days.moscow ? t.yesterday : t.previous}</dd>` : '';
+  function dailyChange(value, day) {
+    if (!Number.isSafeInteger(value)) return '';
+    const sign = value > 0 ? '+' : value < 0 ? '−' : '';
+    const direction = value > 0 ? ' data-direction="up"' : value < 0 ? ' data-direction="down"' : '';
+    return `<dd class="beauty-stat-label account-analytics-change"${direction}>${sign}${Math.abs(value).toLocaleString(locale)} ${day === days.moscow ? t.yesterday : t.previous}</dd>`;
+  }
+  const visitorChange = dailyChange(visitors?.change, visitors?.day);
+  const period = visitors && !visitorChange ? `<dd class="beauty-stat-label account-analytics-note">${visitors.day === days.moscow ? t.yesterday : t.previous}</dd>` : '';
   const spending = expense
     ? `<dd class="beauty-stat-label account-analytics-expense">${wholeCurrency(expense.currency, 'halfExpand').format(-expense.value).replace('-', '−')} ${expense.day === days.utc ? t.yesterday : t.previous}</dd>`
     : balance ? `<dd class="beauty-stat-label account-analytics-expense">${missing(t.noExpense)}</dd>` : '';
   return `<dl class="account-analytics">
-    ${counter('visitors', t.visitors, overview, visitors?.value.toLocaleString(locale), period)}
-    ${counter('users', t.users, '#users', total.toLocaleString(locale))}
+    ${counter('visitors', t.visitors, overview, visitors?.value.toLocaleString(locale), visitorChange || period)}
+    ${counter('users', t.users, '#users', total.toLocaleString(locale), dailyChange(registrations?.value, registrations?.day))}
     ${counter('balance', t.balance, billing, balanceValue, spending)}
   </dl>`;
 }

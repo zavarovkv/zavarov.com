@@ -21,6 +21,24 @@ export function indexRegistration(TableName, owner, order) {
   ];
 }
 
+// Restrict the count to one Moscow date in the registration index.
+export async function countRegistrations(call, day) {
+  let value = 0;
+  let cursor;
+  do {
+    const page = await call('Query', {
+      TableName: directoryTable, Select: 'COUNT', ConsistentRead: true,
+      KeyConditionExpression: 'directoryGroup = :group AND begins_with(directoryOrder, :prefix)',
+      ExpressionAttributeValues: { ':group': group, ':prefix': { S: day + '/' } },
+      ...(cursor && { ExclusiveStartKey: cursor }),
+    });
+    if (!Number.isSafeInteger(page.Count) || page.Count < 0) throw new Error('Invalid registration count');
+    value += page.Count;
+    cursor = page.LastEvaluatedKey;
+  } while (cursor && Object.keys(cursor).length);
+  return { value, day };
+}
+
 export async function readDirectory(call, TableName, after) {
   // A unique suffix orders registrations in the same second. A range condition
   // works even when the row from the previous page has since disappeared.

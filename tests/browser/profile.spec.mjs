@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
 import { siteLayouts } from '../../account/function/layout.mjs';
+import { reportDays } from '../../account/function/analytics.mjs';
 import { handleAccount } from '../../account/function/server.mjs';
 
 test('sign-in lasts 30 days, survives a browser restart and ends on logout', async ({ playwright, browserName, channel, baseURL }) => {
@@ -63,7 +64,8 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         rawPath: url.pathname, queryStringParameters: Object.fromEntries(url.searchParams),
         headers: req.headers, body: Buffer.concat(chunks).toString(),
       }, { store, layout, adminOwner: 'test-admin', analytics: async () => ({
-        visitors: visitorCount == null ? undefined : { value: visitorCount, day: '2026-11-29' },
+        visitors: visitorCount == null ? undefined : { value: visitorCount, change: visitorCount - 45, day: reportDays(Date.now()).moscow },
+        registrations: { value: 1, day: reportDays(Date.now()).moscow },
         balance: { value: balanceAmount, currency: 'RUB', at: '2026-11-30T06:00:00Z' },
         expense: { value: 3.58, currency: 'RUB', day: '2026-11-29' },
       }), materials: { list: async () => {
@@ -228,6 +230,15 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
       await expect(link).toHaveCSS('cursor', 'pointer');
     }
     await expect(counters.locator('dt')).toHaveText(['Visitors', 'Users', 'Balance']);
+    const changes = counters.locator('.account-analytics-change');
+    await expect(changes).toHaveText(['−3 yesterday', '+1 yesterday']);
+    await expect(changes.first()).toHaveCSS('color', await counters.last().locator('.account-analytics-expense').evaluate(el => getComputedStyle(el).color));
+    const successColor = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-success').trim());
+    await expect(changes.last()).toHaveCSS('color', await page.evaluate(color => {
+      const el = document.createElement('span');
+      el.style.color = color;
+      return el.style.color;
+    }, successColor));
     await expect(counters.last().locator('.account-analytics-expense')).toHaveText(/^−₽4 /);
     await expect(counters.last().getByRole('link')).toHaveText('₽120');
     await expect(userCount).toHaveText('1');
@@ -328,6 +339,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.locator('footer .lang-toggle').click();
     await expect(sections).toHaveText(['Аналитика', 'Пользователи', 'Материалы']);
     await expect(counters.locator('dt')).toHaveText(['Посетители', 'Пользователи', 'Баланс']);
+    await expect(changes).toHaveText(['−3 за вчера', '+1 за вчера']);
     await expect(counters.last().getByRole('link')).toHaveText(/120\s*₽/);
     balanceAmount = 0;
     await page.reload();
@@ -343,6 +355,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.emulateMedia({ media: 'screen' });
     visitorCount = null;
     await page.reload();
+    await expect(counters.first().locator('.account-analytics-change')).toHaveCount(0);
     const missing = counters.first().getByRole('img', { name: 'No data' });
     await expect(missing).toHaveText('無');
     await expect(missing).toHaveCSS('color', await counters.last().locator('.account-analytics-expense').evaluate(el => getComputedStyle(el).color));
@@ -350,6 +363,11 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     visitorCount = 0;
     await page.reload();
     await expect(counters.first().getByRole('link')).toHaveText('0');
+    visitorCount = 45;
+    await page.reload();
+    const unchanged = counters.first().locator('.account-analytics-change');
+    await expect(unchanged).toHaveText('0 yesterday');
+    await expect(unchanged).toHaveCSS('color', await counters.first().locator('dt').evaluate(el => getComputedStyle(el).color));
     directoryOwner = false;
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.addInitScript(() => {
