@@ -254,6 +254,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     expect(desktop[1].x).toBeLessThan(desktop[2].x);
     const consultation = await context.newPage();
     await consultation.goto(site + '/en/consultation/');
+    expect(await consultation.locator('.consultation-price .beauty-stat-unit').textContent()).toBe('\u202f₽');
     for (const role of ['value', 'unit', 'label']) {
       const selector = '.beauty-stat-' + role;
       const typography = el => {
@@ -342,7 +343,8 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(sections).toHaveText(['Аналитика', 'Пользователи', 'Материалы']);
     await expect(counters.locator('dt')).toHaveText(['Посетители', 'Пользователи', 'Баланс']);
     await expect(changes).toHaveText(['−3 за вчера', '+1 за вчера']);
-    await expect(counters.last().getByRole('link')).toHaveText(/120\s*₽/);
+    expect(await counters.last().getByRole('link').textContent()).toBe('120\u202f₽');
+    expect(await counters.last().locator('.beauty-stat-unit').textContent()).toBe('\u202f₽');
     balanceAmount = 0;
     await page.reload();
     await expect(counters.last().getByRole('link')).toHaveText(/^0\s*₽$/);

@@ -44,9 +44,12 @@ function analyticsCounters({ visitors, registrations, balance, expense }, total,
     style: 'currency', currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: 0,
     maximumFractionDigits: 0, roundingMode, signDisplay: 'negative',
   });
-  const balanceValue = balance && wholeCurrency(balance.currency, 'trunc').formatToParts(balance.value).map(({ type, value }) =>
-    type === 'currency' ? `<span class="beauty-stat-unit">${value}</span>` : value
-  ).join('');
+  const balanceValue = balance && wholeCurrency(balance.currency, 'trunc').formatToParts(balance.value).reduce((amount, { type, value }) => {
+    if (type !== 'currency') return amount + value;
+    const beforeUnit = amount.trimEnd();
+    const space = beforeUnit === amount ? '' : '\u202f';
+    return `${beforeUnit}<span class="beauty-stat-unit">${space}${value}</span>`;
+  }, '');
   const missing = label => `<span class="account-analytics-empty" role="img" aria-label="${label}">無</span>`;
   function counter(key, label, href, value, note = '') {
     const id = 'account-stat-' + key;
