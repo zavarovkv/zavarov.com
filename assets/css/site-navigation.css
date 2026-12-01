@@ -308,10 +308,12 @@ html:has(.account-dialog[open]) { overflow: hidden; }
   display: grid;
   grid-row: span 4;
   grid-template-rows: subgrid;
+  grid-template-columns: fit-content(100%) minmax(0, 1fr);
   justify-items: start;
   min-width: 0;
 }
 .account-analytics dt {
+  grid-column: 1 / -1;
   grid-row: 3;
 }
 .account-analytics dd {
@@ -336,11 +338,17 @@ html:has(.account-dialog[open]) { overflow: hidden; }
   cursor: pointer;
 }
 .account-analytics-note {
+  grid-column: 1 / -1;
   grid-row: 4;
 }
 .account-analytics .account-analytics-expense {
+  /* The amount alone sets this track's width, even when the period wraps. */
+  contain: inline-size;
+  justify-self: stretch;
+  text-align: end;
+  overflow-wrap: anywhere;
   grid-row: 2;
-  margin-block-start: -0.15em;
+  margin-block-start: -0.55em;
   color: var(--beauty-danger);
 }
 @media (max-width: 48rem) {

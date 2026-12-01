@@ -18,6 +18,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
   let items = [{ id: 'webinar', title: 'Запись вебинара' }];
   let directoryOwner = false;
   let visitorCount = 42;
+  let balanceAmount = 120.99;
   const readerEmail = 'reader-with-a-long-address-to-check-the-table-on-small-phones@example.org';
   const store = {
     recordVisit: async () => {},
@@ -63,7 +64,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         headers: req.headers, body: Buffer.concat(chunks).toString(),
       }, { store, layout, adminOwner: 'test-admin', analytics: async () => ({
         visitors: visitorCount == null ? undefined : { value: visitorCount, day: '2026-11-29' },
-        balance: { value: 120.99, currency: 'RUB', at: '2026-11-30T06:00:00Z' },
+        balance: { value: balanceAmount, currency: 'RUB', at: '2026-11-30T06:00:00Z' },
         expense: { value: 3.58, currency: 'RUB', day: '2026-11-29' },
       }), materials: { list: async () => {
         if (!libraryAvailable) throw new Error('Library offline');
@@ -264,12 +265,21 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         return document.elementFromPoint(x + width / 2, y + height / 2)?.closest('a') === null;
       })).toBe(true);
     }
-    const expenseLine = await counters.last().locator('.account-analytics-expense').boundingBox();
-    const balanceNumber = await counters.last().locator('.beauty-stat-value').boundingBox();
-    const expenseOffset = expenseLine.y - (balanceNumber.y + balanceNumber.height);
-    expect(expenseOffset).toBeLessThanOrEqual(0);
-    expect(expenseOffset).toBeGreaterThanOrEqual(-3);
-    expect((await counters.last().locator('dt').boundingBox()).y).toBeGreaterThanOrEqual(expenseLine.y + expenseLine.height - 1);
+    const checkExpenseAlignment = async () => {
+      const balance = counters.last();
+      const expense = balance.locator('.account-analytics-expense');
+      await expect(expense).toHaveCSS('text-align', 'end');
+      const line = await expense.boundingBox();
+      const number = await balance.getByRole('link').boundingBox();
+      expect(Math.abs(line.x + line.width - number.x - number.width)).toBeLessThanOrEqual(1);
+      expect(await expense.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      const value = await balance.locator('.beauty-stat-value').boundingBox();
+      const inset = value.y + value.height - line.y;
+      expect(inset).toBeGreaterThanOrEqual(6);
+      expect(inset).toBeLessThanOrEqual(9);
+      expect((await balance.locator('dt').boundingBox()).y).toBeGreaterThanOrEqual(line.y + line.height - 1);
+    };
+    await checkExpenseAlignment();
     for (const section of await sections.all()) await expect(section).toHaveCSS('font-size', desktopTitleSize);
     const checkSectionSpacing = async () => {
       const gaps = await page.locator('.account-dashboard > section').evaluateAll(sections =>
@@ -287,6 +297,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     };
     await checkSectionSpacing();
     await page.setViewportSize({ width: 320, height: 640 });
+    await checkExpenseAlignment();
     await checkSectionSpacing();
     const [visitorLabel, userLabel] = await labelTops();
     expect(visitorLabel).toBe(userLabel);
@@ -318,6 +329,10 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(sections).toHaveText(['Аналитика', 'Пользователи', 'Материалы']);
     await expect(counters.locator('dt')).toHaveText(['Посетители', 'Пользователи', 'Баланс']);
     await expect(counters.last().getByRole('link')).toHaveText(/120\s*₽/);
+    balanceAmount = 0;
+    await page.reload();
+    await expect(counters.last().getByRole('link')).toHaveText(/^0\s*₽$/);
+    await checkExpenseAlignment();
     await expect(page.getByRole('columnheader')).toHaveText(['Пользователь', 'Зарегистрировался', 'Посетил']);
     await expect(page.locator('.account-users time')).toHaveText(['29.11.2026', '01.12.2026']);
     await page.locator('footer .lang-toggle').click();
