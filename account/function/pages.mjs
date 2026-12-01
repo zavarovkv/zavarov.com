@@ -3,7 +3,7 @@ import { metrikaCounter, reportDays } from './analytics.mjs';
 
 const text = {
   ru: {
-    analytics: 'Аналитика', visitors: 'Уникальные посетители', balance: 'Баланс в облаке', accounts: 'Пользователи кабинета',
+    analytics: 'Аналитика', visitors: 'Посетители', balance: 'Баланс',
     yesterday: 'за вчера', previous: 'за прошлый период', noData: 'Нет данных', noExpense: 'Нет данных о расходе',
     unknownDate: 'Дата неизвестна', next: 'Следующие пользователи', first: 'К началу списка',
     users: 'Пользователи', email: 'Пользователь', registered: 'Зарегистрировался', visited: 'Посетил',
@@ -18,7 +18,7 @@ const text = {
     reload: 'Попробовать снова',
   },
   en: {
-    analytics: 'Analytics', visitors: 'Unique visitors', balance: 'Cloud balance', accounts: 'Registered users',
+    analytics: 'Analytics', visitors: 'Visitors', balance: 'Balance',
     yesterday: 'yesterday', previous: 'previous period', noData: 'No data', noExpense: 'Spending unavailable',
     unknownDate: 'Unknown date', next: 'Next users', first: 'Back to first page',
     users: 'Users', email: 'User', registered: 'Joined', visited: 'Last visited',
@@ -59,9 +59,9 @@ function analyticsSection({ visitors, balance, expense }, total, lang) {
     ? `<dd class="account-analytics-note account-analytics-expense">${currencyFormat(expense.currency).format(-expense.value || 0).replace('-', '−')} ${expense.day === days.utc ? t.yesterday : t.previous}</dd>`
     : `<dd class="account-analytics-note">${t.noExpense}</dd>`;
   return `<h1>${t.analytics}</h1><dl class="account-analytics">
+    ${counter('users', t.users, 'https://console.yandex.cloud/link/ydb', total.toLocaleString(locale))}
     ${counter('visitors', t.visitors, overview, visitors?.value.toLocaleString(locale), period)}
     ${counter('balance', t.balance, billing, balanceValue, spending)}
-    ${counter('users', t.accounts, 'https://console.yandex.cloud/link/ydb', total.toLocaleString(locale))}
   </dl>`;
 }
 

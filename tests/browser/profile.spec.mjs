@@ -201,18 +201,24 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.reload();
     const sections = page.getByRole('main').getByRole('heading', { level: 1 });
     await expect(sections).toHaveText(['Analytics', 'Users 1', 'Materials 0']);
-    const overview = page.getByRole('link', { name: 'Unique visitors 42' });
+    const overview = page.getByRole('link', { name: 'Visitors 42' });
     await expect(overview).toHaveAttribute('href', 'https://metrika.yandex.ru/overview?id=106247763&period=week');
     await expect(overview).toHaveAttribute('target', '_blank');
-    await expect(page.locator('.account-analytics dd').first()).toContainText('42');
+    await expect(overview).toHaveText('42');
     const counters = page.locator('.account-analytics > div');
+    const headingColor = await sections.first().evaluate(el => getComputedStyle(el).color);
     for (const link of await counters.getByRole('link').all()) {
       await expect(link).toHaveAttribute('target', '_blank');
       await expect(link).toHaveAttribute('rel', /noopener/);
+      await expect(link).toHaveCSS('color', headingColor);
+      await link.hover();
+      await expect(link).toHaveCSS('color', headingColor);
+      await expect(link).toHaveCSS('text-decoration-line', 'none');
+      await expect(link).toHaveCSS('cursor', 'pointer');
     }
-    await expect(counters.locator('dt')).toHaveText(['Unique visitors', 'Cloud balance', 'Registered users']);
-    await expect(counters.nth(1).locator('.account-analytics-expense')).toContainText('1.23');
-    await expect(counters.last().locator('.account-analytics-value')).toHaveText('1');
+    await expect(counters.locator('dt')).toHaveText(['Users', 'Visitors', 'Balance']);
+    await expect(counters.last().locator('.account-analytics-expense')).toContainText('1.23');
+    await expect(counters.first().locator('.account-analytics-value')).toHaveText('1');
     await expect(counters.locator('time')).toHaveCount(0);
     const boxes = () => counters.evaluateAll(elements => elements.map(el => {
       const { x, y, bottom } = el.getBoundingClientRect();
@@ -265,6 +271,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(page.locator('main .materials-title-mobile')).toHaveCount(0);
     await page.locator('footer .lang-toggle').click();
     await expect(sections).toHaveText(['Аналитика', 'Пользователи 1', 'Материалы 0']);
+    await expect(counters.locator('dt')).toHaveText(['Пользователи', 'Посетители', 'Баланс']);
     await expect(page.getByRole('columnheader')).toHaveText(['Пользователь', 'Зарегистрировался', 'Посетил']);
     await expect(page.locator('.account-users time')).toHaveText(['29.11.2026', '01.12.2026']);
     await page.locator('footer .lang-toggle').click();

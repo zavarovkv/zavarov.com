@@ -314,7 +314,11 @@ html:has(.account-dialog[open]) { overflow: hidden; }
   font-size: 0.55em;
 }
 .account-analytics a {
+  --beauty-link: var(--beauty-heading);
+  --beauty-hover: var(--beauty-heading);
+  --beauty-link-decoration: none;
   font-weight: inherit;
+  cursor: pointer;
 }
 .account-analytics a::after {
   content: "";
