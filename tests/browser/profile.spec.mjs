@@ -327,7 +327,9 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     expect(mobile[1].x).toBeGreaterThan(mobile[0].x);
     expect(mobile[1].y).toBe(mobile[0].y);
     expect(mobile[2].x).toBe(mobile[0].x);
-    expect(mobile[2].y).toBeGreaterThan(mobile[1].bottom);
+    const firstRowLabel = await counters.nth(1).locator('dt').boundingBox();
+    const balanceValue = await counters.last().locator('.beauty-stat-value').boundingBox();
+    expect(balanceValue.y - (firstRowLabel.y + firstRowLabel.height)).toBeGreaterThanOrEqual(40);
     expect((await sections.nth(1).boundingBox()).y - mobile[2].bottom).toBeGreaterThanOrEqual(64);
     await expect(sections.locator('sup')).toHaveCount(0);
     for (const section of await sections.all()) {
