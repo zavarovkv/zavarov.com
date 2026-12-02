@@ -33,7 +33,7 @@
       }
       opener = link;
       dialog.showModal();
-      dialog.querySelector('[name="title"]').focus({ preventScroll: true });
+      dialog.querySelector('[name="type"]').focus({ preventScroll: true });
       resize();
       viewport?.addEventListener('resize', resize);
       viewport?.addEventListener('scroll', resize);

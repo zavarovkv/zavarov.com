@@ -139,6 +139,7 @@ html:has(.account-dialog[open]) { overflow: hidden; }
 .account-dialog-body { padding: 20px 1rem; }
 .account-dialog .account-form-heading { display: none; }
 
+.material-editor .search-form { border-bottom: 0; }
 .material-editor .search-close { box-sizing: border-box; }
 .material-editor-form { margin: 0; padding: 20px; }
 .material-editor-form small { display: block; margin-block-end: var(--content-detail-gap); }
@@ -410,7 +411,6 @@ body:has(section.material-editor) > :is(header, footer) { display: none; }
 .event-table tbody tr:hover a { color: var(--color-accent); }
 .event-materials { margin-block-start: 2rem; }
 .event-materials video { display: block; width: 100%; margin-block: .75rem; }
-.event-materials .beauty-note + h2 { margin-block-start: .25rem; }
 @media (max-width: 36rem) {
   .event-link-row { grid-template-columns: 1fr; padding-block-end: .75rem; }
 }

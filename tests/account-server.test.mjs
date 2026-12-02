@@ -554,18 +554,18 @@ test('event grants, invitations, retries and edited attachments share one author
       register: email => store.registerInvitee(email),
       send: async ({ item, recipient }) => {
         if (offline && recipient === bob) throw new PostboxRejection('Provider rate limit');
-        mail.push([item.title, recipient]);
+        mail.push([item.id, recipient]);
       },
     }, rev);
     const asset = name => ({ name, size: 12, id: crypto.randomUUID() });
-    const input = { ...blankEvent(), title: 'Workshop', recipients: [alice, bob], video: asset('recording.mp4'),
+    const input = { ...blankEvent(), recipients: [alice, bob], video: asset('recording.mp4'),
       files: [asset('slides.pdf'), asset('brief.pdf')], links: [{ title: 'Notes', url: 'https://example.org/notes' }] };
     const verify = async (path, size, video) => path.startsWith('events/' + input.id + '/') && size === 12 && video === path.endsWith('mp4');
     const save = item => events.save(item, admin, verify, 'ru', dispatch);
     const linkBeforeInvite = await store.issue(alice, 'ru', crypto.randomUUID());
     assert.equal(await save(input), undefined);
     const initial = await events.get(input.id);
-    assert.deepEqual(mail, [['Workshop', alice]]);
+    assert.deepEqual(mail, [[input.id, alice]]);
     assert.equal((await events.list(accountId(alice), admin))[0].id, input.id);
     assert.deepEqual(await events.list(accountId(cara), admin), []);
     const registered = (await store.listUsers()).users.filter(user => [alice,bob].includes(user.email));
@@ -576,11 +576,11 @@ test('event grants, invitations, retries and edited attachments share one author
     await dispatch(initial.revision);
     await save(input);
     assert.deepEqual(mail.map(pair => pair[1]), [alice,bob]);
-    const edit = { ...input, revision: initial.revision, title: 'Workshop II', recipients: [bob,cara], files: input.files.slice(1) };
+    const edit = { ...input, revision: initial.revision, recipients: [bob,cara], files: input.files.slice(1) };
     assert.equal(await save(edit), undefined);
-    assert.deepEqual(mail.at(-1), ['Workshop II', cara]);
+    assert.deepEqual(mail.at(-1), [input.id, cara]);
     assert.equal(mail.length, 3);
-    assert.equal(await save({ ...input, title: 'Stale!' }), 'conflict');
+    assert.equal(await save({ ...input, type: 'consultation' }), 'conflict');
     assert.deepEqual(await events.list(accountId(alice), admin), []);
     const latest = await events.get(input.id);
     const url = '/profile/events/' + input.id + '/';
@@ -594,12 +594,12 @@ test('event grants, invitations, retries and edited attachments share one author
     assert.equal(await save(restored), undefined);
     assert.equal((await events.list(accountId(alice), admin)).length, 1);
     assert.equal(mail.length, 3);
-    const other = { ...blankEvent(), title: 'Second meeting', recipients: [alice] };
+    const other = { ...blankEvent(), recipients: [alice] };
     assert.equal(await save(other), undefined);
-    assert.deepEqual(mail.at(-1), ['Second meeting', alice]);
+    assert.deepEqual(mail.at(-1), [other.id, alice]);
 
     const late = 'late' + id + '@example.org';
-    const delayed = { ...blankEvent(), title: 'Third meeting', recipients: [late] };
+    const delayed = { ...blankEvent(), recipients: [late] };
     let pending;
     await events.save(delayed, admin, verify, 'ru', async rev => { pending = rev; });
     await save({ ...delayed, revision: pending, recipients: [] });
@@ -634,7 +634,7 @@ test('an uncertain provider response and a lost queue acknowledgement cannot dup
     const { blankEvent, eventStore } = await import('../account/function/events.mjs');
     const { deliverEventNotices } = await import('../account/function/event-notices.mjs');
     const events = eventStore(call);
-    const item = { ...blankEvent(), title: 'Meeting', recipients: [crypto.randomUUID() + '@example.org'] };
+    const item = { ...blankEvent(), recipients: [crypto.randomUUID() + '@example.org'] };
     let revision;
     await events.save(item, 'admin', assert.fail, 'ru', async value => { revision = value; });
     let attempts = 0;

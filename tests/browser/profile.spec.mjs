@@ -390,14 +390,15 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
       expect(bounds.y).toBeCloseTo(0, 0);
       expect(bounds.width).toBeCloseTo(width, 0);
       expect(bounds.height).toBeCloseTo(800, 0);
-      await expect(editor.getByLabel('Title', { exact: true })).toBeFocused();
+      await expect(editor.locator('.search-form')).toHaveCSS('border-bottom-width', '0px');
+      await expect(editor.getByRole('combobox', { name: 'Type' })).toBeFocused();
+      await expect(editor.locator('[name="title"], [name="titleEn"]')).toHaveCount(0);
       if (width === 390) await editor.getByRole('button', { name: 'Close' }).click();
       else await page.keyboard.press('Escape');
       await expect(editor).toBeHidden();
       await expect(materialAction).toBeFocused();
     }
     await materialAction.click();
-    await editor.getByLabel('Title', { exact: true }).fill('Workshop notes');
     await editor.getByLabel('Type', { exact: true }).selectOption('consultation');
     await editor.getByLabel('Files', { exact: true }).setInputFiles([
       { name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('PDF') },
@@ -411,15 +412,16 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(editor.getByRole('alert')).toHaveText('Check the participant email addresses.');
     await expect(page).toHaveURL(profileLocation);
-    await expect(editor.getByLabel('Title', { exact: true })).toHaveValue('Workshop notes');
+    await expect(editor.getByLabel('Type', { exact: true })).toHaveValue('consultation');
     await page.getByLabel('Participant emails').fill('reader@example.org');
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page).toHaveURL(site + '/profile?lang=en#materials');
-    await expect(page.getByRole('link', { name: 'Workshop notes' })).toBeVisible();
-    const row = page.getByRole('row').filter({ hasText: 'Workshop notes' });
-    await row.getByText('Consultation').click();
+    const table = page.getByRole('region', { name: 'Events' }).getByRole('table');
+    await expect(table.getByRole('columnheader')).toHaveText(['Type', 'Participants']);
+    const row = table.getByRole('row').filter({ hasText: 'Consultation' });
+    await row.getByRole('link', { name: 'Consultation' }).click();
     const editing = page.getByRole('dialog', { name: 'Edit event' });
-    await expect(editing.getByLabel('Title', { exact: true })).toHaveValue('Workshop notes');
+    await expect(editing.getByLabel('Type', { exact: true })).toHaveValue('consultation');
     await expect(editing.getByLabel('notes.pdf')).toBeChecked();
     await expect(editing.getByLabel('slides.pdf')).toBeChecked();
     await expect(editing.getByLabel('recording.mp4')).toBeChecked();
@@ -431,6 +433,8 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await direct.route('**/*.js', route => route.abort());
     await direct.goto(site + '/profile/admin/links?lang=ru');
     await expect(direct.getByRole('heading', { name: 'Добавить событие' })).toBeVisible();
+    await expect(direct.getByRole('combobox', { name: 'Тип' })).toHaveValue('seminar');
+    await expect(direct.locator('[name="title"], [name="titleEn"]')).toHaveCount(0);
     await direct.getByRole('link', { name: 'К материалам' }).click();
     await expect(direct).toHaveURL(site + '/profile?lang=ru#materials');
     await direct.close();

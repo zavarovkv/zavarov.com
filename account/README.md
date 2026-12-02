@@ -195,9 +195,9 @@ A recording or handout has one catalog entry and one object in the private
 entire webinar. The profile lists only items granted to the signed-in address.
 Granting access works before someone's first sign-in and sends no email.
 
-From **Materials → Add an event**, choose Seminar or Consultation, enter the event name,
-and add its participants by email. The table opens the same editor to change the audience
-or attachments. Both languages support an optional translated title. The form accepts one
+From **Materials → Add an event**, choose Seminar or Consultation and add participants
+by email. The table opens the same editor to change the audience
+or attachments. The form accepts one
 video, multiple files and multiple named HTTPS links. Files go from the browser directly
 to the private materials bucket under an event-specific key. Single uploads are limited
 to 5 GB each. Removing an attachment unlists it; the private object remains in storage.
@@ -213,7 +213,7 @@ for both listings and all attachment endpoints; membership index rows are discov
 New participant grants enqueue individual Postbox notices in the same transaction as the
 event revision. Dispatch registers missing users before sending. The invitation date appears
 as the registration date; the last visit stays blank until an authenticated visit.
-Email contains the event name and an ordinary link to the cabinet. A signed-out visitor
+Email identifies the event by its localized type and links to the cabinet. A signed-out visitor
 uses the existing email sign-in. Editing event content or resubmitting the same form does
 not issue new notices. Removing a participant and granting them access again to that event
 also keeps the original invitation history. A withdrawn invitation is skipped if its grant is no longer current.
