@@ -444,7 +444,7 @@ body:has(section.material-editor) > :is(header, footer) { display: none; }
   opacity: 0; cursor: pointer;
 }
 .event-picker input::file-selector-button { cursor: pointer; }
-.event-form :is(textarea, input[type=url], input[name=linkTitle]) {
+.event-form :is(textarea, input[type=url], input[type=text], input[name=linkTitle]) {
   display: block; box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; margin: 0;
   padding: .5rem .65rem; border: 1px solid var(--event-border); border-radius: 0;
   background: var(--background-color); box-shadow: none; color: var(--text-color); font: inherit;

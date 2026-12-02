@@ -1,17 +1,17 @@
 import { blankEvent, eventTypes, linkId, maxUploadBytes } from './events.mjs';
-
-export const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+import { escapeHtml as escape } from './html.mjs';
 
 const copy = {
   ru: {
-    add: 'Добавить событие', edit: 'Редактировать событие', events: 'События', type: 'Тип',
+    add: 'Добавить событие', edit: 'Редактировать событие', events: 'События', type: 'Тип', title: 'Название', untitled: 'Без названия',
     seminar: 'Семинар', consultation: 'Консультация', participants: 'Участники', recipients: 'Почта участников',
     hint: 'По одному адресу в строке. При первом добавлении участник получит письмо со ссылкой в кабинет.',
     video: 'Видеозапись', files: 'Файлы', links: 'Ссылки', linkTitle: 'Подпись (необязательно)', url: 'Адрес ссылки', more: 'Добавить ссылку',
     addVideo: 'Добавить запись', replaceVideo: 'Заменить запись', addFiles: 'Добавить файлы',
-    remove: 'Убрать', removeLink: 'Убрать ссылку {n}', save: 'Сохранить', back: 'К материалам', close: 'Закрыть',
+    remove: 'Убрать', removeLink: 'Убрать ссылку {n}', save: 'Сохранить', back: 'К событиям', close: 'Закрыть',
     uploading: 'Загрузка', saving: 'Сохранение…', watch: 'Смотреть запись', noJS: 'Для загрузки файлов включите JavaScript.',
     errors: {
+      title: 'Введите название в одну строку, до 240 символов.',
       recipients: 'Проверьте почту участников.', audience: 'В одно событие можно добавить до 500 участников.', type: 'Выберите тип события.', links: 'Укажите полный адрес ссылки, начиная с https://.', linkTitle: 'Сократите подпись до 240 символов.', linkLimit: 'Можно добавить до 50 ссылок.',
       video: 'Выберите один видеофайл до 5 ГБ.', files: 'Выберите до 50 файлов, каждый до 5 ГБ.',
       upload: 'Не удалось подтвердить загрузку файла. Проверьте файл и попробуйте еще раз.',
@@ -19,14 +19,15 @@ const copy = {
       save: 'Не удалось сохранить событие. Попробуйте еще раз.' },
   },
   en: {
-    add: 'Add an event', edit: 'Edit event', events: 'Events', type: 'Type',
+    add: 'Add an event', edit: 'Edit event', events: 'Events', type: 'Type', title: 'Title', untitled: 'Untitled',
     seminar: 'Seminar', consultation: 'Consultation', participants: 'Participants', recipients: 'Participant emails',
     hint: 'One address per line. Each participant gets an email the first time you add them to this event.',
     video: 'Recording', files: 'Files', links: 'Links', linkTitle: 'Label (optional)', url: 'Link URL', more: 'Add a link',
     addVideo: 'Add recording', replaceVideo: 'Replace recording', addFiles: 'Add files',
-    remove: 'Remove', removeLink: 'Remove link {n}', save: 'Save', back: 'Back to materials', close: 'Close',
+    remove: 'Remove', removeLink: 'Remove link {n}', save: 'Save', back: 'Back to events', close: 'Close',
     uploading: 'Uploading', saving: 'Saving…', watch: 'Watch recording', noJS: 'Enable JavaScript to upload files.',
     errors: {
+      title: 'Enter a single-line title of up to 240 characters.',
       recipients: 'Check the participant email addresses.', audience: 'An event can have up to 500 participants.', type: 'Choose an event type.', links: 'Enter the full link URL starting with https://.', linkTitle: 'Keep the label to 240 characters or fewer.', linkLimit: 'You can add up to 50 links.',
       video: 'Choose one video file up to 5 GB.', files: 'Choose up to 50 files of up to 5 GB each.',
       upload: 'The file upload could not be verified. Check the file and try again.',
@@ -40,9 +41,9 @@ const closeIcon = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" s
 
 export function eventTable(events, lang) {
   const t = copy[lang];
-  const rows = events.map(item => `<tr id="event-${item.id}"><td><a href="${editorURL(lang, item.id)}" data-event-editor>${t[item.type]}</a></td><td class="beauty-align-end">${item.recipients.length}</td></tr>`).join('');
+  const rows = events.map(item => `<tr id="event-${item.id}"><td><a href="${editorURL(lang, item.id)}" data-event-editor>${escape(item.title || t.untitled)}</a></td><td>${t[item.type]}</td><td class="beauty-align-end">${item.recipients.length}</td></tr>`).join('');
   return (rows ? `<div class="beauty-scroll" role="region" aria-label="${t.events}" tabindex="0"><table class="event-table">
-    <thead><tr><th scope="col">${t.type}</th><th scope="col" class="beauty-align-end">${t.participants}</th></tr></thead><tbody>${rows}</tbody></table></div>` : '') +
+    <thead><tr><th scope="col">${t.title}</th><th scope="col">${t.type}</th><th scope="col" class="beauty-align-end">${t.participants}</th></tr></thead><tbody>${rows}</tbody></table></div>` : '') +
     `<p><a href="${editorURL(lang)}" data-event-editor>${t.add}</a></p>`;
 }
 
@@ -52,7 +53,7 @@ export function eventMaterials(events, lang) {
     const path = '/profile/events/' + item.id + '/';
     const links = [...item.files.map(file => [file.id, file.name]), ...item.links.map(link => [linkId(link.url), link.title || link.url])];
     const list = links.map(([id, title]) => `<li><a href="${path}${id}?lang=${lang}">${escape(title)}</a></li>`).join('');
-    return `<section class="event-materials" id="event-${item.id}"><h2>${t[item.type]}</h2>
+    return `<section class="event-materials" id="event-${item.id}"><h2>${escape(item.title || t[item.type])}</h2>
       ${item.video ? `<video controls playsinline preload="none" aria-label="${t.video}" src="${path}${item.video.id}?lang=${lang}"></video><a href="${path}${item.video.id}?lang=${lang}">${t.watch}</a>` : ''}
       ${list ? '<ul>' + list + '</ul>' : ''}</section>`;
   }).join('');
@@ -65,7 +66,7 @@ export function eventEditor(lang, { item = blankEvent(), error = '', linkIndex, 
   const heading = item.revision ? t.edit : t.add;
   const tag = dialog ? 'dialog' : 'section';
   const close = dialog ? `<button class="search-close" type="button" aria-label="${t.close}">${closeIcon}</button>`
-    : `<a class="search-close" href="/profile?lang=${lang}#materials" aria-label="${t.back}">${closeIcon}</a>`;
+    : `<a class="search-close" href="/profile?lang=${lang}#events" aria-label="${t.back}">${closeIcon}</a>`;
   const errorGroup = editorGroup[error] ?? error;
   const feedback = group => `<p class="event-error" data-error-for="${group}" id="event-error-${group}" role="alert" tabindex="-1"${errorGroup === group ? '' : ' hidden'}>${errorGroup === group ? t.errors[error] : ''}</p>`;
   const invalid = (group, match = true) => errorGroup === group && match ? ' aria-invalid="true"' : '';
@@ -100,6 +101,7 @@ export function eventEditor(lang, { item = blankEvent(), error = '', linkIndex, 
       data-add-video="${t.addVideo}" data-replace-video="${t.replaceVideo}" data-remove-label="${t.remove}" data-remove-link="${t.removeLink}">
       <input type="hidden" name="id" value="${escape(item.id)}"><input type="hidden" name="revision" value="${escape(item.revision)}">
       ${row('type', t.type, `<div class="event-types">${types}</div>`)}
+      ${row('title', t.title, `<input type="text" id="event-title" name="title" maxlength="240" required value="${escape(item.title ?? '')}" aria-describedby="event-error-title"${invalid('title')}>`, 'event-title')}
       ${uploadField('video', item.video ? [item.video] : [], item.video ? t.replaceVideo : t.addVideo)}
       ${uploadField('files', item.files, t.addFiles)}
       ${row('links', t.links, `<div data-links>${item.links.map(linkRow).join('')}${linkRow({ title: '', url: '' }, -1)}</div><button type="button" class="event-text-action" data-more hidden>${t.more}</button>`)}

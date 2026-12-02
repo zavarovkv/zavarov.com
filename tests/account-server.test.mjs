@@ -367,7 +367,7 @@ test('only an administrator can publish HTTPS links and failed submissions keep 
   assert.equal(saved.length, 0);
   const result = await post(values);
   assert.equal(result.statusCode, 303);
-  assert.equal(result.headers.Location, '/profile?lang=en#materials');
+  assert.equal(result.headers.Location, '/profile?lang=en#events');
   assert.equal(result.headers['Set-Cookie'], undefined);
   assert.deepEqual(saved, [{ who: 'admin', link: { url: values.url, title: values.title, titleEn: '',
     owners: ['first@example.org', 'second@example.org'].map(accountId) } }]);
@@ -448,11 +448,11 @@ test('only a verified owner session can read the directory and HEAD never loads 
   await invoke(deps, 'HEAD', '/profile', { cookies });
   assert.equal(analyticsReads, 0);
   assert.deepEqual([reads, visits, lists], [0, 2, 2]);
-  for (const [lang, title, materials] of [['ru', 'Пользователи', 'Материалы'], ['en', 'Users', 'Materials']]) {
+  for (const [lang, title, events] of [['ru', 'Пользователи', 'События'], ['en', 'Users', 'Events']]) {
     const page = await invoke(deps, 'GET', '/profile?lang=' + lang, { cookies });
     assert.equal(page.headers['Cache-Control'], 'private, no-store');
     assert.ok(page.body.includes(`<h1 id="users">${title}</h1>`));
-    assert.ok(page.body.includes(`<h1 id="materials">${materials}</h1>`));
+    assert.ok(page.body.includes(`<h1 id="events">${events}</h1>`));
     assert.match(page.body, /id="account-stat-users"[^>]*>51<\/a>/);
     assert.match(page.body, /reader&amp;one@example.org/);
     assert.match(page.body, /<time datetime="2026-11-29">/);

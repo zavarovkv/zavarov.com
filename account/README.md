@@ -195,7 +195,7 @@ A recording or handout has one catalog entry and one object in the private
 entire webinar. The profile lists only items granted to the signed-in address.
 Granting access works before someone's first sign-in and sends no email.
 
-From **Materials → Add an event**, choose Seminar or Consultation and add participants
+From **Events → Add an event**, choose Seminar or Consultation, enter one title shared by both languages and add participants
 by email. The table opens the same editor to change the audience
 or attachments. The form accepts one
 video, multiple files and multiple named HTTPS links. Files go from the browser directly
@@ -213,7 +213,7 @@ for both listings and all attachment endpoints; membership index rows are discov
 New participant grants enqueue individual Postbox notices in the same transaction as the
 event revision. Dispatch registers missing users before sending. The invitation date appears
 as the registration date; the last visit stays blank until an authenticated visit.
-Email identifies the event by its localized type. Its individual link signs the recipient in
+Email identifies the event by its localized type and shared title when available. Its individual link signs the recipient in
 once within 15 minutes and opens the event in the cabinet. Opening a link with an active
 session checks the current audience. A signed-out visitor using an old invitation without a
 credential, an expired link or a withdrawn grant receives the standard 404. Removing and

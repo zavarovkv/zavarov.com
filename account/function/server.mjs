@@ -190,7 +190,7 @@ export async function handleAccount(event, { store, deliver, materials, events, 
             return json ? send(status, JSON.stringify({ error: issue, linkIndex, message: eventCopy(pageLang).errors[issue] }), 'application/json')
               : page(status, pageLang, 'event-editor', { item, error: issue, linkIndex });
           }
-          responseHeaders.Location = '/profile?lang=' + pageLang + '#materials';
+          responseHeaders.Location = '/profile?lang=' + pageLang + '#events';
           return send(json ? 204 : 303);
         }
         if (linkEditor) {
@@ -213,7 +213,7 @@ export async function handleAccount(event, { store, deliver, materials, events, 
             console.error('Material link publication did not finish');
             return issue(503, 'save');
           }
-          responseHeaders.Location = '/profile?lang=' + pageLang + '#materials';
+          responseHeaders.Location = '/profile?lang=' + pageLang + '#events';
           return send(json ? 204 : 303);
         }
         let data;

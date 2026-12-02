@@ -1,3 +1,5 @@
+import { escapeHtml } from './html.mjs';
+
 const copy = {
   ru: {
     eventMaterials: { seminar: 'материалы семинара', consultation: 'материалы консультации' },
@@ -25,7 +27,8 @@ export async function sendLoginLink({ iamToken, recipient, loginURL, language })
 export async function sendEventNotice({ iamToken, recipient, item, language, token }) {
   const en = language === 'en';
   const { eventMaterials, action, expiry } = en ? copy.en : copy.ru;
-  const materials = eventMaterials[item.type];
+  const name = item.title ? (en ? ` for “${item.title}”` : ` «${item.title}»`) : '';
+  const materials = eventMaterials[item.type] + name;
   const subject = en ? `Your ${materials} are available` : `Открыты ${materials}`;
   const message = en ? `You can now view your ${materials} in your account.` : `В вашем кабинете доступны ${materials}.`;
   const href = 'https://zavarov.com/profile/open?' + new URLSearchParams({ lang: en ? 'en' : 'ru', event: item.id, t: token });
@@ -33,9 +36,9 @@ export async function sendEventNotice({ iamToken, recipient, item, language, tok
 }
 
 function sendAccountEmail({ iamToken, recipient, subject, action, href, intro, notes }) {
-  const url = href.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+  const url = escapeHtml(href);
   const html = `<div style="font-family:Arial,Helvetica,sans-serif">
-${intro ? `<p style="margin:0 0 12px">${intro}</p>` : ''}
+${intro ? `<p style="margin:0 0 12px">${escapeHtml(intro)}</p>` : ''}
 <p style="margin:0 0 12px"><a href="${url}" style="color:#005ea3;font-size:18px;line-height:24px;font-weight:700;text-decoration:underline">${action}</a></p>
 <p style="margin:0;color:#727272;font-size:13px;line-height:17px">${notes.join('<br>')}</p>
 </div>`;

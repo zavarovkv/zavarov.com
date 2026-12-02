@@ -31,14 +31,15 @@ test('Postbox receives one localized email from the blog using the function iden
   }
 });
 
-test('invitations identify the event by its localized type and link to that event', async t => {
+test('invitations use the shared title in both languages and keep untitled events readable', async t => {
   const { sendEventNotice } = await import('../account/function/mail.mjs');
   const request = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 200 }));
   for (const [language, type, materials] of [
     ['ru', 'seminar', 'материалы семинара'], ['ru', 'consultation', 'материалы консультации'],
     ['en', 'seminar', 'seminar materials'], ['en', 'consultation', 'consultation materials'],
   ]) {
-    const item = { id: crypto.randomUUID(), type };
+    const title = type === 'seminar' ? 'Продукт <А> & команда' : undefined;
+    const item = { id: crypto.randomUUID(), type, title };
     const token = 'a'.repeat(43);
     await sendEventNotice({ iamToken: 'test', item, recipient: 'reader@example.org', language, token });
     const letter = JSON.parse(request.mock.calls.at(-1).arguments[1].body);
@@ -47,6 +48,11 @@ test('invitations identify the event by its localized type and link to that even
     assert.ok(Subject.Data.includes(materials));
     assert.ok(Body.Text.Data.includes(materials));
     assert.ok(Body.Html.Data.includes(materials));
+    if (title) {
+      assert.ok(Subject.Data.includes(title));
+      assert.ok(Body.Text.Data.includes(title));
+      assert.ok(Body.Html.Data.includes('Продукт &lt;А&gt; &amp; команда'));
+    }
     const href = 'https://zavarov.com/profile/open?lang=' + language + '&event=' + item.id + '&t=' + token;
     assert.ok(Body.Text.Data.includes(href));
     assert.ok(Body.Html.Data.includes(href.replaceAll('&', '&amp;')));

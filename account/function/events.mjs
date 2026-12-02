@@ -11,7 +11,7 @@ export const maxUploadBytes = 5_000_000_000;
 const key = id => ({ id: { S: 'event:' + id } });
 const decode = row => row ? JSON.parse(row.document.S) : null;
 export const eventTypes = ['seminar', 'consultation'];
-export const blankEvent = () => ({ id: randomUUID(), revision: '', type: 'seminar', recipients: [], video: null, files: [], links: [] });
+export const blankEvent = () => ({ id: randomUUID(), revision: '', type: 'seminar', title: '', recipients: [], video: null, files: [], links: [] });
 export const objectKey = (id, asset) => 'events/' + id + '/' + asset.id + '/' + asset.name;
 export const linkId = url => hash(url);
 export const canRead = (item, owner, admin) => item && (owner === admin || item.recipients.some(email => accountId(email) === owner));
@@ -33,7 +33,7 @@ export function readEventForm(form) {
   const links = form.getAll('url').map((url, i) => ({ url: url.trim(), title: (labels[i] ?? '').trim() }))
     .filter(link => link.url || link.title);
   const event = {
-    id: field('id'), revision: field('revision'), type: field('type'),
+    id: field('id'), revision: field('revision'), type: field('type'), title: field('title'),
     recipients: field('recipients').split(/[\s,;]+/).filter(Boolean),
     video: null, files: [], links,
   };
@@ -44,6 +44,7 @@ export function readEventForm(form) {
   event.files = files.map(attachment).filter(Boolean);
   if (!uuid.test(event.id) || (event.revision && !uuid.test(event.revision))) return problem('conflict');
   if (!eventTypes.includes(event.type)) return problem('type');
+  if (!event.title || event.title.length > 240 || /[\x00-\x1f\x7f]/.test(event.title)) return problem('title');
   if (event.recipients.some(email => !normalizeEmail(email))) return problem('recipients');
   event.recipients = [...new Set(event.recipients.map(normalizeEmail))].sort();
   if (event.recipients.length > 500) return problem('audience');

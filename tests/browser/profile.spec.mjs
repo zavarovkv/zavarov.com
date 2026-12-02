@@ -221,7 +221,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.reload();
     const sections = page.getByRole('main').getByRole('heading', { level: 1 });
-    await expect(sections).toHaveText(['Analytics', 'Users', 'Materials']);
+    await expect(sections).toHaveText(['Analytics', 'Users', 'Events']);
     const overview = page.getByRole('link', { name: 'Visitors 42' });
     await expect(overview).toHaveAttribute('href', 'https://analytics.google.com/analytics/web/#/a298430341p422747198/reports/intelligenthome');
     await expect(overview).toHaveAttribute('target', '_blank');
@@ -357,7 +357,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(page.locator('main .materials-title-mobile')).toHaveCount(0);
     await page.locator('footer .lang-toggle').click();
-    await expect(sections).toHaveText(['Аналитика', 'Пользователи', 'Материалы']);
+    await expect(sections).toHaveText(['Аналитика', 'Пользователи', 'События']);
     await expect(counters.locator('dt')).toHaveText(['Посетители', 'Пользователи', 'Баланс']);
     await expect(changes).toHaveText(['−3 за вчера', '+1 за вчера']);
     expect(await counters.last().getByRole('link').textContent()).toBe('120\u202f₽');
@@ -369,7 +369,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(page.getByRole('columnheader')).toHaveText(['Пользователь', 'Зарегистрировался', 'Посетил']);
     await expect(page.locator('.account-users time')).toHaveText(['29.11.2026', '01.12.2026']);
     await page.locator('footer .lang-toggle').click();
-    await expect(sections).toHaveText(['Analytics', 'Users', 'Materials']);
+    await expect(sections).toHaveText(['Analytics', 'Users', 'Events']);
     await page.emulateMedia({ media: 'print' });
     await expect(emailCell).toHaveCSS('white-space', 'normal');
     expect(await emailCell.evaluate(cell => cell.scrollWidth <= cell.clientWidth + 1)).toBe(true);
@@ -407,7 +407,8 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
       await expect(editor.getByRole('radiogroup', { name: 'Type' })).toBeVisible();
       await expect(editor.getByLabel('Link URL')).toHaveCount(0);
       expect(await editor.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-      await expect(editor.locator('[name="title"], [name="titleEn"]')).toHaveCount(0);
+      await expect(editor.getByRole('textbox', { name: 'Title', exact: true })).toBeVisible();
+      await expect(editor.locator('[name="titleEn"]')).toHaveCount(0);
       if (width === 390) await editor.getByRole('button', { name: 'Close' }).click();
       else await page.keyboard.press('Escape');
       await expect(editor).toBeHidden();
@@ -415,6 +416,11 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     }
     await materialAction.click();
     await page.keyboard.press('ArrowRight');
+    const title = editor.getByRole('textbox', { name: 'Title', exact: true });
+    const eventTitle = 'Стратегия & метрики';
+    await editor.getByRole('button', { name: 'Save' }).click();
+    await expect(title).toBeFocused();
+    await title.fill(eventTitle);
     await expect(editor.getByRole('radio', { name: 'Consultation' })).toBeChecked();
     const filesInput = editor.getByLabel('Add files', { exact: true });
     const pdf = name => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('PDF') });
@@ -455,13 +461,16 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(editor.getByRole('alert')).toContainText('file');
     expect(events.size).toBe(0);
     await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page).toHaveURL(site + '/profile?lang=en#materials');
+    await expect(page).toHaveURL(site + '/profile?lang=en#events');
     expect(uploadedFiles).toEqual(['recording.mp4', 'notes.pdf', 'slides.pdf']);
     const table = page.getByRole('region', { name: 'Events' }).getByRole('table');
-    await expect(table.getByRole('columnheader')).toHaveText(['Type', 'Participants']);
+    await expect(table.getByRole('columnheader')).toHaveText(['Title', 'Type', 'Participants']);
     const row = table.getByRole('row').filter({ hasText: 'Consultation' });
-    await row.getByRole('link', { name: 'Consultation' }).click();
+    await row.getByRole('link', { name: eventTitle }).click();
     const editing = page.getByRole('dialog', { name: 'Edit event' });
+    const updatedTitle = eventTitle + ' продукта';
+    await expect(editing.getByLabel('Title', { exact: true })).toHaveValue(eventTitle);
+    await editing.getByLabel('Title', { exact: true }).fill(updatedTitle);
     await expect(editing.getByRole('radio', { name: 'Consultation' })).toBeChecked();
     for (const name of ['notes.pdf', 'slides.pdf', 'recording.mp4']) {
       await expect(editing.getByRole('button', { name: 'Remove ' + name })).toBeVisible();
@@ -480,9 +489,10 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await direct.goto(site + '/profile/admin/links?lang=ru');
     await expect(direct.getByRole('heading', { name: 'Добавить событие' })).toBeVisible();
     await expect(direct.getByRole('radio', { name: 'Семинар' })).toBeChecked();
-    await expect(direct.locator('[name="title"], [name="titleEn"]')).toHaveCount(0);
-    await direct.getByRole('link', { name: 'К материалам' }).click();
-    await expect(direct).toHaveURL(site + '/profile?lang=ru#materials');
+    await expect(direct.getByRole('textbox', { name: 'Название', exact: true })).toBeVisible();
+    await expect(direct.locator('[name="titleEn"]')).toHaveCount(0);
+    await direct.getByRole('link', { name: 'К событиям' }).click();
+    await expect(direct).toHaveURL(site + '/profile?lang=ru#events');
     await direct.close();
     directoryOwner = false;
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -520,7 +530,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     used = loggedOut = false;
     await page.goto(invitation + '&t=' + link);
     await expect(page).toHaveURL(site + '/profile?lang=ru#event-' + eventId);
-    await expect(page.locator('#event-' + eventId).getByRole('heading', { name: 'Консультация' })).toBeVisible();
+    await expect(page.locator('#event-' + eventId).getByRole('heading', { name: updatedTitle })).toBeVisible();
     await page.goto(invitation);
     await expect(page).toHaveURL(site + '/profile?lang=ru#event-' + eventId);
   } finally {

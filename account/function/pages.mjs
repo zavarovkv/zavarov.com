@@ -1,4 +1,5 @@
 import { eventCopy, eventEditor, eventMaterials, eventTable } from './event-pages.mjs';
+import { escapeHtml as escape } from './html.mjs';
 import { createHash } from 'node:crypto';
 import { reportDays } from './analytics.mjs';
 import { ga4Overview, ga4ReportDays } from './google-analytics.mjs';
@@ -12,7 +13,7 @@ const text = {
     title: 'Материалы',
     addLink: 'Добавить ссылку', linkTitle: 'Название', titleEn: 'Название на английском (необязательно)',
     linkUrl: 'Адрес ссылки', recipients: 'Кому открыть доступ', emailHint: 'Один или несколько адресов почты, по одному в строке.',
-    publish: 'Опубликовать', back: 'К материалам', close: 'Закрыть',
+    publish: 'Опубликовать', close: 'Закрыть',
     linkErrors: { url: 'Укажите полный адрес ссылки с https:// без логина и пароля.',
       title: 'Введите название длиной до 240 символов.', titleEn: 'Сократите английское название до 240 символов.',
       recipients: 'Проверьте адреса почты получателей.', save: 'Не удалось завершить публикацию. Повторите отправку.' },
@@ -33,7 +34,7 @@ const text = {
     title: 'Materials',
     addLink: 'Add a link', linkTitle: 'Title', titleEn: 'English title (optional)',
     linkUrl: 'Link URL', recipients: 'Share with', emailHint: 'Enter one or more email addresses, one per line.',
-    publish: 'Publish', back: 'Back to materials', close: 'Close',
+    publish: 'Publish', close: 'Close',
     linkErrors: { url: 'Enter a full HTTPS URL without a username or password.',
       title: 'Enter a title of up to 240 characters.', titleEn: 'Shorten the English title to 240 characters.',
       recipients: 'Check the recipients’ email addresses.', save: 'Publication could not finish. Please submit again.' },
@@ -47,7 +48,6 @@ const text = {
     reload: 'Try again',
   },
 };
-const escape = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
 function analyticsCounters({ visitors, registrations, balance, expense }, total, lang) {
   const t = text[lang];
@@ -139,12 +139,12 @@ function materialEditor(lang, { dialog = false, fields = {}, error }) {
   const t = text[lang];
   const tag = dialog ? 'dialog' : 'section';
   const heading = dialog ? 'h2' : 'h1';
-  const back = '/profile?lang=' + lang + '#materials';
+  const back = '/profile?lang=' + lang + '#events';
   const invalid = field => error === field ? ' aria-invalid="true" aria-describedby="link-error"' : '';
   const closeIcon = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m3.5 3.5 17 17m0-17-17 17"/></svg>';
   const close = dialog
     ? `<button class="search-close" type="button" aria-label="${t.close}">${closeIcon}</button>`
-    : `<a class="search-close" href="${back}" aria-label="${t.back}">${closeIcon}</a>`;
+    : `<a class="search-close" href="${back}" aria-label="${eventCopy(lang).back}">${closeIcon}</a>`;
   return `<${tag} id="material-editor" class="search-dialog account-dialog material-editor" aria-labelledby="material-editor-title">
     <div class="search-panel">
     <div class="search-form"><${heading} id="material-editor-title" class="no-anchor">${t.addLink}</${heading}>${close}</div>
@@ -193,7 +193,7 @@ export function accountPage(layouts, lang, view, { items = [], events = [], item
     const next = after ? `<p><a href="?lang=${lang}&amp;after=${encodeURIComponent(after)}">${t.next}</a></p>` : '';
     const content = `<section><h1 id="analytics">${t.analytics}</h1>${analyticsCounters(analytics, total, lang)}</section>
       <section><h1 id="users">${t.users}</h1>${first}${usersTable(users, lang)}${next}</section>
-      <section><h1 id="materials">${t.title}</h1>${eventTable(events, lang)}${list}</section>`;
+      <section id="materials"><h1 id="events">${eventCopy(lang).events}</h1>${eventTable(events, lang)}${list}</section>`;
     return render(t.users, reading(content));
   }
   if (view !== 'profile') throw new Error('Unknown account page');

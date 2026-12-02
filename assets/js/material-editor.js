@@ -213,6 +213,7 @@
           if (result.error === 'conflict') previousURL = undefined;
           const link = linkAt(result.linkIndex);
           if (link) invalid = link.querySelector(result.error === 'linkTitle' ? '[name=linkTitle]' : '[name=url]');
+          else if (result.error === 'title') invalid = form.elements.namedItem('title');
           else if (['recipients', 'audience'].includes(result.error)) invalid = form.elements.recipients;
           else if (result.error === 'video') invalid = videoPicker.input;
           else if (result.error === 'files') invalid = filePicker.input;
@@ -240,9 +241,9 @@
         status.textContent = form.dataset.saving;
         await postEvent(form.action, data);
         if (editor.tagName === 'DIALOG') {
-          history.replaceState(history.state, '', '#materials');
+          history.replaceState(history.state, '', '#events');
           location.reload();
-        } else location.assign('/profile?lang=' + document.documentElement.lang + '#materials');
+        } else location.assign('/profile?lang=' + document.documentElement.lang + '#events');
       } catch (error) {
         if (!signal.aborted) failure = error instanceof TypeError || error instanceof DOMException
           ? (invalid === videoPicker.input || invalid === filePicker.input ? form.dataset.uploadError : form.dataset.saveError)
