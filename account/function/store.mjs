@@ -44,7 +44,7 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
     return { Put: { TableName: table, Item: { ...key(id), ...fields } } };
   }
   function transact(TransactItems) { return call('TransactWriteItems', { TransactItems }); }
-  const generation = async email => Number((await get(accountId(email)))?.generation.N ?? 0);
+  const generation = async email => Number((await get(accountId(email)))?.generation?.N ?? 0);
   function generationCondition(email, version, values = {}) {
     return {
       TableName: table, Key: key(accountId(email)),
@@ -105,13 +105,29 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
     },
     link: validLink,
     cancel(token) { return remove('link:' + hash(token)); },
-    async redeem(token) {
+    async registerInvitee(email) {
+      const owner = accountId(email);
+      const time = now();
+      const day = dayOf(time);
+      const order = registrationOrder(owner, day, time);
+      if ((await get(owner))?.directoryOrder) return;
+      try {
+        await transact([{ Update: { TableName: table, Key: key(owner),
+          ConditionExpression: 'attribute_not_exists(directoryOrder)',
+          UpdateExpression: 'SET email = :email, registeredAt = :time, registeredOn = :day, directoryOrder = :sort',
+          ExpressionAttributeValues: { ':email': string(email), ':time': number(time), ':day': string(day), ':sort': string(order) },
+        } }, ...indexRegistration(table, owner, order)]);
+      } catch (error) {
+        if (error.code !== 'TransactionCanceledException' || !(await get(owner))?.directoryOrder) throw error;
+      }
+    },
+    async redeem(token, retryInvitationRace = true) {
       const link = await validLink(token);
       if (!link) return null;
       const session = newToken();
       const time = now();
       const owner = accountId(link.email);
-      const firstLogin = link.generation === 0;
+      const firstLogin = link.generation === 0 && !(await get(owner))?.directoryOrder;
       const values = { ':next': number(link.generation + 1), ':email': string(link.email) };
       let update = 'SET #version = :next, email = :email';
       if (firstLogin) {
@@ -121,6 +137,8 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
         update += ', directoryOrder = :sort';
         update += ', registeredAt = :time, registeredOn = :day, lastVisitedOn = :day';
       }
+      const condition = generationCondition(link.email, link.generation, values);
+      if (firstLogin) condition.ConditionExpression = '(' + condition.ConditionExpression + ') AND attribute_not_exists(directoryOrder)';
       try {
         await transact([
           { Delete: { TableName: table, Key: key('link:' + hash(token)),
@@ -128,7 +146,7 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
             ExpressionAttributeValues: { ':now': number(time) },
           } },
           { Update: {
-            ...generationCondition(link.email, link.generation, values),
+            ...condition,
             UpdateExpression: update,
           } },
           ...(firstLogin ? indexRegistration(table, owner, values[':sort'].S) : []),
@@ -137,7 +155,10 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
           }),
         ]);
       } catch (error) {
-        if (error.code === 'TransactionCanceledException' && !(await validLink(token))) return null;
+        if (error.code === 'TransactionCanceledException') {
+          if (!(await validLink(token))) return null;
+          if (firstLogin && retryInvitationRace && (await get(owner))?.directoryOrder) return this.redeem(token, false);
+        }
         throw error;
       }
       return session;

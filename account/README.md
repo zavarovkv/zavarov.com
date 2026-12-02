@@ -18,7 +18,7 @@ logout revokes it immediately. All account responses are private and uncached.
 The private function grants the user directory to the verified account matching
 `ACCOUNT_ADMIN_EMAIL`. Set this variable only on the function. Without it every
 account gets the ordinary materials view. Existing sessions use the same rule.
-A confirmed first sign-in records the email and registration time in the existing
+An invitation or confirmed first sign-in records the email and registration time in the existing
 account row. Opening the profile or an authorized material updates the last visit
 by Moscow calendar day. Header session probes do not count. The owner view queries a registration index, newest first, with 50 users per page.
 Registration and the total count commit atomically. Legacy accounts with no
@@ -195,21 +195,37 @@ A recording or handout has one catalog entry and one object in the private
 entire webinar. The profile lists only items granted to the signed-in address.
 Granting access works before someone's first sign-in and sends no email.
 
-To share an external link, open **Materials → Add a link** in the administrator’s profile.
-The editor opens full-screen over the current profile URL. Escape or the close button
-returns to Materials. The original form URL also works as a standalone page without JavaScript.
-Enter its title, HTTPS address, optional English title and recipients’ emails. The administrator
-and those recipients see it in their materials. The link lives in the same YDB catalog as files.
-Opening it checks the current grant and redirects to the external service, whose own sharing
-settings still apply. The existing `grant`, `revoke` and `rename` commands accept the material ID
-from its profile link. Repeating the same submission reuses that item and adds the recipients.
+From **Materials → Add an event**, choose Seminar or Consultation, enter the event name,
+and add its participants by email. The table opens the same editor to change the audience
+or attachments. Both languages support an optional translated title. The form accepts one
+video, multiple files and multiple named HTTPS links. Files go from the browser directly
+to the private materials bucket under an event-specific key. Single uploads are limited
+to 5 GB each. Removing an attachment unlists it; the private object remains in storage.
+Operators can review unreferenced uploads in the bucket. Previously issued signed read
+URLs remain valid until expiry. Existing individual materials and their URLs keep working.
+
+Give the function identity the uploader role **on the materials bucket**, keep anonymous
+access disabled, and allow CORS PUT from the canonical site with the Content-Type and
+If-None-Match headers. The server verifies new objects before making an event visible.
+Only an administrator can obtain a signed upload URL. The event document is authoritative
+for both listings and all attachment endpoints; membership index rows are discovery hints.
+
+New participant grants enqueue individual Postbox notices in the same transaction as the
+event revision. Dispatch registers missing users before sending. The invitation date appears
+as the registration date; the last visit stays blank until an authenticated visit.
+Email contains the event name and an ordinary link to the cabinet. A signed-out visitor
+uses the existing email sign-in. Editing event content or resubmitting the same form does
+not issue new notices. A withdrawn invitation is skipped if its grant is no longer current.
+Delivery is attempted immediately. Configure a timer with payload `event-notices` and
+cron `0/5 * ? * * *` on the same private function to process pending recipients and retry
+service failures. A lost provider acknowledgement can cause a repeat delivery.
 
 Publish directly from a local file. The operator command snapshots it on local disk,
 hashes its contents with SHA-256 and reserves the material ID for those bytes.
 The CLI uploads to a content-addressed key, preserving the file's media type.
 Access can be granted after the upload finishes. A retry with the same file reuses
 the object. Bucket versioning is unnecessary. The bucket has a 10 GiB size cap.
-Give the function identity read access only and keep anonymous access disabled.
+Keep operator uploads and participant lists private.
 
 Set `DOCUMENT_API_ENDPOINT` to the function's endpoint and use your configured
 `yc` identity. Keep attendee lists and uploads outside the public repository.

@@ -30,3 +30,20 @@ test('Postbox receives one localized email from the blog using the function iden
     await assert.rejects(send, error => !(error instanceof PostboxRejection) && error.message.includes(String(status)));
   }
 });
+
+test('each invitation contains the event name and an ordinary account link in both languages', async t => {
+  const { sendEventNotice } = await import('../account/function/mail.mjs');
+  const request = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 200 }));
+  const item = { id: crypto.randomUUID(), title: 'Разбор <идей>', titleEn: 'Review <ideas>' };
+  for (const language of ['ru', 'en']) {
+    await sendEventNotice({ iamToken: 'test', item, recipient: 'reader@example.org', language });
+    const letter = JSON.parse(request.mock.calls.at(-1).arguments[1].body);
+    assert.deepEqual(letter.Destination, { ToAddresses: ['reader@example.org'] });
+    const { Subject, Body } = letter.Content.Simple;
+    const title = language === 'en' ? item.titleEn : item.title;
+    assert.ok(Subject.Data.includes(title));
+    assert.ok(Body.Text.Data.includes(title));
+    assert.ok(Body.Html.Data.includes('&lt;'));
+    assert.ok(Body.Text.Data.includes('https://zavarov.com/profile/open?lang=' + language + '&event=' + item.id));
+  }
+});

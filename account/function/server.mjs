@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import { canRead, linkId, objectKey, readEventForm, uuid, validUpload } from './events.mjs';
+import { eventCopy, eventEditor } from './event-pages.mjs';
 import { accountPage, enterPage, enterScriptSource, linkIssueMessage, unavailableMessage } from './pages.mjs';
 import { PostboxRejection } from './mail.mjs';
 import { normalizeEmail } from './identity.mjs';
@@ -17,7 +20,7 @@ function sessionToken(event, headers) {
 }
 
 // API Gateway payload format 2.0. Only the gateway identity may invoke this function.
-export async function handleAccount(event, { store, deliver, materials, publishLink, sign, layout, analytics, adminOwner, origin = 'https://zavarov.com' }) {
+export async function handleAccount(event, { store, deliver, materials, events, publishLink, sign, verifyUpload, notify, bucket, layout, analytics, adminOwner, origin = 'https://zavarov.com' }) {
   const { method, sourceIp } = event.requestContext.http;
   const path = event.rawPath;
   const headers = new Headers(event.headers);
@@ -43,6 +46,10 @@ export async function handleAccount(event, { store, deliver, materials, publishL
   let signedIn = false;
   async function page(status, lang, view, data) {
     responseHeaders['Content-Security-Policy'] = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+    if (bucket && /^[a-z0-9-]+$/.test(bucket) && ['users', 'profile', 'event-editor'].includes(view)) {
+      const storage = ' https://storage.yandexcloud.net https://' + bucket + '.storage.yandexcloud.net';
+      responseHeaders['Content-Security-Policy'] = responseHeaders['Content-Security-Policy'].replace("connect-src 'self'", "connect-src 'self'" + (view === 'profile' ? '' : storage)) + "; media-src 'self'" + storage;
+    }
     responseHeaders['Content-Type'] = 'text/html; charset=utf-8';
     responseHeaders['Content-Language'] = lang;
     if (method === 'HEAD') return send(status);
@@ -60,6 +67,8 @@ export async function handleAccount(event, { store, deliver, materials, publishL
   const read = method === 'GET' || method === 'HEAD';
   const post = method === 'POST';
   const linkEditor = path === '/profile/admin/links';
+  const edit = path === '/profile/admin/events';
+  const upload = path === '/profile/admin/events/upload';
   const profileHome = path === '/profile' || path === '/profile/';
   const token = sessionToken(event, headers);
   try {
@@ -67,7 +76,7 @@ export async function handleAccount(event, { store, deliver, materials, publishL
     if (post) {
       if (headers.get('origin') !== origin) return send(403);
       const raw = event.body ?? '';
-      const maxBytes = linkEditor ? 65536 : 4096;
+      const maxBytes = edit || linkEditor ? 65536 : 4096;
       if (typeof raw !== 'string' || raw.length > 4 * Math.ceil(maxBytes / 3)) return send(413);
       const bytes = Buffer.from(raw, event.isBase64Encoded ? 'base64' : 'utf8');
       if (bytes.length > maxBytes) return send(413);
@@ -123,15 +132,62 @@ export async function handleAccount(event, { store, deliver, materials, publishL
       const lang = new URLSearchParams(body).get('lang') ?? sessionLang;
       return redirect(lang === 'en' ? '/en/' : '/');
     }
-    if (token && ((read && profileHome) || ((read || post) && linkEditor))) {
+    if (read && path === '/profile/open') {
+      const session = token && await store.session(token);
+      if (!session) return page(200, pageLang, 'open');
+      const id = event.queryStringParameters?.event;
+      responseHeaders.Location = '/profile?lang=' + language(session.lang) + (uuid.test(id) ? '#event-' + id : '#materials');
+      return send(303);
+    }
+    if (token && ((read && profileHome) || ((read || post) && (linkEditor || edit)) || (post && upload))) {
       const session = await store.session(token);
       if (session) {
         signedIn = true;
         pageLang = language(session.lang);
         const isAdmin = Boolean(adminOwner) && session.owner === adminOwner;
+        if ((edit || upload) && !isAdmin) return page(404, pageLang, 'not-found');
+        if (upload) {
+          if (type !== 'application/json') return send(415);
+          let input;
+          try { input = JSON.parse(body); } catch { return send(400); }
+          if (!uuid.test(input?.eventId) || !validUpload(input)) return send(422);
+          const asset = { id: randomUUID(), name: input.name, size: input.size };
+          const url = await sign(objectKey(input.eventId, asset), 'PUT');
+          return send(200, JSON.stringify({ asset, url }), 'application/json');
+        }
+        if (edit) {
+          if (read) {
+            const id = event.queryStringParameters?.id;
+            const item = id && uuid.test(id) ? await events.get(id) : undefined;
+            if (id !== undefined && !item) return page(404, pageLang, 'not-found');
+            if (headers.get('accept') === 'text/vnd.zavarov.event+html') return send(200, eventEditor(pageLang, { item, dialog: true }));
+            return page(200, pageLang, 'event-editor', { item });
+          }
+          if (type !== 'application/x-www-form-urlencoded') return send(415);
+          const { event: item, error } = readEventForm(new URLSearchParams(body));
+          const json = headers.get('accept') === 'application/json';
+          const validate = json && event.queryStringParameters?.validate === '1';
+          let issue = error;
+          if (!issue && validate) {
+            const saved = await events.get(item.id);
+            if ((saved?.revision ?? '') !== item.revision) issue = 'conflict';
+          } else if (!issue) {
+            issue = await events.save(item, session.owner, verifyUpload, pageLang, notify);
+          }
+          if (issue) {
+            const status = issue === 'conflict' ? 409 : 422;
+            return json ? send(status, JSON.stringify({ error: issue, message: eventCopy(pageLang).errors[issue] }), 'application/json')
+              : page(status, pageLang, 'event-editor', { item, error: issue });
+          }
+          responseHeaders.Location = '/profile?lang=' + pageLang + '#materials';
+          return send(json ? 204 : 303);
+        }
         if (linkEditor) {
           if (!isAdmin) return page(404, pageLang, 'not-found');
-          if (read) return page(200, pageLang, 'add-link');
+          if (read) {
+            responseHeaders.Location = '/profile/admin/events?lang=' + pageLang;
+            return send(303);
+          }
           if (type !== 'application/x-www-form-urlencoded') return send(415);
           const form = new URLSearchParams(body);
           const fields = Object.fromEntries(['title', 'titleEn', 'url', 'recipients'].map(key => [key, (form.get(key) ?? '').trim()]));
@@ -153,20 +209,34 @@ export async function handleAccount(event, { store, deliver, materials, publishL
         if (method === 'GET') {
           await recordVisit(session.owner);
           if (isAdmin) {
-            const [directory, snapshot, items] = await Promise.all([
+            const [directory, snapshot, items, eventList] = await Promise.all([
               store.listUsers(event.queryStringParameters?.after),
               analytics().catch(() => { console.error('Analytics cache unavailable'); return {}; }),
-              materials.list(session.owner, pageLang),
+              materials.list(session.owner, pageLang), events?.list(session.owner, adminOwner),
             ]);
-            data = { ...directory, analytics: snapshot, items };
+            data = { ...directory, analytics: snapshot, items, events: eventList };
           } else {
-            data = { items: await materials.list(session.owner, pageLang) };
+            const [items, eventList] = await Promise.all([materials.list(session.owner, pageLang), events?.list(session.owner, adminOwner)]);
+            data = { items, events: eventList };
           }
         }
         const response = await page(200, pageLang, isAdmin ? 'users' : 'profile', data);
         if (response.statusCode === 200) response.headers['X-Account-Session'] = 'active';
         return response;
       }
+    }
+    if (read && token && path.startsWith('/profile/events/')) {
+      const [, , , id, assetId, extra] = path.split('/');
+      if (extra !== undefined || !uuid.test(id) || !(uuid.test(assetId) || /^[a-f0-9]{64}$/.test(assetId))) return page(404, pageLang, 'not-found');
+      const session = await store.session(token);
+      const item = session && await events.get(id);
+      if (!session || !canRead(item, session.owner, adminOwner)) return page(404, pageLang, 'not-found');
+      const asset = [item.video, ...item.files].find(file => file?.id === assetId);
+      const url = asset ? await sign(objectKey(id, asset), method) : item.links.find(link => linkId(link.url) === assetId)?.url;
+      if (!url) return page(404, pageLang, 'not-found');
+      responseHeaders.Location = url;
+      responseHeaders['Referrer-Policy'] = 'no-referrer';
+      return send(302);
     }
     if (method === 'GET' && token && path.startsWith('/profile/materials/')) {
       const id = path.slice('/profile/materials/'.length);

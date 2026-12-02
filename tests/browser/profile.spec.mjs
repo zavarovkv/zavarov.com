@@ -17,6 +17,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
   let confirmOffline = false;
   let libraryAvailable = true;
   let items = [{ id: 'webinar', title: 'Запись вебинара' }];
+  const events = new Map();
   let directoryOwner = false;
   let visitorCount = 42;
   let balanceAmount = 120.99;
@@ -51,6 +52,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         res.end('Home');
         return;
       }
+      if (url.pathname.startsWith('/fixture-upload/')) { for await (const _chunk of req) {} res.end(); return; }
       if (!url.pathname.startsWith('/profile')) {
         const asset = await fetch(new URL(url.pathname, baseURL));
         res.writeHead(asset.status, { 'Content-Type': asset.headers.get('content-type') ?? 'application/octet-stream' });
@@ -68,9 +70,10 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         registrations: { value: 1, day: reportDays(Date.now()).moscow },
         balance: { value: balanceAmount, currency: 'RUB', at: '2026-11-30T06:00:00Z' },
         expense: { value: 3.58, currency: 'RUB', day: '2026-11-29' },
-      }), publishLink: async link => {
-        items.push({ id: 'notes', title: link.title });
-      }, materials: { list: async () => {
+      }), events: {
+        list: async () => Array.from(events.values()), get: async id => events.get(id),
+        save: async item => { events.set(item.id, { ...item, revision: crypto.randomUUID() }); },
+      }, sign: async key => site + '/fixture-upload/' + encodeURIComponent(key), materials: { list: async () => {
         if (!libraryAvailable) throw new Error('Library offline');
         return items;
       } }, origin: site });
@@ -374,8 +377,8 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(counters.first().locator('.account-analytics-change')).toHaveCount(0);
     await expect(counters.nth(1).locator('.beauty-stat-delta')).toHaveCSS('font-size', '13px');
     await expect(counters.first().locator('dt')).toHaveCSS('font-size', '16px');
-    const materialAction = page.getByRole('link', { name: 'Add a link' });
-    const editor = page.getByRole('dialog', { name: 'Add a link' });
+    const materialAction = page.getByRole('link', { name: 'Add an event' });
+    const editor = page.getByRole('dialog', { name: 'Add an event' });
     const profileLocation = page.url();
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 800 });
@@ -395,20 +398,39 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     }
     await materialAction.click();
     await editor.getByLabel('Title', { exact: true }).fill('Workshop notes');
+    await editor.getByLabel('Type', { exact: true }).selectOption('consultation');
+    await editor.getByLabel('Files', { exact: true }).setInputFiles([
+      { name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('PDF') },
+      { name: 'slides.pdf', mimeType: 'application/pdf', buffer: Buffer.from('Slides') },
+    ]);
+    await editor.getByLabel('Recording', { exact: true }).setInputFiles({ name: 'recording.mp4', mimeType: 'video/mp4', buffer: Buffer.from('Video') });
     await page.getByLabel('Link URL').fill('https://example.org/notes');
-    await page.getByLabel('Share with').fill('invalid');
-    await page.getByRole('button', { name: 'Publish' }).click();
-    await expect(editor.getByRole('alert')).toHaveText('Check the recipients’ email addresses.');
+    await editor.getByRole('button', { name: 'Add another link' }).click();
+    await editor.getByLabel('Link URL').nth(1).fill('https://example.org/slides');
+    await page.getByLabel('Participant emails').fill('invalid');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(editor.getByRole('alert')).toHaveText('Check the participant email addresses.');
     await expect(page).toHaveURL(profileLocation);
     await expect(editor.getByLabel('Title', { exact: true })).toHaveValue('Workshop notes');
-    await page.getByLabel('Share with').fill('reader@example.org');
-    await page.getByRole('button', { name: 'Publish' }).click();
+    await page.getByLabel('Participant emails').fill('reader@example.org');
+    await page.getByRole('button', { name: 'Save' }).click();
     await expect(page).toHaveURL(site + '/profile?lang=en#materials');
     await expect(page.getByRole('link', { name: 'Workshop notes' })).toBeVisible();
+    const row = page.getByRole('row').filter({ hasText: 'Workshop notes' });
+    await row.getByText('Consultation').click();
+    const editing = page.getByRole('dialog', { name: 'Edit event' });
+    await expect(editing.getByLabel('Title', { exact: true })).toHaveValue('Workshop notes');
+    await expect(editing.getByLabel('notes.pdf')).toBeChecked();
+    await expect(editing.getByLabel('slides.pdf')).toBeChecked();
+    await expect(editing.getByLabel('recording.mp4')).toBeChecked();
+    await expect(editing.getByLabel('Link URL').nth(1)).toHaveValue('https://example.org/slides');
+    await editing.getByLabel('Participant emails').fill('reader@example.org\nnew@example.org');
+    await editing.getByRole('button', { name: 'Save' }).click();
+    await expect(row.getByRole('cell').last()).toHaveText('2');
     const direct = await context.newPage();
     await direct.route('**/*.js', route => route.abort());
     await direct.goto(site + '/profile/admin/links?lang=ru');
-    await expect(direct.getByRole('heading', { name: 'Добавить ссылку' })).toBeVisible();
+    await expect(direct.getByRole('heading', { name: 'Добавить событие' })).toBeVisible();
     await direct.getByRole('link', { name: 'К материалам' }).click();
     await expect(direct).toHaveURL(site + '/profile?lang=ru#materials');
     await direct.close();

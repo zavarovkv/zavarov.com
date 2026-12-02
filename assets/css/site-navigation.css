@@ -394,3 +394,23 @@ body:has(section.material-editor) > :is(header, footer) { display: none; }
 @media print {
   .profile-header form { display: none; }
 }
+
+.event-form { display: grid; gap: 1rem; }
+.event-form :is(label, .event-field) { display: grid; gap: .25rem; }
+.event-form :is(input:not([type="checkbox"]), select, textarea) { box-sizing: border-box; width: 100%; min-width: 0; margin: 0; font: inherit; }
+.event-form fieldset { display: grid; gap: .5rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.event-form legend { padding: 0; font-weight: var(--font-weight-bold); }
+.event-form small { margin: 0; color: var(--color-muted); }
+.event-form .event-existing { display: flex; align-items: baseline; gap: .4rem; overflow-wrap: anywhere; }
+.event-form .event-existing input { width: auto; }
+.event-form button { justify-self: start; }
+.event-link-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; align-items: end; gap: .5rem; }
+.event-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: .75rem; }
+.event-table tbody tr { cursor: pointer; }
+.event-table tbody tr:hover a { color: var(--color-accent); }
+.event-materials { margin-block-start: 2rem; }
+.event-materials video { display: block; width: 100%; margin-block: .75rem; }
+.event-materials .beauty-note + h2 { margin-block-start: .25rem; }
+@media (max-width: 36rem) {
+  .event-link-row { grid-template-columns: 1fr; padding-block-end: .75rem; }
+}

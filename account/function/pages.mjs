@@ -1,3 +1,4 @@
+import { eventCopy, eventEditor, eventMaterials, eventTable } from './event-pages.mjs';
 import { createHash } from 'node:crypto';
 import { reportDays } from './analytics.mjs';
 import { ga4Overview, ga4ReportDays } from './google-analytics.mjs';
@@ -162,7 +163,7 @@ function materialEditor(lang, { dialog = false, fields = {}, error }) {
     </form></div></${tag}>`;
 }
 
-export function accountPage(layouts, lang, view, { items = [], users = [], total = users.length, analytics = {}, after, continued, signedIn = false, fields = {}, error } = {}) {
+export function accountPage(layouts, lang, view, { items = [], events = [], item, users = [], total = users.length, analytics = {}, after, continued, signedIn = false, fields = {}, error } = {}) {
   if (view === 'not-found') return layouts.blog('404');
   const t = text[lang];
   const render = signedIn && layouts.profile ? layouts.profile : layouts.blog;
@@ -182,7 +183,8 @@ export function accountPage(layouts, lang, view, { items = [], users = [], total
     return article(view === 'expired' ? t.expired : t.unavailable, `<p><a href="${home}" data-request-login>${t.retry}</a></p>`);
   }
   if (view === 'unavailable') return article(t.unavailable, `<p><a href="">${t.reload}</a></p>`);
-  const addLinkPath = '/profile/admin/links?lang=' + lang;
+  if (view === 'open') return article(t.enter, `<p><a href="${lang === 'en' ? '/en/' : '/'}" data-request-login>${t.enter}</a></p>`);
+  if (view === 'event-editor') return render(item?.revision ? eventCopy(lang).edit : eventCopy(lang).add, eventEditor(lang, { item, error }));
   if (view === 'add-link') return render(t.addLink, materialEditor(lang, { fields, error }));
   const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}?lang=${lang}">${escape(title)}</a></li>`).join('');
   const list = links ? `<ul>${links}</ul>` : '';
@@ -191,11 +193,11 @@ export function accountPage(layouts, lang, view, { items = [], users = [], total
     const next = after ? `<p><a href="?lang=${lang}&amp;after=${encodeURIComponent(after)}">${t.next}</a></p>` : '';
     const content = `<section><h1 id="analytics">${t.analytics}</h1>${analyticsCounters(analytics, total, lang)}</section>
       <section><h1 id="users">${t.users}</h1>${first}${usersTable(users, lang)}${next}</section>
-      <section><h1 id="materials">${t.title}</h1>${list}<p><a href="${addLinkPath}" data-open-material-editor>${t.addLink}</a></p></section>${materialEditor(lang, { dialog: true })}`;
+      <section><h1 id="materials">${t.title}</h1>${eventTable(events, lang)}${list}</section>`;
     return render(t.users, reading(content));
   }
   if (view !== 'profile') throw new Error('Unknown account page');
   const heading = `<span class="materials-title-desktop">${t.title}</span><span class="materials-title-mobile">${t.mobileTitle}</span>`;
-  const intro = `<p${items.length ? '' : ' class="materials-empty"'}>${t.intro}</p>`;
-  return article(t.title, intro + list, heading);
+  const intro = `<p${items.length || events.length ? '' : ' class="materials-empty"'}>${t.intro}</p>`;
+  return article(t.title, intro + eventMaterials(events, lang) + list, heading);
 }

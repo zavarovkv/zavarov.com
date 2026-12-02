@@ -538,3 +538,76 @@ test('migrating legacy registrations preserves known dates, unknown dates and th
     assert.equal(after.total, directory.total);
     assert.equal(after.users.find(user => user.email === email).registeredOn, '');
   });
+
+test('event grants, invitations, retries and edited attachments share one authoritative audience',
+  { skip: !endpoint }, async () => {
+    const { blankEvent, eventStore } = await import('../account/function/events.mjs');
+    const { deliverEventNotices } = await import('../account/function/event-notices.mjs');
+    const events = eventStore(call);
+    const store = accountStore(call);
+    const id = crypto.randomUUID();
+    const [alice, bob, cara] = ['a', 'b', 'c'].map(name => name + id + '@example.org');
+    const admin = accountId('admin' + id + '@example.org');
+    const mail = [];
+    let offline = true;
+    const dispatch = rev => deliverEventNotices(call, events.get, async ({ item, recipient }) => {
+      await store.registerInvitee(recipient);
+      if (offline && recipient === bob) throw new Error('Temporary outage');
+      mail.push([item.title, recipient]);
+    }, rev);
+    const asset = name => ({ name, size: 12, id: crypto.randomUUID() });
+    const input = { ...blankEvent(), title: 'Workshop', recipients: [alice, bob], video: asset('recording.mp4'),
+      files: [asset('slides.pdf'), asset('brief.pdf')], links: [{ title: 'Notes', url: 'https://example.org/notes' }] };
+    const verify = async (path, size, video) => path.startsWith('events/' + input.id + '/') && size === 12 && video === path.endsWith('mp4');
+    const save = item => events.save(item, admin, verify, 'ru', dispatch);
+    const linkBeforeInvite = await store.issue(alice, 'ru', crypto.randomUUID());
+    assert.equal(await save(input), undefined);
+    const initial = await events.get(input.id);
+    assert.deepEqual(mail, [['Workshop', alice]]);
+    assert.equal((await events.list(accountId(alice), admin))[0].id, input.id);
+    assert.deepEqual(await events.list(accountId(cara), admin), []);
+    const registered = (await store.listUsers()).users.filter(user => [alice,bob].includes(user.email));
+    assert.equal(registered.length, 2);
+    assert.ok(registered.every(user => user.registeredOn && !user.lastVisitedOn));
+    assert.ok(await store.redeem(linkBeforeInvite));
+    offline = false;
+    await dispatch(initial.revision);
+    await save(input);
+    assert.deepEqual(mail.map(pair => pair[1]), [alice,bob]);
+    const edit = { ...input, revision: initial.revision, title: 'Workshop II', recipients: [bob,cara], files: input.files.slice(1) };
+    assert.equal(await save(edit), undefined);
+    assert.deepEqual(mail.at(-1), ['Workshop II', cara]);
+    assert.equal(mail.length, 3);
+    assert.equal(await save({ ...input, title: 'Stale!' }), 'conflict');
+    assert.deepEqual(await events.list(accountId(alice), admin), []);
+    const latest = await events.get(input.id);
+    const url = '/profile/events/' + input.id + '/';
+    const open = (email, part) => invoke({ events, adminOwner: admin, store: { session: async () => ({ owner: accountId(email), lang: 'ru' }) },
+      sign: async key => 'https://storage.example/' + key }, 'GET', url + part, { cookies: ['__Host-zavarov-session=' + token] });
+    assert.equal((await open(alice, input.video.id)).statusCode, 404);
+    assert.equal((await open(bob, input.files[0].id)).statusCode, 404);
+    assert.equal((await open(cara, latest.video.id)).statusCode, 302);
+    assert.equal(await save({ ...edit, revision: latest.revision, type: 'consultation' }), undefined);
+    assert.equal(mail.length, 3);
+  });
+
+test('only the owner can issue an upload URL and sign-in is required to open an event', async () => {
+  const { blankEvent } = await import('../account/function/events.mjs');
+  const item = blankEvent();
+  const path = '/profile/admin/events/upload';
+  const cookies = ['__Host-zavarov-session=' + token];
+  let owner = 'reader';
+  const deps = { adminOwner: 'admin', store: { session: async () => ({ owner, lang: 'en' }) },
+    sign: async (key, method) => { assert.equal(method, 'PUT'); assert.ok(key.startsWith('events/' + item.id + '/')); return 'https://storage.example/upload'; } };
+  const upload = (values, headers = {}) => invoke(deps, 'POST', path, { cookies,
+    headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ eventId: item.id, name: 'notes.pdf', size: 42, ...values }) });
+  assert.equal((await upload({})).statusCode, 404);
+  assert.equal((await invoke(deps, 'GET', '/profile/admin/events', { cookies })).statusCode, 404);
+  owner = 'admin';
+  assert.equal((await upload({}, { origin: 'https://other.example' })).statusCode, 403);
+  for (const bad of [{ eventId: '../other' }, { name: '../notes.pdf' }, { size: 5000000001 }]) assert.equal((await upload(bad)).statusCode, 422);
+  assert.equal((await upload({})).statusCode, 200);
+  const target = '/profile/open?lang=en&event=' + item.id;
+  assert.match((await invoke(deps, 'GET', target)).body, /data-request-login/);
+  assert.equal((await invoke(deps, 'GET', target, { cookies })).headers.Location, '/profile?lang=en#event-' + item.id);
+});
