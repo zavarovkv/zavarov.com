@@ -374,13 +374,44 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(counters.first().locator('.account-analytics-change')).toHaveCount(0);
     await expect(counters.nth(1).locator('.beauty-stat-delta')).toHaveCSS('font-size', '13px');
     await expect(counters.first().locator('dt')).toHaveCSS('font-size', '16px');
-    await page.getByRole('link', { name: 'Add a link' }).click();
-    await page.getByLabel('Title', { exact: true }).fill('Workshop notes');
+    const materialAction = page.getByRole('link', { name: 'Add a link' });
+    const editor = page.getByRole('dialog', { name: 'Add a link' });
+    const profileLocation = page.url();
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await materialAction.click();
+      await expect(editor).toBeVisible();
+      await expect(page).toHaveURL(profileLocation);
+      const bounds = await editor.boundingBox();
+      expect(bounds.x).toBeCloseTo(0, 0);
+      expect(bounds.y).toBeCloseTo(0, 0);
+      expect(bounds.width).toBeCloseTo(width, 0);
+      expect(bounds.height).toBeCloseTo(800, 0);
+      await expect(editor.getByLabel('Title', { exact: true })).toBeFocused();
+      if (width === 390) await editor.getByRole('button', { name: 'Close' }).click();
+      else await page.keyboard.press('Escape');
+      await expect(editor).toBeHidden();
+      await expect(materialAction).toBeFocused();
+    }
+    await materialAction.click();
+    await editor.getByLabel('Title', { exact: true }).fill('Workshop notes');
     await page.getByLabel('Link URL').fill('https://example.org/notes');
+    await page.getByLabel('Share with').fill('invalid');
+    await page.getByRole('button', { name: 'Publish' }).click();
+    await expect(editor.getByRole('alert')).toHaveText('Check the recipients’ email addresses.');
+    await expect(page).toHaveURL(profileLocation);
+    await expect(editor.getByLabel('Title', { exact: true })).toHaveValue('Workshop notes');
     await page.getByLabel('Share with').fill('reader@example.org');
     await page.getByRole('button', { name: 'Publish' }).click();
     await expect(page).toHaveURL(site + '/profile?lang=en#materials');
     await expect(page.getByRole('link', { name: 'Workshop notes' })).toBeVisible();
+    const direct = await context.newPage();
+    await direct.route('**/*.js', route => route.abort());
+    await direct.goto(site + '/profile/admin/links?lang=ru');
+    await expect(direct.getByRole('heading', { name: 'Добавить ссылку' })).toBeVisible();
+    await direct.getByRole('link', { name: 'К материалам' }).click();
+    await expect(direct).toHaveURL(site + '/profile?lang=ru#materials');
+    await direct.close();
     directoryOwner = false;
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.addInitScript(() => {

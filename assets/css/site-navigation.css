@@ -129,7 +129,8 @@
   box-shadow: 0 .25rem 1.25rem rgb(0 0 0 / 12%);
 }
 html:has(.account-dialog[open]) { overflow: hidden; }
-.account-dialog h2 {
+.account-dialog h2,
+.material-editor h1 {
   margin: 0;
   color: var(--heading-color);
   font: var(--font-weight-title) 26px/1.3 var(--font-title);
@@ -137,6 +138,11 @@ html:has(.account-dialog[open]) { overflow: hidden; }
 }
 .account-dialog-body { padding: 20px 1rem; }
 .account-dialog .account-form-heading { display: none; }
+
+.material-editor .search-close { box-sizing: border-box; }
+.material-editor-form { margin: 0; padding: 20px; }
+.material-editor-form small { display: block; margin-block-end: var(--content-detail-gap); }
+body:has(section.material-editor) > :is(header, footer) { display: none; }
 
 .account-form-heading {
   display: block;

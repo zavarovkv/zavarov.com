@@ -196,6 +196,8 @@ entire webinar. The profile lists only items granted to the signed-in address.
 Granting access works before someone's first sign-in and sends no email.
 
 To share an external link, open **Materials → Add a link** in the administrator’s profile.
+The editor opens full-screen over the current profile URL. Escape or the close button
+returns to Materials. The original form URL also works as a standalone page without JavaScript.
 Enter its title, HTTPS address, optional English title and recipients’ emails. The administrator
 and those recipients see it in their materials. The link lives in the same YDB catalog as files.
 Opening it checks the current grant and redirects to the external service, whose own sharing

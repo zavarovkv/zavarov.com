@@ -11,7 +11,7 @@ const text = {
     title: 'Материалы',
     addLink: 'Добавить ссылку', linkTitle: 'Название', titleEn: 'Название на английском (необязательно)',
     linkUrl: 'Адрес ссылки', recipients: 'Кому открыть доступ', emailHint: 'Один или несколько адресов почты, по одному в строке.',
-    publish: 'Опубликовать', back: 'К материалам',
+    publish: 'Опубликовать', back: 'К материалам', close: 'Закрыть',
     linkErrors: { url: 'Укажите полный адрес ссылки с https:// без логина и пароля.',
       title: 'Введите название длиной до 240 символов.', titleEn: 'Сократите английское название до 240 символов.',
       recipients: 'Проверьте адреса почты получателей.', save: 'Не удалось завершить публикацию. Повторите отправку.' },
@@ -32,7 +32,7 @@ const text = {
     title: 'Materials',
     addLink: 'Add a link', linkTitle: 'Title', titleEn: 'English title (optional)',
     linkUrl: 'Link URL', recipients: 'Share with', emailHint: 'Enter one or more email addresses, one per line.',
-    publish: 'Publish', back: 'Back to materials',
+    publish: 'Publish', back: 'Back to materials', close: 'Close',
     linkErrors: { url: 'Enter a full HTTPS URL without a username or password.',
       title: 'Enter a title of up to 240 characters.', titleEn: 'Shorten the English title to 240 characters.',
       recipients: 'Check the recipients’ email addresses.', save: 'Publication could not finish. Please submit again.' },
@@ -131,6 +131,37 @@ export function enterPage(lang, token) {
 
 export const unavailableMessage = lang => text[lang].unavailable;
 
+export const linkIssueMessage = (lang, issue) => text[lang].linkErrors[issue];
+
+function materialEditor(lang, { dialog = false, fields = {}, error }) {
+  const t = text[lang];
+  const tag = dialog ? 'dialog' : 'section';
+  const heading = dialog ? 'h2' : 'h1';
+  const back = '/profile?lang=' + lang + '#materials';
+  const invalid = field => error === field ? ' aria-invalid="true" aria-describedby="link-error"' : '';
+  const closeIcon = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m3.5 3.5 17 17m0-17-17 17"/></svg>';
+  const close = dialog
+    ? `<button class="search-close" type="button" aria-label="${t.close}">${closeIcon}</button>`
+    : `<a class="search-close" href="${back}" aria-label="${t.back}">${closeIcon}</a>`;
+  return `<${tag} id="material-editor" class="search-dialog account-dialog material-editor" aria-labelledby="material-editor-title">
+    <div class="search-panel">
+    <div class="search-form"><${heading} id="material-editor-title" class="no-anchor">${t.addLink}</${heading}>${close}</div>
+    <form class="material-editor-form" action="/profile/admin/links?lang=${lang}" method="post" data-save-error="${t.linkErrors.save}">
+      <p id="link-error" role="alert"${error ? '' : ' hidden'}>${error ? t.linkErrors[error] : ''}</p>
+      <label for="link-title">${t.linkTitle}</label>
+      <input id="link-title" name="title" maxlength="240" required value="${escape(fields.title ?? '')}"${invalid('title')}>
+      <label for="link-url">${t.linkUrl}</label>
+      <input id="link-url" type="url" name="url" maxlength="4096" placeholder="https://" required value="${escape(fields.url ?? '')}"${invalid('url')}>
+      <label for="link-title-en">${t.titleEn}</label>
+      <input id="link-title-en" name="titleEn" lang="en" maxlength="240" value="${escape(fields.titleEn ?? '')}"${invalid('titleEn')}>
+      <label for="link-recipients">${t.recipients}</label>
+      <small id="recipient-hint">${t.emailHint}</small>
+      <textarea id="link-recipients" name="recipients" rows="3" required spellcheck="false" autocapitalize="none"
+        aria-describedby="recipient-hint${error === 'recipients' ? ' link-error' : ''}"${error === 'recipients' ? ' aria-invalid="true"' : ''}>${escape(fields.recipients ?? '')}</textarea>
+      <button type="submit">${t.publish}</button>
+    </form></div></${tag}>`;
+}
+
 export function accountPage(layouts, lang, view, { items = [], users = [], total = users.length, analytics = {}, after, continued, signedIn = false, fields = {}, error } = {}) {
   if (view === 'not-found') return layouts.blog('404');
   const t = text[lang];
@@ -152,22 +183,7 @@ export function accountPage(layouts, lang, view, { items = [], users = [], total
   }
   if (view === 'unavailable') return article(t.unavailable, `<p><a href="">${t.reload}</a></p>`);
   const addLinkPath = '/profile/admin/links?lang=' + lang;
-  if (view === 'add-link') {
-    const invalid = field => error === field ? ' aria-invalid="true" aria-describedby="link-error"' : '';
-    const message = error ? `<p id="link-error" role="alert">${t.linkErrors[error]}</p>` : '';
-    return article(t.addLink, `<form action="${addLinkPath}" method="post">
-      ${message}<label for="link-title">${t.linkTitle}</label>
-      <input id="link-title" name="title" maxlength="240" required value="${escape(fields.title ?? '')}"${invalid('title')}>
-      <label for="link-url">${t.linkUrl}</label>
-      <input id="link-url" type="url" name="url" maxlength="4096" placeholder="https://" required value="${escape(fields.url ?? '')}"${invalid('url')}>
-      <label for="link-title-en">${t.titleEn}</label>
-      <input id="link-title-en" name="titleEn" lang="en" maxlength="240" value="${escape(fields.titleEn ?? '')}"${invalid('titleEn')}>
-      <label for="link-recipients">${t.recipients}</label>
-      <small id="recipient-hint">${t.emailHint}</small>
-      <textarea id="link-recipients" name="recipients" rows="3" required spellcheck="false" autocapitalize="none"
-        aria-describedby="recipient-hint${error === 'recipients' ? ' link-error' : ''}"${error === 'recipients' ? ' aria-invalid="true"' : ''}>${escape(fields.recipients ?? '')}</textarea>
-      <button>${t.publish}</button></form><p><a href="/profile?lang=${lang}#materials">${t.back}</a></p>`);
-  }
+  if (view === 'add-link') return render(t.addLink, materialEditor(lang, { fields, error }));
   const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}?lang=${lang}">${escape(title)}</a></li>`).join('');
   const list = links ? `<ul>${links}</ul>` : '';
   if (view === 'users') {
@@ -175,7 +191,7 @@ export function accountPage(layouts, lang, view, { items = [], users = [], total
     const next = after ? `<p><a href="?lang=${lang}&amp;after=${encodeURIComponent(after)}">${t.next}</a></p>` : '';
     const content = `<section><h1 id="analytics">${t.analytics}</h1>${analyticsCounters(analytics, total, lang)}</section>
       <section><h1 id="users">${t.users}</h1>${first}${usersTable(users, lang)}${next}</section>
-      <section><h1 id="materials">${t.title}</h1>${list}<p><a href="${addLinkPath}">${t.addLink}</a></p></section>`;
+      <section><h1 id="materials">${t.title}</h1>${list}<p><a href="${addLinkPath}" data-open-material-editor>${t.addLink}</a></p></section>${materialEditor(lang, { dialog: true })}`;
     return render(t.users, reading(content));
   }
   if (view !== 'profile') throw new Error('Unknown account page');

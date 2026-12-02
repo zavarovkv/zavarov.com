@@ -1,4 +1,4 @@
-import { accountPage, enterPage, enterScriptSource, unavailableMessage } from './pages.mjs';
+import { accountPage, enterPage, enterScriptSource, linkIssueMessage, unavailableMessage } from './pages.mjs';
 import { PostboxRejection } from './mail.mjs';
 import { normalizeEmail } from './identity.mjs';
 import { materialIdPattern } from './materials.mjs';
@@ -135,15 +135,19 @@ export async function handleAccount(event, { store, deliver, materials, publishL
           if (type !== 'application/x-www-form-urlencoded') return send(415);
           const form = new URLSearchParams(body);
           const fields = Object.fromEntries(['title', 'titleEn', 'url', 'recipients'].map(key => [key, (form.get(key) ?? '').trim()]));
+          const json = headers.get('accept') === 'application/json';
+          const issue = (status, error) => json
+            ? send(status, JSON.stringify({ error, message: linkIssueMessage(pageLang, error) }), 'application/json')
+            : page(status, pageLang, 'add-link', { fields, error });
           const link = readLinkForm(fields);
-          if (link.error) return page(422, pageLang, 'add-link', { fields, error: link.error });
+          if (link.error) return issue(422, link.error);
           try { await publishLink(link, session.owner); }
           catch {
             console.error('Material link publication did not finish');
-            return page(503, pageLang, 'add-link', { fields, error: 'save' });
+            return issue(503, 'save');
           }
           responseHeaders.Location = '/profile?lang=' + pageLang + '#materials';
-          return send(303);
+          return send(json ? 204 : 303);
         }
         let data;
         if (method === 'GET') {

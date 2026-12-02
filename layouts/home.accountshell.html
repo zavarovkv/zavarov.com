@@ -15,6 +15,9 @@
 {{ define "main" }}
   <template id="account-content"></template>
   <template id="account-not-found">{{ partial "not-found.html" . }}</template>
+  {{- with resources.Get "js/material-editor.js" | minify | fingerprint "sha256" }}
+  <script defer src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>
+  {{- end }}
 {{ end }}
 {{ define "footer" }}
   {{- $translations := slice -}}
