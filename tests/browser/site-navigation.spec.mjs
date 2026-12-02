@@ -1,8 +1,8 @@
 import { test, expect } from './site-test.mjs';
 
-for (const [home, label, width, colorScheme] of [['/', 'Рандом', 1280, 'light'], ['/en/', 'Random', 320, 'dark']]) {
-  test(`the random link beside the archive opens a listed article at ${home}`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 800 });
+for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/', 'Random', 'dark']]) {
+  test(`the random article link follows the archive on desktop and mobile at ${home}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.emulateMedia({ colorScheme });
     await page.goto(home + 'blog/');
     const listed = await page.locator('.posts-columns .blog-posts a').evaluateAll(links => links.map(link => link.pathname));
@@ -16,6 +16,13 @@ for (const [home, label, width, colorScheme] of [['/', 'Рандом', 1280, 'li
     const right = await random.boundingBox();
     expect(right.y).toBeCloseTo(left.y, 0);
     expect(right.x).toBeGreaterThan(left.x + left.width);
+    for (const width of [768, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      const top = await archive.boundingBox();
+      const bottom = await random.boundingBox();
+      expect(bottom.x).toBeCloseTo(top.x, 0);
+      expect(bottom.y - (top.y + top.height)).toBeCloseTo(8, 0);
+    }
     const choices = await random.evaluate(link => JSON.parse(link.dataset.randomArticles));
     expect(new Set(choices)).toEqual(new Set(listed));
     const first = await random.getAttribute('href');
