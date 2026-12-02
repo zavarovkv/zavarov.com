@@ -13,7 +13,7 @@ description = "Константин Заваров — блог о продук�
 Если хотите обсудить партнерство, познакомиться или выпить кофе — [пишите](https://telegram.me/zavarov).
 
 {{< columns ratio="3:2" >}}
-{{< featured-posts archive="/blog/" archiveLabel="Все статьи" >}}
+{{< featured-posts archive="/blog/" archiveLabel="Все статьи" randomLabel="Рандом" >}}
 
 {{< column >}}
 

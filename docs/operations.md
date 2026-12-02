@@ -67,6 +67,7 @@ customization, hosting and language details.
 ### Featured homepage articles
 
 Both manually maintained homepage files use the theme's `featured-posts` shortcode.
+The `randomLabel` option adds “Рандом” or “Random” beside the archive link. Its choices come from the full public article list in that language.
 Their `columns ratio="3:2"` gives articles 60% and projects 40% of the desktop
 column space; mobile keeps the source order in a single column.
 The shared `params.featuredPosts` list in `config.toml` selects the articles and their

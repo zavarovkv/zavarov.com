@@ -1,5 +1,42 @@
 import { test, expect } from './site-test.mjs';
 
+for (const [home, label, width, colorScheme] of [['/', 'Рандом', 1280, 'light'], ['/en/', 'Random', 320, 'dark']]) {
+  test(`the random link beside the archive opens a listed article at ${home}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ colorScheme });
+    await page.goto(home + 'blog/');
+    const listed = await page.locator('.posts-columns .blog-posts a').evaluateAll(links => links.map(link => link.pathname));
+    await page.goto(home);
+    await page.evaluate(() => document.fonts.ready);
+    const actions = page.locator('.featured-posts .post-list-actions');
+    const archive = actions.locator('a').first();
+    const random = actions.getByRole('link', { name: label, exact: true });
+    await expect(archive).toHaveAttribute('href', home + 'blog/');
+    const left = await archive.boundingBox();
+    const right = await random.boundingBox();
+    expect(right.y).toBeCloseTo(left.y, 0);
+    expect(right.x).toBeGreaterThan(left.x + left.width);
+    const choices = await random.evaluate(link => JSON.parse(link.dataset.randomArticles));
+    expect(new Set(choices)).toEqual(new Set(listed));
+    const first = await random.getAttribute('href');
+    // Exercise native new-tab navigation without relying on host-specific shortcuts.
+    await random.evaluate(link => { link.target = '_blank'; });
+    const popup = page.waitForEvent('popup');
+    await random.click();
+    const tab = await popup;
+    await expect(tab).toHaveURL(new URL(first, page.url()).href);
+    await tab.close();
+    await expect(random).not.toHaveAttribute('href', first);
+    await random.evaluate(link => link.removeAttribute('target'));
+    const destination = await random.getAttribute('href');
+    expect(choices).toContain(destination);
+    await random.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new URL(destination, page.url()).href);
+    await expect(page.locator('main h1')).toBeVisible();
+  });
+}
+
 async function gapBetween(left, right) {
   const a = await left.boundingBox();
   const b = await right.boundingBox();
