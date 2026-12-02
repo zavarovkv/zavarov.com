@@ -479,20 +479,25 @@ body:has(section.material-editor) > :is(header, footer) { display: none; }
 .event-link-row label { display: grid; gap: .3rem; font-size: 1rem; }
 .event-link-row input { font-size: 1.125rem; }
 .event-actions {
-  display: flex; align-items: center; flex-wrap: wrap; gap: .6rem 1rem;
+  display: flow-root;
   margin-inline-start: calc(var(--event-label-width) + var(--event-column-gap));
 }
-.event-actions .event-error { flex-basis: 100%; }
-.event-delete { margin-inline-start: calc(var(--event-label-width) + var(--event-column-gap)); }
-.event-delete summary { width: fit-content; min-height: 44px; align-content: center; color: var(--beauty-danger); cursor: pointer; }
-.event-delete p { margin: .25rem 0 .75rem; }
+.event-actions .event-error { margin: 0 0 .6rem; }
+.event-delete { margin: 0; padding: 0; border: 0; }
+.event-delete summary.event-text-action {
+  display: flex; margin-inline-start: auto; min-inline-size: 44px; justify-content: end;
+}
+.event-delete summary::-webkit-details-marker { display: none; }
+.event-delete p { clear: both; margin: .75rem 0; }
 .event-delete-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
 .event-delete-buttons button[type=submit] {
   min-height: 44px; padding: .5rem 1rem; border: 1px solid currentColor; border-radius: 0;
   background: transparent; color: var(--beauty-danger); font: inherit; cursor: pointer;
 }
-.event-actions [role=status] { flex: 1 1 10rem; margin: 0; }
-.event-actions button[type=submit] {
+.event-actions [role=status] { clear: both; margin: 0; }
+.event-actions [role=status]:not(:empty) { padding-block-start: .6rem; }
+.event-actions > button[type=submit] {
+  float: inline-start;
   width: auto; min-height: 44px; padding: .55rem 1.25rem; margin: 0; border: 1px solid transparent;
   border-radius: 0; background: var(--heading-color); box-shadow: none; color: var(--background-color);
   font: var(--font-weight-bold) 1.125rem/1.4 var(--font-main); cursor: pointer;
@@ -500,13 +505,13 @@ body:has(section.material-editor) > :is(header, footer) { display: none; }
 .event-form button:disabled, .event-picker:has(:disabled) { opacity: .6; cursor: default; }
 @media (hover: hover) {
   .event-form .event-text-action:hover, .event-form .event-remove:hover { color: var(--color-accent); }
-  .event-actions button[type=submit]:enabled:hover { background: var(--color-primary); }
+  .event-actions > button[type=submit]:enabled:hover { background: var(--color-primary); }
 }
 @media (max-width: 40rem) {
   .event-form { gap: 1.25rem; padding-block-start: .75rem; }
   .event-field { grid-template-columns: minmax(0, 1fr); gap: .15rem; }
   .event-field > .event-label { padding-block-start: 0; }
-  .event-actions, .event-delete { margin-inline-start: 0; }
+  .event-actions { margin-inline-start: 0; }
   .event-link-row { grid-template-columns: minmax(0, 1fr) 44px; }
   .event-link-row label { grid-column: 1; }
   .event-link-row .event-remove { grid-column: 2; grid-row: 1; }

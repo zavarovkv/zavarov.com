@@ -202,7 +202,7 @@ video, multiple files and multiple named HTTPS links. Files go from the browser 
 to the private materials bucket under an event-specific key. Single uploads are limited
 to 5 GB each. Removing an attachment unlists it; the private object remains in storage.
 The Events table shows the original creation date in Moscow time, newest first. In the editor,
-confirm **Delete event** to remove the event from all accounts and revoke access through the
+choose **Delete** and confirm to remove the event from all accounts and revoke access through the
 cabinet, including outstanding invitations. Private objects remain in storage.
 Operators can review unreferenced uploads in the bucket. Previously issued signed read
 URLs remain valid until expiry. Existing individual materials and their URLs keep working.

@@ -6,7 +6,7 @@ const copy = {
   ru: {
     add: 'Добавить событие', edit: 'Редактировать событие', events: 'События', type: 'Тип', title: 'Название', untitled: 'Без названия',
     seminar: 'Семинар', consultation: 'Консультация', participants: 'Участники', recipients: 'Почта участников',
-    added: 'Добавлено', deleteEvent: 'Удалить событие', confirmDelete: 'Подтвердить удаление', cancel: 'Отмена',
+    added: 'Добавлено', deleteEvent: 'Удалить', confirmDelete: 'Подтвердить удаление', cancel: 'Отмена',
     deleteHint: 'Участники потеряют доступ к этому событию и его материалам в кабинете.',
     deleteFailed: 'Не удалось завершить удаление', retryDelete: 'Повторить удаление',
     hint: 'По одному адресу в строке. При первом добавлении участник получит письмо со ссылкой в кабинет.',
@@ -26,7 +26,7 @@ const copy = {
   en: {
     add: 'Add an event', edit: 'Edit event', events: 'Events', type: 'Type', title: 'Title', untitled: 'Untitled',
     seminar: 'Seminar', consultation: 'Consultation', participants: 'Participants', recipients: 'Participant emails',
-    added: 'Added', deleteEvent: 'Delete event', confirmDelete: 'Confirm deletion', cancel: 'Cancel',
+    added: 'Added', deleteEvent: 'Delete', confirmDelete: 'Confirm deletion', cancel: 'Cancel',
     deleteHint: 'Participants will lose access to this event and its materials in their accounts.',
     deleteFailed: 'Deletion could not be completed', retryDelete: 'Retry deletion',
     hint: 'One address per line. Each participant gets an email the first time you add them to this event.',
@@ -124,9 +124,11 @@ export function eventEditor(lang, { item = blankEvent(), error = '', linkIndex, 
       ${row('recipients', t.recipients, `<textarea id="event-recipients" name="recipients" rows="3" spellcheck="false" autocapitalize="none" aria-describedby="event-email-hint event-error-recipients"${invalid('recipients')}>${escape(item.recipients.join('\n'))}</textarea>
         <small id="event-email-hint">${t.hint}</small>`, 'event-recipients')}
       <template data-file-row><li><span></span>${remove()}</li></template>
-      <div class="event-actions">${feedback('form')}<button type="submit">${t.save}</button><span role="status" aria-live="polite"></span></div>
-      ${item.revision ? `<details class="event-delete"><summary>${t.deleteEvent}</summary>
-        <p>${t.deleteHint}</p><div class="event-delete-buttons"><button type="submit" form="event-delete-form">${t.confirmDelete}</button>
-        <button type="button" class="event-text-action" data-cancel-delete hidden>${t.cancel}</button></div></details>` : ''}
+      <div class="event-actions">${feedback('form')}<button type="submit">${t.save}</button>
+        ${item.revision ? `<details class="event-delete"><summary class="event-text-action">${t.deleteEvent}</summary>
+          <p>${t.deleteHint}</p><div class="event-delete-buttons"><button type="submit" form="event-delete-form">${t.confirmDelete}</button>
+          <button type="button" class="event-text-action" data-cancel-delete hidden>${t.cancel}</button></div></details>` : ''}
+        <span role="status" aria-live="polite"></span>
+      </div>
     </form>${item.revision ? eventDeleteForm(lang, item) : ''}</div></${tag}>`;
 }

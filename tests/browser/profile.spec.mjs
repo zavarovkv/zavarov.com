@@ -479,8 +479,22 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(editing.getByLabel('Title', { exact: true })).toHaveValue(eventTitle);
     await editing.getByLabel('Title', { exact: true }).fill(updatedTitle);
     await expect(editing.getByRole('radio', { name: 'Consultation' })).toBeChecked();
-    const deleteAction = editing.getByText('Delete event', { exact: true });
-    await deleteAction.click();
+    const deleteAction = editing.getByText('Delete', { exact: true });
+    for (const width of [1280, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await deleteAction.scrollIntoViewIfNeeded();
+      const [save, remove, actions] = await Promise.all([
+        editing.getByRole('button', { name: 'Save' }).boundingBox(),
+        deleteAction.boundingBox(),
+        editing.locator('.event-actions').boundingBox(),
+      ]);
+      expect(remove.x).toBeGreaterThan(save.x + save.width);
+      expect(remove.x + remove.width).toBeCloseTo(actions.x + actions.width, 0);
+      expect(Math.abs(remove.y + remove.height / 2 - save.y - save.height / 2)).toBeLessThan(1);
+      expect(remove.height).toBeGreaterThanOrEqual(44);
+    }
+    await deleteAction.focus();
+    await page.keyboard.press('Enter');
     await editing.getByRole('button', { name: 'Cancel' }).click();
     await expect(deleteAction).toBeFocused();
     await expect(editing.getByRole('button', { name: 'Confirm deletion' })).toBeHidden();
@@ -551,7 +565,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.getByRole('link', { name: updatedTitle }).click();
     const edit = page.getByRole('dialog', { name: 'Редактировать событие' });
     await edit.getByLabel('Название', { exact: true }).fill('');
-    await edit.getByText('Удалить событие', { exact: true }).click();
+    await edit.getByText('Удалить', { exact: true }).click();
     await edit.getByRole('button', { name: 'Подтвердить удаление' }).click();
     await expect(page).toHaveURL(site + '/profile?lang=ru#events');
     await expect(page.getByRole('heading', { name: 'События' })).toBeVisible();
