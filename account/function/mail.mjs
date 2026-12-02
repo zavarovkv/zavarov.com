@@ -19,24 +19,28 @@ export class PostboxRejection extends Error {}
 
 export async function sendLoginLink({ iamToken, recipient, loginURL, language }) {
   const { subject, action, expiry, notice } = copy[language] ?? copy.ru;
-  const href = loginURL.href.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
-  const html = `<div style="font-family:Arial,Helvetica,sans-serif">
-<p style="margin:0 0 12px"><a href="${href}" style="color:#005ea3;font-size:18px;line-height:24px;font-weight:700;text-decoration:underline">${action}</a></p>
-<p style="margin:0;color:#727272;font-size:13px;line-height:17px">${expiry}<br>${notice}</p>
-</div>`;
-  return sendMessage(iamToken, recipient, subject, `${action}: ${loginURL.href}\n\n${expiry}\n${notice}`, html);
+  return sendAccountEmail({ iamToken, recipient, subject, action, href: loginURL.href, notes: [expiry, notice] });
 }
 
 export async function sendEventNotice({ iamToken, recipient, item, language, token }) {
   const en = language === 'en';
-  const materials = (en ? copy.en : copy.ru).eventMaterials[item.type];
+  const { eventMaterials, action, expiry } = en ? copy.en : copy.ru;
+  const materials = eventMaterials[item.type];
   const subject = en ? `Your ${materials} are available` : `Открыты ${materials}`;
   const message = en ? `You can now view your ${materials} in your account.` : `В вашем кабинете доступны ${materials}.`;
-  const action = en ? 'Open your account' : 'Открыть кабинет';
   const href = 'https://zavarov.com/profile/open?' + new URLSearchParams({ lang: en ? 'en' : 'ru', event: item.id, t: token });
-  const expiry = (en ? copy.en : copy.ru).expiry;
-  return sendMessage(iamToken, recipient, subject, message + '\n\n' + action + ': ' + href + '\n\n' + expiry,
-    `<div style="font:16px/1.5 Arial,sans-serif"><p>${message}</p><a style="color:#005ea3;font-weight:bold" href="${href.replaceAll('&','&amp;')}">${action}</a><p>${expiry}</p></div>`);
+  return sendAccountEmail({ iamToken, recipient, subject, action, href, intro: message, notes: [expiry] });
+}
+
+function sendAccountEmail({ iamToken, recipient, subject, action, href, intro, notes }) {
+  const url = href.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif">
+${intro ? `<p style="margin:0 0 12px">${intro}</p>` : ''}
+<p style="margin:0 0 12px"><a href="${url}" style="color:#005ea3;font-size:18px;line-height:24px;font-weight:700;text-decoration:underline">${action}</a></p>
+<p style="margin:0;color:#727272;font-size:13px;line-height:17px">${notes.join('<br>')}</p>
+</div>`;
+  const text = [intro, action + ': ' + href, notes.join('\n')].filter(Boolean).join('\n\n');
+  return sendMessage(iamToken, recipient, subject, text, html);
 }
 
 async function sendMessage(iamToken, recipient, subject, text, html) {

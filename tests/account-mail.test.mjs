@@ -50,5 +50,12 @@ test('invitations identify the event by its localized type and link to that even
     const href = 'https://zavarov.com/profile/open?lang=' + language + '&event=' + item.id + '&t=' + token;
     assert.ok(Body.Text.Data.includes(href));
     assert.ok(Body.Html.Data.includes(href.replaceAll('&', '&amp;')));
+    const action = language === 'ru' ? 'Войти в кабинет' : 'Sign in to your account';
+    assert.ok(Body.Text.Data.includes(action + ': ' + href));
+    assert.doesNotMatch(Subject.Data + '\n' + Body.Text.Data.replace(href, ''), /событи|\bevent\b/i);
+    await sendLoginLink({ iamToken: 'test', recipient: 'reader@example.org', loginURL: new URL(href), language });
+    const login = JSON.parse(request.mock.calls.at(-1).arguments[1].body).Content.Simple.Body.Html.Data;
+    const anchor = login.match(/<a\b[^>]*>[^<]+<\/a>/)[0];
+    assert.ok(Body.Html.Data.includes(anchor));
   }
 });
