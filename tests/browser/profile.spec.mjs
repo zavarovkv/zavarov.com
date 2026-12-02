@@ -475,7 +475,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(row.locator('time')).toHaveAttribute('datetime', '2026-12-02');
     await row.getByRole('link', { name: eventTitle }).click();
     const editing = page.getByRole('dialog', { name: 'Edit event' });
-    const updatedTitle = eventTitle + ' продукта';
+    const updatedTitle = 'Семинар 2';
     await expect(editing.getByLabel('Title', { exact: true })).toHaveValue(eventTitle);
     await editing.getByLabel('Title', { exact: true }).fill(updatedTitle);
     await expect(editing.getByRole('radio', { name: 'Consultation' })).toBeChecked();
@@ -562,7 +562,18 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     directoryOwner = true;
     await page.reload();
     await expect(page.locator('.event-table time')).toHaveText('02.12.2026');
-    await page.getByRole('link', { name: updatedTitle }).click();
+    const eventLink = page.getByRole('link', { name: updatedTitle });
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(await eventLink.evaluate(link => {
+        const range = document.createRange();
+        range.selectNodeContents(link);
+        return range.getClientRects().length;
+      })).toBe(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    await eventLink.click();
     const edit = page.getByRole('dialog', { name: 'Редактировать событие' });
     await edit.getByLabel('Название', { exact: true }).fill('');
     await edit.getByText('Удалить', { exact: true }).click();

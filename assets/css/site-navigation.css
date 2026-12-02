@@ -391,6 +391,11 @@ body:has(section.material-editor) > :is(header, footer) { display: none; }
   .profile-title-short,
   .materials-title-mobile { display: inline; }
   .profile-exit { inline-size: 44px; }
+  .event-table { inline-size: max-content; min-inline-size: 100%; }
+  .event-table td:first-child {
+    max-inline-size: min(22ch, 70vw);
+    overflow-wrap: anywhere;
+  }
 }
 @media print {
   .profile-header form { display: none; }
