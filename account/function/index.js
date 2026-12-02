@@ -16,9 +16,9 @@ exports.handler = async function handler(event, context) {
   const call = documentAPI(process.env.DOCUMENT_API_ENDPOINT, iamToken);
   const events = eventStore(call);
   const store = accountStore(call);
-  const notify = (revision, deadline) => deliverEventNotices(call, events.get, async message => {
-    await store.registerInvitee(message.recipient);
-    await sendEventNotice({ ...message, iamToken });
+  const notify = (revision, deadline) => deliverEventNotices(call, events.get, {
+    register: email => store.registerInvitee(email),
+    send: message => sendEventNotice({ ...message, iamToken }),
   }, revision, deadline);
   if (!event.requestContext && event.messages?.[0]?.event_metadata?.event_type === 'yandex.cloud.events.serverless.triggers.TimerMessage') {
     if (event.messages[0].details?.payload === 'event-notices') {

@@ -215,10 +215,13 @@ event revision. Dispatch registers missing users before sending. The invitation 
 as the registration date; the last visit stays blank until an authenticated visit.
 Email contains the event name and an ordinary link to the cabinet. A signed-out visitor
 uses the existing email sign-in. Editing event content or resubmitting the same form does
-not issue new notices. A withdrawn invitation is skipped if its grant is no longer current.
+not issue new notices. Removing a participant and granting them access again to that event
+also keeps the original invitation history. A withdrawn invitation is skipped if its grant is no longer current.
 Delivery is attempted immediately. Configure a timer with payload `event-notices` and
 cron `0/5 * ? * * *` on the same private function to process pending recipients and retry
-service failures. A lost provider acknowledgement can cause a repeat delivery.
+definite delivery rejections. An ambiguous Postbox outcome is logged and keeps its
+durable send claim. This prioritizes avoiding duplicate notices over retrying an email
+that Postbox might already have accepted.
 
 Publish directly from a local file. The operator command snapshots it on local disk,
 hashes its contents with SHA-256 and reserves the material ID for those bytes.

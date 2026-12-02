@@ -94,19 +94,21 @@ export function eventStore(call) {
       }));
       if (ready.includes(false)) return 'upload';
     }
-    const before = new Set(previous?.recipients.map(accountId));
-    const added = input.recipients.filter(email => !before.has(accountId(email)));
+    const next = randomUUID();
+    // A withdrawn grant leaves a tombstone; restoring it must not notify a second time.
+    const granted = { ...previous?.granted };
+    const added = input.recipients.filter(email => !Object.hasOwn(granted, accountId(email)));
+    for (const email of added) granted[accountId(email)] = next;
+    const audience = new Set(input.recipients);
+    for (const email of previous?.recipients ?? []) {
+      if (!audience.has(email)) granted[accountId(email)] = '';
+    }
     const owners = [...new Set([...(previous ? [] : [admin]), ...added.map(accountId)])];
     for (let i = 0; i < owners.length; i += 25) {
       await call('TransactWriteItems', { TransactItems: owners.slice(i, i + 25).map(owner => ({
         Put: { TableName: directoryTable, Item: { directoryGroup: { S: 'events:' + owner }, directoryOrder: { S: input.id } } },
       })) });
     }
-    const next = randomUUID();
-    const granted = Object.fromEntries(input.recipients.map(email => {
-      const owner = accountId(email);
-      return [owner, previous?.granted[owner] ?? next];
-    }));
     const event = { ...content, digest, granted, revision: next, created: previous?.created ?? Date.now() };
     try {
       await call('TransactWriteItems', { TransactItems: [{ Put: { TableName: table, Item: { ...key(input.id), revision: { S: event.revision }, document: { S: JSON.stringify(event) } },

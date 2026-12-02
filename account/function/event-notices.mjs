@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { directoryTable } from './directory.mjs';
+import { table } from './store.mjs';
+import { PostboxRejection } from './mail.mjs';
 import { accountId } from './identity.mjs';
 
 const queue = { S: 'event-notices' };
@@ -11,7 +13,29 @@ export function noticeJob(event, recipients, language) {
     pending: { SS: recipients }, language: { S: language } } } };
 }
 
-export async function deliverEventNotices(call, get, send, revision, deadline = Date.now() + 10000) {
+// Claim before contacting Postbox. A timeout or a lost database acknowledgement
+// must never send a second copy. Only a definite provider rejection releases the claim.
+async function sendOnce(call, send, message) {
+  const { item, recipient } = message;
+  const Key = { id: { S: 'event-notice:' + item.id + ':' + accountId(recipient) } };
+  try {
+    await call('PutItem', { TableName: table, Item: Key, ConditionExpression: 'attribute_not_exists(id)' });
+  } catch (error) {
+    if (error.code === 'ConditionalCheckFailedException') return;
+    throw error;
+  }
+  try {
+    await send(message);
+  } catch (error) {
+    if (error instanceof PostboxRejection) {
+      await call('DeleteItem', { TableName: table, Key });
+      throw error;
+    }
+    console.error('Event email delivery unconfirmed; duplicate suppressed');
+  }
+}
+
+export async function deliverEventNotices(call, get, delivery, revision, deadline = Date.now() + 10000) {
   async function deliver(job) {
     const owner = randomUUID();
     let row;
@@ -33,11 +57,12 @@ export async function deliverEventNotices(call, get, send, revision, deadline = 
     let remaining = pending.length;
     try {
       for (let i = 0; i < pending.length && Date.now() < deadline; i += 4) {
-        const event = await get(row.eventId.S);
         const recipients = pending.slice(i, i + 4);
         const sent = await Promise.allSettled(recipients.map(async recipient => {
+          await delivery.register(recipient);
+          const event = await get(row.eventId.S);
           if (event?.granted[accountId(recipient)] === job.directoryOrder.S) {
-            await send({ recipient, item: event, language: row.language.S });
+            await sendOnce(call, delivery.send, { recipient, item: event, language: row.language.S });
           }
           return recipient;
         }));

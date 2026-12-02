@@ -550,10 +550,12 @@ test('event grants, invitations, retries and edited attachments share one author
     const admin = accountId('admin' + id + '@example.org');
     const mail = [];
     let offline = true;
-    const dispatch = rev => deliverEventNotices(call, events.get, async ({ item, recipient }) => {
-      await store.registerInvitee(recipient);
-      if (offline && recipient === bob) throw new Error('Temporary outage');
-      mail.push([item.title, recipient]);
+    const dispatch = rev => deliverEventNotices(call, events.get, {
+      register: email => store.registerInvitee(email),
+      send: async ({ item, recipient }) => {
+        if (offline && recipient === bob) throw new PostboxRejection('Provider rate limit');
+        mail.push([item.title, recipient]);
+      },
     }, rev);
     const asset = name => ({ name, size: 12, id: crypto.randomUUID() });
     const input = { ...blankEvent(), title: 'Workshop', recipients: [alice, bob], video: asset('recording.mp4'),
@@ -588,7 +590,22 @@ test('event grants, invitations, retries and edited attachments share one author
     assert.equal((await open(bob, input.files[0].id)).statusCode, 404);
     assert.equal((await open(cara, latest.video.id)).statusCode, 302);
     assert.equal(await save({ ...edit, revision: latest.revision, type: 'consultation' }), undefined);
+    const restored = { ...edit, type: 'consultation', recipients: [alice, bob, cara], revision: (await events.get(input.id)).revision };
+    assert.equal(await save(restored), undefined);
+    assert.equal((await events.list(accountId(alice), admin)).length, 1);
     assert.equal(mail.length, 3);
+    const other = { ...blankEvent(), title: 'Second meeting', recipients: [alice] };
+    assert.equal(await save(other), undefined);
+    assert.deepEqual(mail.at(-1), ['Second meeting', alice]);
+
+    const late = 'late' + id + '@example.org';
+    const delayed = { ...blankEvent(), title: 'Third meeting', recipients: [late] };
+    let pending;
+    await events.save(delayed, admin, verify, 'ru', async rev => { pending = rev; });
+    await save({ ...delayed, revision: pending, recipients: [] });
+    await dispatch(pending);
+    assert.ok((await store.listUsers()).users.some(user => user.email === late));
+    assert.equal(mail.length, 4);
   });
 
 test('only the owner can issue an upload URL and sign-in is required to open an event', async () => {
@@ -611,3 +628,26 @@ test('only the owner can issue an upload URL and sign-in is required to open an 
   assert.match((await invoke(deps, 'GET', target)).body, /data-request-login/);
   assert.equal((await invoke(deps, 'GET', target, { cookies })).headers.Location, '/profile?lang=en#event-' + item.id);
 });
+
+test('an uncertain provider response and a lost queue acknowledgement cannot duplicate an invitation',
+  { skip: !endpoint }, async () => {
+    const { blankEvent, eventStore } = await import('../account/function/events.mjs');
+    const { deliverEventNotices } = await import('../account/function/event-notices.mjs');
+    const events = eventStore(call);
+    const item = { ...blankEvent(), title: 'Meeting', recipients: [crypto.randomUUID() + '@example.org'] };
+    let revision;
+    await events.save(item, 'admin', assert.fail, 'ru', async value => { revision = value; });
+    let attempts = 0;
+    const delivery = { register: async () => {}, send: async () => { attempts++; throw new Error('Connection closed after send'); } };
+    let lost = true;
+    const database = (action, data) => {
+      if (lost && action === 'DeleteItem' && data.Key.directoryOrder?.S === revision) {
+        lost = false;
+        throw new Error('Queue acknowledgement unavailable');
+      }
+      return call(action, data);
+    };
+    await assert.rejects(deliverEventNotices(database, events.get, delivery, revision), /acknowledgement/);
+    await deliverEventNotices(database, events.get, delivery, revision);
+    assert.equal(attempts, 1);
+  });
