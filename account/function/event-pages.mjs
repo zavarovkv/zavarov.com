@@ -1,10 +1,14 @@
 import { blankEvent, eventTypes, linkId, maxUploadBytes } from './events.mjs';
-import { escapeHtml as escape } from './html.mjs';
+import { calendarDate, escapeHtml as escape } from './html.mjs';
+import { dayOf } from './directory.mjs';
 
 const copy = {
   ru: {
     add: 'Добавить событие', edit: 'Редактировать событие', events: 'События', type: 'Тип', title: 'Название', untitled: 'Без названия',
     seminar: 'Семинар', consultation: 'Консультация', participants: 'Участники', recipients: 'Почта участников',
+    added: 'Добавлено', deleteEvent: 'Удалить событие', confirmDelete: 'Подтвердить удаление', cancel: 'Отмена',
+    deleteHint: 'Участники потеряют доступ к этому событию и его материалам в кабинете.',
+    deleteFailed: 'Не удалось завершить удаление', retryDelete: 'Повторить удаление',
     hint: 'По одному адресу в строке. При первом добавлении участник получит письмо со ссылкой в кабинет.',
     video: 'Видеозапись', files: 'Файлы', links: 'Ссылки', linkTitle: 'Подпись (необязательно)', url: 'Адрес ссылки', more: 'Добавить ссылку',
     addVideo: 'Добавить запись', replaceVideo: 'Заменить запись', addFiles: 'Добавить файлы',
@@ -16,11 +20,15 @@ const copy = {
       video: 'Выберите один видеофайл до 5 ГБ.', files: 'Выберите до 50 файлов, каждый до 5 ГБ.',
       upload: 'Не удалось подтвердить загрузку файла. Проверьте файл и попробуйте еще раз.',
       conflict: 'Событие изменилось в другой вкладке. Откройте его заново, чтобы увидеть изменения.',
+      deleteConflict: 'Событие изменилось. Проверьте обновленную версию перед удалением.',
       save: 'Не удалось сохранить событие. Попробуйте еще раз.' },
   },
   en: {
     add: 'Add an event', edit: 'Edit event', events: 'Events', type: 'Type', title: 'Title', untitled: 'Untitled',
     seminar: 'Seminar', consultation: 'Consultation', participants: 'Participants', recipients: 'Participant emails',
+    added: 'Added', deleteEvent: 'Delete event', confirmDelete: 'Confirm deletion', cancel: 'Cancel',
+    deleteHint: 'Participants will lose access to this event and its materials in their accounts.',
+    deleteFailed: 'Deletion could not be completed', retryDelete: 'Retry deletion',
     hint: 'One address per line. Each participant gets an email the first time you add them to this event.',
     video: 'Recording', files: 'Files', links: 'Links', linkTitle: 'Label (optional)', url: 'Link URL', more: 'Add a link',
     addVideo: 'Add recording', replaceVideo: 'Replace recording', addFiles: 'Add files',
@@ -32,6 +40,7 @@ const copy = {
       video: 'Choose one video file up to 5 GB.', files: 'Choose up to 50 files of up to 5 GB each.',
       upload: 'The file upload could not be verified. Check the file and try again.',
       conflict: 'Another tab changed this event. Reopen it to see the latest version.',
+      deleteConflict: 'This event has changed. Review the updated version before deleting it.',
       save: 'The event could not be saved. Please try again.' },
   },
 };
@@ -39,11 +48,18 @@ export const eventCopy = lang => copy[lang];
 const editorURL = (lang, id) => '/profile/admin/events?lang=' + lang + (id ? '&amp;id=' + encodeURIComponent(id) : '');
 const closeIcon = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m3.5 3.5 17 17m0-17-17 17"/></svg>';
 
+export function eventDeleteForm(lang, item, retry = false) {
+  return `<form id="event-delete-form" method="post" action="${editorURL(lang, item.id)}"${retry ? '' : ' hidden'}>
+    <input type="hidden" name="action" value="delete"><input type="hidden" name="revision" value="${escape(item.revision)}">
+    ${retry ? `<button type="submit">${copy[lang].retryDelete}</button>` : ''}</form>`;
+}
+
 export function eventTable(events, lang) {
   const t = copy[lang];
-  const rows = events.map(item => `<tr id="event-${item.id}"><td><a href="${editorURL(lang, item.id)}" data-event-editor>${escape(item.title || t.untitled)}</a></td><td>${t[item.type]}</td><td class="beauty-align-end">${item.recipients.length}</td></tr>`).join('');
+  const rows = events.map(item => `<tr id="event-${item.id}"><td><a href="${editorURL(lang, item.id)}" data-event-editor>${escape(item.title || t.untitled)}</a></td><td>${t[item.type]}</td><td class="beauty-align-end">${item.recipients.length}</td>
+    <td class="beauty-align-end beauty-nowrap">${calendarDate(Number.isFinite(item.created) ? dayOf(item.created / 1000) : '', lang)}</td></tr>`).join('');
   return (rows ? `<div class="beauty-scroll" role="region" aria-label="${t.events}" tabindex="0"><table class="event-table">
-    <thead><tr><th scope="col">${t.title}</th><th scope="col">${t.type}</th><th scope="col" class="beauty-align-end">${t.participants}</th></tr></thead><tbody>${rows}</tbody></table></div>` : '') +
+    <thead><tr><th scope="col">${t.title}</th><th scope="col">${t.type}</th><th scope="col" class="beauty-align-end">${t.participants}</th><th scope="col" class="beauty-align-end" aria-sort="descending">${t.added}</th></tr></thead><tbody>${rows}</tbody></table></div>` : '') +
     `<p><a href="${editorURL(lang)}" data-event-editor>${t.add}</a></p>`;
 }
 
@@ -59,7 +75,7 @@ export function eventMaterials(events, lang) {
   }).join('');
 }
 
-const editorGroup = { audience: 'recipients', linkTitle: 'links', linkLimit: 'links', conflict: 'form', upload: 'form', save: 'form' };
+const editorGroup = { audience: 'recipients', linkTitle: 'links', linkLimit: 'links', conflict: 'form', deleteConflict: 'form', upload: 'form', save: 'form' };
 
 export function eventEditor(lang, { item = blankEvent(), error = '', linkIndex, dialog = false } = {}) {
   const t = copy[lang];
@@ -109,5 +125,8 @@ export function eventEditor(lang, { item = blankEvent(), error = '', linkIndex, 
         <small id="event-email-hint">${t.hint}</small>`, 'event-recipients')}
       <template data-file-row><li><span></span>${remove()}</li></template>
       <div class="event-actions">${feedback('form')}<button type="submit">${t.save}</button><span role="status" aria-live="polite"></span></div>
-    </form></div></${tag}>`;
+      ${item.revision ? `<details class="event-delete"><summary>${t.deleteEvent}</summary>
+        <p>${t.deleteHint}</p><div class="event-delete-buttons"><button type="submit" form="event-delete-form">${t.confirmDelete}</button>
+        <button type="button" class="event-text-action" data-cancel-delete hidden>${t.cancel}</button></div></details>` : ''}
+    </form>${item.revision ? eventDeleteForm(lang, item) : ''}</div></${tag}>`;
 }

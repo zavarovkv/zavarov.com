@@ -175,7 +175,26 @@ export async function handleAccount(event, { store, deliver, materials, events, 
             return page(200, pageLang, 'event-editor', { item });
           }
           if (type !== 'application/x-www-form-urlencoded') return send(415);
-          const { event: item, error, linkIndex } = readEventForm(new URLSearchParams(body));
+          const fields = new URLSearchParams(body);
+          if (fields.has('action')) {
+            const id = event.queryStringParameters?.id;
+            const revision = fields.get('revision');
+            if (fields.get('action') !== 'delete' || event.queryStringParameters?.validate || !uuid.test(id) || !uuid.test(revision)) return send(400);
+            let issue;
+            try { issue = await events.remove(id, revision, session.owner); }
+            catch {
+              console.error('Event deletion did not finish');
+              return page(503, pageLang, 'delete-unavailable', { item: { id, revision } });
+            }
+            if (issue === 'missing') return page(404, pageLang, 'not-found');
+            if (issue === 'conflict') {
+              const latest = await events.get(id);
+              return latest ? page(409, pageLang, 'event-editor', { item: latest, error: 'deleteConflict' }) : page(404, pageLang, 'not-found');
+            }
+            responseHeaders.Location = '/profile?lang=' + pageLang + '#events';
+            return send(303);
+          }
+          const { event: item, error, linkIndex } = readEventForm(fields);
           const json = headers.get('accept') === 'application/json';
           const validate = json && event.queryStringParameters?.validate === '1';
           let issue = error;

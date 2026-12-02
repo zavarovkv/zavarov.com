@@ -608,6 +608,62 @@ test('event grants, invitations, retries and edited attachments share one author
     assert.equal(mail.length, 4);
   });
 
+test('deleting an event revokes access, guards concurrent edits and resumes index cleanup on retry',
+  { skip: !endpoint }, async () => {
+    const { blankEvent, eventStore } = await import('../account/function/events.mjs');
+    const { deliverEventNotices } = await import('../account/function/event-notices.mjs');
+    const store = accountStore(call);
+    const input = blankEvent();
+    const admin = accountId('admin' + input.id + '@example.org');
+    input.recipients = Array.from({ length: 25 }, (_, i) => i + input.id + '@example.org');
+    input.links = [{ title: 'Notes', url: 'https://example.org/notes' }];
+    const reader = input.recipients[0];
+    let batches = 0;
+    const events = eventStore(async (action, data) => {
+      if (data.TransactItems?.[0].Delete && ++batches === 2) throw new Error('Cleanup interrupted');
+      return call(action, data);
+    });
+    const save = item => events.save(item, admin, assert.fail, 'ru', async () => {});
+    await save(input);
+    const first = await events.get(input.id);
+    const credential = await store.claimInvitation({ item: first, recipient: reader, language: 'ru' });
+    await save({ ...input, revision: first.revision, title: 'Updated title' });
+    const latest = await events.get(input.id);
+    assert.equal(latest.created, first.created);
+    let owner = accountId(reader);
+    const deps = { events, adminOwner: admin, store: { session: async () => ({ owner, lang: 'ru' }) } };
+    const path = '/profile/admin/events?id=' + input.id;
+    const cookies = ['__Host-zavarov-session=' + token];
+    const post = (revision, options = {}) => invoke(deps, 'POST', path, {
+      cookies, headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ action: 'delete', revision }).toString(), ...options,
+    });
+    assert.equal((await post(latest.revision)).statusCode, 404);
+    owner = admin;
+    assert.equal((await post(latest.revision, { cookies: [] })).statusCode, 404);
+    assert.equal((await post(latest.revision, { headers: { origin: 'https://other.example' } })).statusCode, 403);
+    assert.equal((await post('')).statusCode, 400);
+    assert.equal((await post(first.revision)).statusCode, 409);
+    assert.equal((await events.get(input.id)).revision, latest.revision);
+    const interrupted = await post(latest.revision);
+    assert.equal(interrupted.statusCode, 503);
+    assert.match(interrupted.body, /Повторить удаление/);
+    assert.equal(await events.get(input.id), null);
+    assert.deepEqual(await events.list(accountId(reader), admin), []);
+    assert.equal(await store.redeem(credential, latest), null);
+    assert.equal(await save(input), 'conflict');
+    assert.equal(await save({ ...input, revision: latest.revision }), 'conflict');
+    assert.equal((await post(latest.revision)).headers.Location, '/profile?lang=ru#events');
+    assert.equal((await post(latest.revision)).statusCode, 303);
+    assert.equal(batches, 3);
+    const marker = (await call('GetItem', { TableName: 'consultation_account', Key: { id: { S: 'event:' + input.id } } })).Item;
+    assert.deepEqual(Object.keys(marker).sort(), ['deletedRevision', 'id']);
+    await deliverEventNotices(call, events.get, { store, send: assert.fail }, first.revision);
+    assert.equal((await invoke(deps, 'GET', path, { cookies })).statusCode, 404);
+    assert.equal((await invoke(deps, 'GET', '/profile/open?event=' + input.id, { cookies })).statusCode, 404);
+    assert.equal((await invoke(deps, 'GET', '/profile/events/' + input.id + '/' + 'a'.repeat(64), { cookies })).statusCode, 404);
+  });
+
 test('only the owner can issue an upload URL and sign-in is required to open an event', async () => {
   const { blankEvent } = await import('../account/function/events.mjs');
   const item = blankEvent();

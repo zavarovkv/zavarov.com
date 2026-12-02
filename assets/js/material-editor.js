@@ -153,6 +153,16 @@
     let attempt;
     let committing = false;
     form.noValidate = true;
+    const deletion = form.querySelector('.event-delete');
+    if (deletion) {
+      const cancel = deletion.querySelector('[data-cancel-delete]');
+      cancel.hidden = false;
+      cancel.addEventListener('click', () => {
+        deletion.open = false;
+        deletion.querySelector('summary').focus();
+      });
+      editor.addEventListener('close', () => { deletion.open = false; });
+    }
 
     function clearError(field = form) {
       for (const message of field.querySelectorAll('[role=alert]:not([hidden])')) {
@@ -202,6 +212,7 @@
       attempt = new AbortController();
       const { signal } = attempt;
       const controls = Array.from(form.elements).filter(el => !el.disabled);
+      if (deletion) controls.push(deletion.querySelector('[type=submit]'));
       controls.forEach(el => { el.disabled = true; });
       let invalid, failure;
       async function postEvent(url, fields) {
@@ -260,7 +271,7 @@
   const standalone = document.querySelector('section#event-editor');
   if (standalone) {
     setup(standalone);
-    standalone.querySelector('[aria-invalid="true"]')?.focus();
+    (standalone.querySelector('[aria-invalid="true"]') || standalone.querySelector('[role=alert]:not([hidden])'))?.focus();
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented) standalone.querySelector('.search-close').click();
     });

@@ -1,5 +1,5 @@
-import { eventCopy, eventEditor, eventMaterials, eventTable } from './event-pages.mjs';
-import { escapeHtml as escape } from './html.mjs';
+import { eventCopy, eventDeleteForm, eventEditor, eventMaterials, eventTable } from './event-pages.mjs';
+import { calendarDate, escapeHtml as escape } from './html.mjs';
 import { createHash } from 'node:crypto';
 import { reportDays } from './analytics.mjs';
 import { ga4Overview, ga4ReportDays } from './google-analytics.mjs';
@@ -94,12 +94,10 @@ function analyticsCounters({ visitors, registrations, balance, expense }, total,
 
 function usersTable(users, lang) {
   const t = text[lang];
-  const format = new Intl.DateTimeFormat(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
-  const date = (day, missing = '—') => day ? `<time datetime="${escape(day)}">${format.format(new Date(day + 'T00:00:00Z'))}</time>` : missing;
   const rows = users.map(user => `<tr>
     <td class="beauty-nowrap">${escape(user.email) || '—'}</td>
-    <td class="beauty-align-end">${date(user.registeredOn, t.unknownDate)}</td>
-    <td class="beauty-align-end">${date(user.lastVisitedOn)}</td>
+    <td class="beauty-align-end">${calendarDate(user.registeredOn, lang, t.unknownDate)}</td>
+    <td class="beauty-align-end">${calendarDate(user.lastVisitedOn, lang)}</td>
   </tr>`);
   return `<div class="beauty-scroll" role="region" aria-label="${t.users}" tabindex="0">
     <table class="account-users">
@@ -184,6 +182,10 @@ export function accountPage(layouts, lang, view, { items = [], events = [], item
     return article(view === 'expired' ? t.expired : t.unavailable, `<p><a href="${home}" data-request-login>${t.retry}</a></p>`);
   }
   if (view === 'unavailable') return article(t.unavailable, `<p><a href="">${t.reload}</a></p>`);
+  if (view === 'delete-unavailable') {
+    const labels = eventCopy(lang);
+    return article(labels.deleteFailed, eventDeleteForm(lang, item, true) + `<p><a href="/profile?lang=${lang}#events">${labels.back}</a></p>`);
+  }
   if (view === 'event-editor') return render(item?.revision ? eventCopy(lang).edit : eventCopy(lang).add, eventEditor(lang, { item, error, linkIndex }));
   if (view === 'add-link') return render(t.addLink, materialEditor(lang, { fields, error }));
   const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}?lang=${lang}">${escape(title)}</a></li>`).join('');

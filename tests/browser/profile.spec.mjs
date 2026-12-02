@@ -84,7 +84,11 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         expense: { value: 3.58, currency: 'RUB', day: '2026-11-29' },
       }), events: {
         list: async () => Array.from(events.values()), get: async id => events.get(id),
-        save: async item => { events.set(item.id, { ...item, revision: crypto.randomUUID() }); },
+        save: async item => { events.set(item.id, { ...item, revision: crypto.randomUUID(), created: Date.parse('2026-12-01T22:00:00Z') }); },
+        remove: async (id, revision) => {
+          if (events.get(id)?.revision !== revision) return 'conflict';
+          events.delete(id);
+        },
       }, sign: async key => site + '/fixture-upload/' + encodeURIComponent(key), materials: { list: async () => {
         if (!libraryAvailable) throw new Error('Library offline');
         return items;
@@ -408,6 +412,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
       await expect(editor.getByLabel('Link URL')).toHaveCount(0);
       expect(await editor.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       await expect(editor.getByRole('textbox', { name: 'Title', exact: true })).toBeVisible();
+      await expect(editor.locator('.event-delete')).toHaveCount(0);
       await expect(editor.locator('[name="titleEn"]')).toHaveCount(0);
       if (width === 390) await editor.getByRole('button', { name: 'Close' }).click();
       else await page.keyboard.press('Escape');
@@ -464,14 +469,21 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(page).toHaveURL(site + '/profile?lang=en#events');
     expect(uploadedFiles).toEqual(['recording.mp4', 'notes.pdf', 'slides.pdf']);
     const table = page.getByRole('region', { name: 'Events' }).getByRole('table');
-    await expect(table.getByRole('columnheader')).toHaveText(['Title', 'Type', 'Participants']);
+    await expect(table.getByRole('columnheader')).toHaveText(['Title', 'Type', 'Participants', 'Added']);
     const row = table.getByRole('row').filter({ hasText: 'Consultation' });
+    await expect(row.locator('time')).toHaveText('02/12/2026');
+    await expect(row.locator('time')).toHaveAttribute('datetime', '2026-12-02');
     await row.getByRole('link', { name: eventTitle }).click();
     const editing = page.getByRole('dialog', { name: 'Edit event' });
     const updatedTitle = eventTitle + ' продукта';
     await expect(editing.getByLabel('Title', { exact: true })).toHaveValue(eventTitle);
     await editing.getByLabel('Title', { exact: true }).fill(updatedTitle);
     await expect(editing.getByRole('radio', { name: 'Consultation' })).toBeChecked();
+    const deleteAction = editing.getByText('Delete event', { exact: true });
+    await deleteAction.click();
+    await editing.getByRole('button', { name: 'Cancel' }).click();
+    await expect(deleteAction).toBeFocused();
+    await expect(editing.getByRole('button', { name: 'Confirm deletion' })).toBeHidden();
     for (const name of ['notes.pdf', 'slides.pdf', 'recording.mp4']) {
       await expect(editing.getByRole('button', { name: 'Remove ' + name })).toBeVisible();
     }
@@ -483,7 +495,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(editing.getByLabel('Link URL').nth(1)).toHaveValue('https://example.org/slides');
     await editing.getByLabel('Participant emails').fill('reader@example.org\nnew@example.org');
     await editing.getByRole('button', { name: 'Save' }).click();
-    await expect(row.getByRole('cell').last()).toHaveText('2');
+    await expect(row.getByRole('cell').nth(2)).toHaveText('2');
     const direct = await context.newPage();
     await direct.route('**/*.js', route => route.abort());
     await direct.goto(site + '/profile/admin/links?lang=ru');
@@ -533,6 +545,18 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(page.locator('#event-' + eventId).getByRole('heading', { name: updatedTitle })).toBeVisible();
     await page.goto(invitation);
     await expect(page).toHaveURL(site + '/profile?lang=ru#event-' + eventId);
+    directoryOwner = true;
+    await page.reload();
+    await expect(page.locator('.event-table time')).toHaveText('02.12.2026');
+    await page.getByRole('link', { name: updatedTitle }).click();
+    const edit = page.getByRole('dialog', { name: 'Редактировать событие' });
+    await edit.getByLabel('Название', { exact: true }).fill('');
+    await edit.getByText('Удалить событие', { exact: true }).click();
+    await edit.getByRole('button', { name: 'Подтвердить удаление' }).click();
+    await expect(page).toHaveURL(site + '/profile?lang=ru#events');
+    await expect(page.getByRole('heading', { name: 'События' })).toBeVisible();
+    await expect(page.getByRole('link', { name: updatedTitle })).toHaveCount(0);
+    expect(events.size).toBe(0);
   } finally {
     await context?.close();
     if (server?.listening) {

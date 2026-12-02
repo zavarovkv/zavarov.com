@@ -10,6 +10,10 @@ const number = value => ({ N: String(value) });
 const key = id => ({ id: string(id) });
 const noticeId = (id, email) => 'event-notice:' + id + ':' + accountId(email);
 export const table = 'consultation_account';
+const eventRevisionCheck = item => ({ ConditionCheck: {
+  TableName: table, Key: key('event:' + item.id), ConditionExpression: '#rev = :rev',
+  ExpressionAttributeNames: { '#rev': 'revision' }, ExpressionAttributeValues: { ':rev': string(item.revision) },
+} });
 
 // One document table with a string partition key "id" and TTL on "expires".
 export function documentAPI(endpoint, iamToken) {
@@ -115,6 +119,7 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
       const version = await generation(recipient);
       try {
         await transact([
+          eventRevisionCheck(item),
           { Put: { TableName: table, Item: key(marker), ConditionExpression: 'attribute_not_exists(id)' } },
           linkWrite(token, recipient, language, version, now(), {
             eventId: string(item.id), grant: string(item.granted[accountId(recipient)]),
@@ -169,10 +174,7 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
       if (firstLogin) condition.ConditionExpression = '(' + condition.ConditionExpression + ') AND attribute_not_exists(directoryOrder)';
       try {
         await transact([
-          ...(event ? [{ ConditionCheck: {
-            TableName: table, Key: key('event:' + event.id), ConditionExpression: '#rev = :rev',
-            ExpressionAttributeNames: { '#rev': 'revision' }, ExpressionAttributeValues: { ':rev': string(event.revision) },
-          } }] : []),
+          ...(event ? [eventRevisionCheck(event)] : []),
           { Delete: { TableName: table, Key: key('link:' + hash(token)),
             ConditionExpression: '#expires > :now', ExpressionAttributeNames: { '#expires': 'expires' },
             ExpressionAttributeValues: { ':now': number(time) },
@@ -192,7 +194,7 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
           if (event) {
             const current = await get('event:' + event.id);
             if (current?.revision?.S !== event.revision) {
-              return current && retryRace ? this.redeem(token, JSON.parse(current.document.S), false) : null;
+              return current?.document && retryRace ? this.redeem(token, JSON.parse(current.document.S), false) : null;
             }
           }
           if (firstLogin && retryRace && (await get(owner))?.directoryOrder) return this.redeem(token, event, false);

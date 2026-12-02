@@ -52,9 +52,10 @@ export async function deliverEventNotices(call, get, delivery, revision, deadlin
       for (let i = 0; i < pending.length && Date.now() < deadline; i += 4) {
         const recipients = pending.slice(i, i + 4);
         const sent = await Promise.allSettled(recipients.map(async recipient => {
-          await delivery.store.registerInvitee(recipient);
           const event = await get(row.eventId.S);
-          if (event?.granted[accountId(recipient)] === job.directoryOrder.S) {
+          if (!event) return recipient;
+          await delivery.store.registerInvitee(recipient);
+          if (event.granted[accountId(recipient)] === job.directoryOrder.S) {
             await sendOnce(delivery, { recipient, item: event, language: row.language.S });
           }
           return recipient;
