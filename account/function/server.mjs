@@ -2,6 +2,7 @@ import { accountPage, enterPage, enterScriptSource, unavailableMessage } from '.
 import { PostboxRejection } from './mail.mjs';
 import { normalizeEmail } from './identity.mjs';
 import { materialIdPattern } from './materials.mjs';
+import { httpsAddress, readLinkForm } from './material-links.mjs';
 import { sessionLifetime } from './store.mjs';
 
 const cookieName = '__Host-zavarov-session';
@@ -16,7 +17,7 @@ function sessionToken(event, headers) {
 }
 
 // API Gateway payload format 2.0. Only the gateway identity may invoke this function.
-export async function handleAccount(event, { store, deliver, materials, sign, layout, analytics, adminOwner, origin = 'https://zavarov.com' }) {
+export async function handleAccount(event, { store, deliver, materials, publishLink, sign, layout, analytics, adminOwner, origin = 'https://zavarov.com' }) {
   const { method, sourceIp } = event.requestContext.http;
   const path = event.rawPath;
   const headers = new Headers(event.headers);
@@ -58,15 +59,18 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
   }
   const read = method === 'GET' || method === 'HEAD';
   const post = method === 'POST';
+  const linkEditor = path === '/profile/admin/links';
+  const profileHome = path === '/profile' || path === '/profile/';
   const token = sessionToken(event, headers);
   try {
     let body = '';
     if (post) {
       if (headers.get('origin') !== origin) return send(403);
       const raw = event.body ?? '';
-      if (typeof raw !== 'string' || raw.length > 5464) return send(413);
+      const maxBytes = linkEditor ? 65536 : 4096;
+      if (typeof raw !== 'string' || raw.length > 4 * Math.ceil(maxBytes / 3)) return send(413);
       const bytes = Buffer.from(raw, event.isBase64Encoded ? 'base64' : 'utf8');
-      if (bytes.length > 4096) return send(413);
+      if (bytes.length > maxBytes) return send(413);
       body = bytes.toString('utf8');
     }
     const type = headers.get('content-type')?.split(';')[0].trim().toLowerCase();
@@ -119,21 +123,38 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
       const lang = new URLSearchParams(body).get('lang') ?? sessionLang;
       return redirect(lang === 'en' ? '/en/' : '/');
     }
-    if (read && token && (path === '/profile' || path === '/profile/')) {
+    if (token && ((read && profileHome) || ((read || post) && linkEditor))) {
       const session = await store.session(token);
       if (session) {
         signedIn = true;
         pageLang = language(session.lang);
         const isAdmin = Boolean(adminOwner) && session.owner === adminOwner;
+        if (linkEditor) {
+          if (!isAdmin) return page(404, pageLang, 'not-found');
+          if (read) return page(200, pageLang, 'add-link');
+          if (type !== 'application/x-www-form-urlencoded') return send(415);
+          const form = new URLSearchParams(body);
+          const fields = Object.fromEntries(['title', 'titleEn', 'url', 'recipients'].map(key => [key, (form.get(key) ?? '').trim()]));
+          const link = readLinkForm(fields);
+          if (link.error) return page(422, pageLang, 'add-link', { fields, error: link.error });
+          try { await publishLink(link, session.owner); }
+          catch {
+            console.error('Material link publication did not finish');
+            return page(503, pageLang, 'add-link', { fields, error: 'save' });
+          }
+          responseHeaders.Location = '/profile?lang=' + pageLang + '#materials';
+          return send(303);
+        }
         let data;
         if (method === 'GET') {
           await recordVisit(session.owner);
           if (isAdmin) {
-            const [directory, snapshot] = await Promise.all([
+            const [directory, snapshot, items] = await Promise.all([
               store.listUsers(event.queryStringParameters?.after),
               analytics().catch(() => { console.error('Analytics cache unavailable'); return {}; }),
+              materials.list(session.owner, pageLang),
             ]);
-            data = { ...directory, analytics: snapshot };
+            data = { ...directory, analytics: snapshot, items };
           } else {
             data = { items: await materials.list(session.owner, pageLang) };
           }
@@ -151,9 +172,10 @@ export async function handleAccount(event, { store, deliver, materials, sign, la
           signedIn = true;
           pageLang = language(session.lang);
         }
-        const objectKey = session && await materials.objectFor(session.owner, id);
-        if (objectKey) {
-          const location = await sign(objectKey);
+        const target = session && await materials.targetFor(session.owner, id);
+        if (target) {
+          const location = target.objectKey ? await sign(target.objectKey) : httpsAddress(target.url);
+          if (!location) return page(404, pageLang, 'not-found');
           await recordVisit(session.owner);
           responseHeaders.Location = location;
           responseHeaders['Referrer-Policy'] = 'no-referrer';

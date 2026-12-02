@@ -1,4 +1,4 @@
-import { catalogKey, grantAttribute, libraryKey } from './function/materials.mjs';
+import { catalogKey, grantAttribute, grantUpdate, libraryKey } from './function/materials.mjs';
 import { table } from './function/store.mjs';
 
 export function materialAdmin(call) {
@@ -28,17 +28,16 @@ export function materialAdmin(call) {
   }
 
   async function changeAccess(id, owner, grant) {
-    const update = {
-      TableName: table, Key: libraryKey(owner),
-      ExpressionAttributeNames: { '#grant': grantAttribute(id) },
-    };
     if (grant) {
       await call('TransactWriteItems', { TransactItems: [
         { ConditionCheck: { TableName: table, Key: catalogKey(id), ConditionExpression: 'attribute_exists(title)' } },
-        { Update: { ...update, UpdateExpression: 'SET #grant = :yes', ExpressionAttributeValues: { ':yes': { BOOL: true } } } },
+        { Update: grantUpdate(id, owner) },
       ] });
     } else {
-      await call('UpdateItem', { ...update, UpdateExpression: 'REMOVE #grant' });
+      await call('UpdateItem', {
+        TableName: table, Key: libraryKey(owner), UpdateExpression: 'REMOVE #grant',
+        ExpressionAttributeNames: { '#grant': grantAttribute(id) },
+      });
     }
   }
   return { reserve, publish, rename, changeAccess };

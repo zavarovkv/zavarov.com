@@ -33,7 +33,8 @@ the committed Russian and English pages does not require an API key.
 
 Both languages use `https://zavarov.com/profile`. A Yandex Cloud Function sends a
 15-minute sign-in link from `info@zavarov.com` through Postbox. Opening the email link takes the recipient directly to the profile and starts a 30-day session. Guests receive
-HTTP 404. The profile lists the materials granted to the signed-in address. Each opening checks the grant before redirecting to private Object Storage.
+HTTP 404. The profile lists the materials granted to the signed-in address. Each opening checks the grant before redirecting to the private file in Object Storage or to the external site for a shared link.
+Administrators can publish HTTPS links for one or more recipients from the Materials section of their profile.
 
 Hugo publishes the form and the shared RU/EN layout. The site check rejects static profile files. YDB stores
 link and session hashes, rate limits and confirmed account records. The configured owner sees cached Metrika and cloud billing figures above the user directory at the same profile URL. Deployment,

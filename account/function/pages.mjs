@@ -9,6 +9,12 @@ const text = {
     unknownDate: 'Дата неизвестна', next: 'Следующие пользователи', first: 'К началу списка',
     users: 'Пользователи', email: 'Пользователь', registered: 'Зарегистрировался', visited: 'Посетил',
     title: 'Материалы',
+    addLink: 'Добавить ссылку', linkTitle: 'Название', titleEn: 'Название на английском (необязательно)',
+    linkUrl: 'Адрес ссылки', recipients: 'Кому открыть доступ', emailHint: 'Один или несколько адресов почты, по одному в строке.',
+    publish: 'Опубликовать', back: 'К материалам',
+    linkErrors: { url: 'Укажите полный адрес ссылки с https:// без логина и пароля.',
+      title: 'Введите название длиной до 240 символов.', titleEn: 'Сократите английское название до 240 символов.',
+      recipients: 'Проверьте адреса почты получателей.', save: 'Не удалось завершить публикацию. Повторите отправку.' },
     mobileTitle: 'Личные материалы',
     intro: 'После семинаров и <a href="/consultation/">консультаций</a> я добавляю сюда записи встреч и материалы к ним.',
     enter: 'Войти в кабинет',
@@ -24,6 +30,12 @@ const text = {
     unknownDate: 'Unknown date', next: 'Next users', first: 'Back to first page',
     users: 'Users', email: 'User', registered: 'Joined', visited: 'Last visited',
     title: 'Materials',
+    addLink: 'Add a link', linkTitle: 'Title', titleEn: 'English title (optional)',
+    linkUrl: 'Link URL', recipients: 'Share with', emailHint: 'Enter one or more email addresses, one per line.',
+    publish: 'Publish', back: 'Back to materials',
+    linkErrors: { url: 'Enter a full HTTPS URL without a username or password.',
+      title: 'Enter a title of up to 240 characters.', titleEn: 'Shorten the English title to 240 characters.',
+      recipients: 'Check the recipients’ email addresses.', save: 'Publication could not finish. Please submit again.' },
     mobileTitle: 'My materials',
     intro: 'After seminars and <a href="/en/consultation/">consultations</a>, I share the recordings and related materials here.',
     enter: 'Sign in to your account',
@@ -119,7 +131,7 @@ export function enterPage(lang, token) {
 
 export const unavailableMessage = lang => text[lang].unavailable;
 
-export function accountPage(layouts, lang, view, { items = [], users = [], total = users.length, analytics = {}, after, continued, signedIn = false } = {}) {
+export function accountPage(layouts, lang, view, { items = [], users = [], total = users.length, analytics = {}, after, continued, signedIn = false, fields = {}, error } = {}) {
   if (view === 'not-found') return layouts.blog('404');
   const t = text[lang];
   const render = signedIn && layouts.profile ? layouts.profile : layouts.blog;
@@ -139,17 +151,35 @@ export function accountPage(layouts, lang, view, { items = [], users = [], total
     return article(view === 'expired' ? t.expired : t.unavailable, `<p><a href="${home}" data-request-login>${t.retry}</a></p>`);
   }
   if (view === 'unavailable') return article(t.unavailable, `<p><a href="">${t.reload}</a></p>`);
+  const addLinkPath = '/profile/admin/links?lang=' + lang;
+  if (view === 'add-link') {
+    const invalid = field => error === field ? ' aria-invalid="true" aria-describedby="link-error"' : '';
+    const message = error ? `<p id="link-error" role="alert">${t.linkErrors[error]}</p>` : '';
+    return article(t.addLink, `<form action="${addLinkPath}" method="post">
+      ${message}<label for="link-title">${t.linkTitle}</label>
+      <input id="link-title" name="title" maxlength="240" required value="${escape(fields.title ?? '')}"${invalid('title')}>
+      <label for="link-url">${t.linkUrl}</label>
+      <input id="link-url" type="url" name="url" maxlength="4096" placeholder="https://" required value="${escape(fields.url ?? '')}"${invalid('url')}>
+      <label for="link-title-en">${t.titleEn}</label>
+      <input id="link-title-en" name="titleEn" lang="en" maxlength="240" value="${escape(fields.titleEn ?? '')}"${invalid('titleEn')}>
+      <label for="link-recipients">${t.recipients}</label>
+      <small id="recipient-hint">${t.emailHint}</small>
+      <textarea id="link-recipients" name="recipients" rows="3" required spellcheck="false" autocapitalize="none"
+        aria-describedby="recipient-hint${error === 'recipients' ? ' link-error' : ''}"${error === 'recipients' ? ' aria-invalid="true"' : ''}>${escape(fields.recipients ?? '')}</textarea>
+      <button>${t.publish}</button></form><p><a href="/profile?lang=${lang}#materials">${t.back}</a></p>`);
+  }
+  const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}?lang=${lang}">${escape(title)}</a></li>`).join('');
+  const list = links ? `<ul>${links}</ul>` : '';
   if (view === 'users') {
     const first = continued ? `<p><a href="?lang=${lang}">${t.first}</a></p>` : '';
     const next = after ? `<p><a href="?lang=${lang}&amp;after=${encodeURIComponent(after)}">${t.next}</a></p>` : '';
     const content = `<section><h1 id="analytics">${t.analytics}</h1>${analyticsCounters(analytics, total, lang)}</section>
       <section><h1 id="users">${t.users}</h1>${first}${usersTable(users, lang)}${next}</section>
-      <section><h1 id="materials">${t.title}</h1></section>`;
+      <section><h1 id="materials">${t.title}</h1>${list}<p><a href="${addLinkPath}">${t.addLink}</a></p></section>`;
     return render(t.users, reading(content));
   }
   if (view !== 'profile') throw new Error('Unknown account page');
-  const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}?lang=${lang}">${escape(title)}</a></li>`).join('');
   const heading = `<span class="materials-title-desktop">${t.title}</span><span class="materials-title-mobile">${t.mobileTitle}</span>`;
   const intro = `<p${items.length ? '' : ' class="materials-empty"'}>${t.intro}</p>`;
-  return article(t.title, intro + (links ? `<ul>${links}</ul>` : ''), heading);
+  return article(t.title, intro + list, heading);
 }

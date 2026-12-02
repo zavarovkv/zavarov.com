@@ -7,6 +7,7 @@ import { accountId } from '../account/function/identity.mjs';
 import { countRegistrations } from '../account/function/directory.mjs';
 import { collectAnalytics, readAnalytics, reportDays } from '../account/function/analytics.mjs';
 import { materialStore } from '../account/function/materials.mjs';
+import { publishLink } from '../account/function/material-links.mjs';
 import { materialAdmin } from '../account/material-admin.mjs';
 import { PostboxRejection } from '../account/function/mail.mjs';
 import { accountPage } from '../account/function/pages.mjs';
@@ -124,7 +125,7 @@ test('previewing a link is read-only and confirmed sessions open the production 
   assert.doesNotMatch(retry.body, /\/profile\/logout/);
   // A confirmed reader can still sign out on a failed material read with an older site shell.
   const oldShell = await invoke({
-    ...deps, materials: { objectFor: async () => { throw new Error('Unavailable'); } },
+    ...deps, materials: { targetFor: async () => { throw new Error('Unavailable'); } },
   }, 'GET', '/profile/materials/webinar', { cookies });
   assert.equal(oldShell.statusCode, 503);
   assert.match(oldShell.body, /<form method="post" action="\/profile\/logout">/);
@@ -286,7 +287,7 @@ test('webinar links authorize each attendee on every opening and preserve the se
     store: { recordVisit: async () => {}, session: async owner => sessions.includes(owner) && { owner, lang: 'ru' } },
     materials: {
       list: async owner => attendees.has(owner) ? [{ id: 'strategy', title: 'Стратегия <2026>' }] : [],
-      objectFor: async (owner, id) => attendees.has(owner) && id === 'strategy' ? 'webinars/strategy.mp4' : null,
+      targetFor: async (owner, id) => attendees.has(owner) && id === 'strategy' ? { objectKey: 'webinars/strategy.mp4' } : null,
     },
     sign: async key => { assert.equal(key, 'webinars/strategy.mp4'); return 'https://storage.example/signed'; },
   };
@@ -337,10 +338,71 @@ test('one catalog item can be independently granted, renamed and revoked across 
     assert.deepEqual(await library.list(b, 'en'), [{ id, title: 'Вебинар' }]);
     for (let i = 0; i < 2; i++) await admin.changeAccess(id, a, false);
     assert.deepEqual(await library.list(a, 'ru'), []);
-    assert.equal(await library.objectFor(a, id), null);
-    assert.equal(await library.objectFor(b, id), item.objectKey);
+    assert.equal(await library.targetFor(a, id), null);
+    assert.deepEqual(await library.targetFor(b, id), { objectKey: item.objectKey });
   });
 
+test('only an administrator can publish HTTPS links and failed submissions keep their fields', async () => {
+  const path = '/profile/admin/links?lang=en';
+  const headers = { 'content-type': 'application/x-www-form-urlencoded' };
+  const cookies = ['__Host-zavarov-session=' + token];
+  const values = { title: 'Meeting notes', url: 'https://example.org/notes?a=1&b=2', recipients: 'first@example.org\nsecond@example.org' };
+  let owner = 'reader';
+  const saved = [];
+  const deps = { adminOwner: 'admin', store: { session: async () => ({ owner, lang: 'ru' }) },
+    publishLink: async (link, who) => saved.push({ link, who }) };
+  const post = (values, options = {}) => invoke(deps, 'POST', path, { cookies, headers, body: new URLSearchParams(values).toString(), ...options });
+  for (const credentials of [[], cookies]) {
+    assert.equal((await invoke(deps, 'GET', path, { cookies: credentials })).statusCode, 404);
+    assert.equal((await post(values, { cookies: credentials })).statusCode, 404);
+  }
+  owner = 'admin';
+  assert.equal((await post(values, { headers: { ...headers, origin: 'https://other.example' } })).statusCode, 403);
+  assert.equal((await post(values, { headers: { 'content-type': 'text/plain' } })).statusCode, 415);
+  for (const invalid of [{ url: '/relative' }, { url: 'http://example.org/' }, { url: 'https://user@example.org' }, { url: 'javascript:void(0)' }, { recipients: 'first@example.org, invalid' }, { title: ' ' }]) {
+    const result = await post({ ...values, ...invalid });
+    assert.equal(result.statusCode, 422);
+    assert.match(result.body, /aria-invalid="true"/);
+  }
+  assert.equal(saved.length, 0);
+  const result = await post(values);
+  assert.equal(result.statusCode, 303);
+  assert.equal(result.headers.Location, '/profile?lang=en#materials');
+  assert.equal(result.headers['Set-Cookie'], undefined);
+  assert.deepEqual(saved, [{ who: 'admin', link: { url: values.url, title: values.title, titleEn: '',
+    owners: ['first@example.org', 'second@example.org'].map(accountId) } }]);
+  deps.publishLink = async () => { throw new Error('temporary'); };
+  const failed = await post(values);
+  assert.equal(failed.statusCode, 503);
+  assert.match(failed.body, /Publication could not finish/);
+  assert.match(failed.body, /notes\?a=1&amp;b=2/);
+});
+
+test('a shared external link survives retries, respects each grant and never calls object storage',
+  { skip: !endpoint }, async () => {
+    const library = materialStore(call);
+    const admin = materialAdmin(call);
+    const url = 'https://example.org/' + crypto.randomUUID() + '#chapter';
+    const owners = Array.from({ length: 28 }, () => accountId(crypto.randomUUID() + '@example.org'));
+    const publisher = 'publisher-' + crypto.randomUUID();
+    const link = { url, title: 'Запись', titleEn: 'Recording', owners: [...owners, owners[0]] };
+    for (let i = 0; i < 2; i++) await publishLink(call, link, publisher);
+    const [item] = await library.list(publisher, 'ru');
+    assert.equal(item.title, link.title);
+    const path = '/profile/materials/' + item.id;
+    const open = owner => invoke({ store: { session: async () => ({ owner, lang: 'en' }), recordVisit: async () => {} },
+      materials: library, sign: () => assert.fail('External URLs go directly to their host') }, 'GET', path,
+    { cookies: ['__Host-zavarov-session=' + token] });
+    for (const owner of [owners[0], owners.at(-1)]) {
+      assert.deepEqual(await library.list(owner, 'en'), [{ id: item.id, title: link.titleEn }]);
+      assert.equal((await open(owner)).headers.Location, url);
+    }
+    assert.equal((await open('unassigned')).statusCode, 404);
+    await assert.rejects(admin.reserve(item.id, 'some/file.mp4'));
+    await admin.changeAccess(item.id, owners[0], false);
+    assert.equal((await open(owners[0])).statusCode, 404);
+    assert.equal((await open(owners[1])).headers.Location, url);
+  });
 
 test('the owner sees whole-ruble daily spending in both languages, with ties rounded away from zero', () => {
   for (const [amount, rubles] of [[3.58, 4], [3.5, 4], [3.49, 3], [0.5, 1], [0.49, 0], [0, 0], [-0.49, 0], [-1.5, -2]]) {
@@ -396,7 +458,7 @@ test('only a verified owner session can read the directory and HEAD never loads 
     assert.match(page.body, /<time datetime="2026-11-29">/);
     assert.doesNotMatch(page.body, /materials-empty|materials-title-desktop/);
   }
-  assert.deepEqual([reads, visits, lists], [2, 4, 2]);
+  assert.deepEqual([reads, visits, lists], [2, 4, 4]);
   assert.equal(analyticsReads, 2);
   const partial = await invoke({ ...deps, analytics: async () => { throw new Error('offline'); } }, 'GET', '/profile', { cookies });
   assert.equal(partial.statusCode, 200);

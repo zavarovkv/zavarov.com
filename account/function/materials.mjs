@@ -9,6 +9,13 @@ export const catalogKey = id => key(catalogPrefix + id);
 export const libraryKey = owner => key('library:' + owner);
 export const grantAttribute = id => grantPrefix + id;
 
+export function grantUpdate(id, owner) {
+  return {
+    TableName: table, Key: libraryKey(owner), UpdateExpression: 'SET #grant = :yes',
+    ExpressionAttributeNames: { '#grant': grantAttribute(id) }, ExpressionAttributeValues: { ':yes': { BOOL: true } },
+  };
+}
+
 export function materialStore(call) {
   function get(Key, projection) {
     return call('GetItem', { TableName: table, Key, ConsistentRead: true, ...projection });
@@ -25,14 +32,16 @@ export function materialStore(call) {
     return materials.sort((a, b) => a.title.localeCompare(b.title, lang));
   }
 
-  async function objectFor(owner, id) {
+  async function targetFor(owner, id) {
     const grant = await get(libraryKey(owner), {
       ProjectionExpression: '#grant', ExpressionAttributeNames: { '#grant': grantAttribute(id) },
     });
     if (!grant.Item?.[grantAttribute(id)]?.BOOL) return null;
     const { Item } = await get(catalogKey(id));
-    return Item?.title ? Item.objectKey.S : null;
+    if (!Item?.title) return null;
+    if (Item.objectKey?.S) return { objectKey: Item.objectKey.S };
+    return Item.externalUrl?.S ? { url: Item.externalUrl.S } : null;
   }
 
-  return { list, objectFor };
+  return { list, targetFor };
 }

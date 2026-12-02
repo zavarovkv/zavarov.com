@@ -195,6 +195,13 @@ A recording or handout has one catalog entry and one object in the private
 entire webinar. The profile lists only items granted to the signed-in address.
 Granting access works before someone's first sign-in and sends no email.
 
+To share an external link, open **Materials → Add a link** in the administrator’s profile.
+Enter its title, HTTPS address, optional English title and recipients’ emails. The administrator
+and those recipients see it in their materials. The link lives in the same YDB catalog as files.
+Opening it checks the current grant and redirects to the external service, whose own sharing
+settings still apply. The existing `grant`, `revoke` and `rename` commands accept the material ID
+from its profile link. Repeating the same submission reuses that item and adds the recipients.
+
 Publish directly from a local file. The operator command snapshots it on local disk,
 hashes its contents with SHA-256 and reserves the material ID for those bytes.
 The CLI uploads to a content-addressed key, preserving the file's media type.

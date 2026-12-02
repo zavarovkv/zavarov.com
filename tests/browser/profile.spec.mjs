@@ -68,7 +68,9 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         registrations: { value: 1, day: reportDays(Date.now()).moscow },
         balance: { value: balanceAmount, currency: 'RUB', at: '2026-11-30T06:00:00Z' },
         expense: { value: 3.58, currency: 'RUB', day: '2026-11-29' },
-      }), materials: { list: async () => {
+      }), publishLink: async link => {
+        items.push({ id: 'notes', title: link.title });
+      }, materials: { list: async () => {
         if (!libraryAvailable) throw new Error('Library offline');
         return items;
       } }, origin: site });
@@ -372,6 +374,13 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(counters.first().locator('.account-analytics-change')).toHaveCount(0);
     await expect(counters.nth(1).locator('.beauty-stat-delta')).toHaveCSS('font-size', '13px');
     await expect(counters.first().locator('dt')).toHaveCSS('font-size', '16px');
+    await page.getByRole('link', { name: 'Add a link' }).click();
+    await page.getByLabel('Title', { exact: true }).fill('Workshop notes');
+    await page.getByLabel('Link URL').fill('https://example.org/notes');
+    await page.getByLabel('Share with').fill('reader@example.org');
+    await page.getByRole('button', { name: 'Publish' }).click();
+    await expect(page).toHaveURL(site + '/profile?lang=en#materials');
+    await expect(page.getByRole('link', { name: 'Workshop notes' })).toBeVisible();
     directoryOwner = false;
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.addInitScript(() => {

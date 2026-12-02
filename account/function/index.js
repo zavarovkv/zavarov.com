@@ -4,6 +4,7 @@ exports.handler = async function handler(event, context) {
     import('./server.mjs'), import('./store.mjs'), import('./mail.mjs'), import('./materials.mjs'),
   ]);
   const { accountId, normalizeEmail } = await import('./identity.mjs');
+  const { publishLink } = await import('./material-links.mjs');
   const adminEmail = normalizeEmail(process.env.ACCOUNT_ADMIN_EMAIL);
   const iamToken = context.token?.access_token;
   if (!iamToken || !process.env.DOCUMENT_API_ENDPOINT) {
@@ -29,6 +30,7 @@ exports.handler = async function handler(event, context) {
     store: accountStore(call),
     adminOwner: adminEmail ? accountId(adminEmail) : null,
     materials: materialStore(call),
+    publishLink: (link, owner) => publishLink(call, link, owner),
     analytics: async () => (await import('./analytics.mjs')).readAnalytics(call),
     layout: async lang => (await import('./layout.mjs')).getSiteLayout(lang),
     sign: async objectKey => {
