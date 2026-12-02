@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
 import { siteLayouts } from '../../account/function/layout.mjs';
 import { reportDays } from '../../account/function/analytics.mjs';
+import { accountId } from '../../account/function/identity.mjs';
 import { handleAccount } from '../../account/function/server.mjs';
 
 test('sign-in lasts 30 days, survives a browser restart and ends on logout', async ({ playwright, browserName, channel, baseURL }) => {
@@ -32,7 +33,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
       used = true;
       return session;
     },
-    session: async token => token === session && !loggedOut ? { owner: directoryOwner ? 'test-admin' : 'test-owner', lang: 'ru' } : null,
+    session: async token => token === session && !loggedOut ? { owner: directoryOwner ? 'test-admin' : accountId('reader@example.org'), lang: 'ru' } : null,
     logout: async token => { loggedOut = token === session; },
   };
   const dir = await mkdtemp(join(tmpdir(), 'zavarov-profile-'));
@@ -468,6 +469,15 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.locator('.account-toggle').click();
     await expect(page.locator('.account-form input')).toBeVisible();
+    const [eventId] = events.keys();
+    const invitation = site + '/profile/open?lang=ru&event=' + eventId;
+    expect((await page.goto(invitation)).status()).toBe(404);
+    used = loggedOut = false;
+    await page.goto(invitation + '&t=' + link);
+    await expect(page).toHaveURL(site + '/profile?lang=ru#event-' + eventId);
+    await expect(page.locator('#event-' + eventId).getByRole('heading', { name: 'Консультация' })).toBeVisible();
+    await page.goto(invitation);
+    await expect(page).toHaveURL(site + '/profile?lang=ru#event-' + eventId);
   } finally {
     await context?.close();
     if (server?.listening) {

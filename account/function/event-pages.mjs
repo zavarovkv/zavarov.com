@@ -38,7 +38,7 @@ const closeIcon = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" s
 
 export function eventTable(events, lang) {
   const t = copy[lang];
-  const rows = events.map(item => `<tr><td><a href="${editorURL(lang, item.id)}" data-event-editor>${t[item.type]}</a></td><td class="beauty-align-end">${item.recipients.length}</td></tr>`).join('');
+  const rows = events.map(item => `<tr id="event-${item.id}"><td><a href="${editorURL(lang, item.id)}" data-event-editor>${t[item.type]}</a></td><td class="beauty-align-end">${item.recipients.length}</td></tr>`).join('');
   return (rows ? `<div class="beauty-scroll" role="region" aria-label="${t.events}" tabindex="0"><table class="event-table">
     <thead><tr><th scope="col">${t.type}</th><th scope="col" class="beauty-align-end">${t.participants}</th></tr></thead><tbody>${rows}</tbody></table></div>` : '') +
     `<p><a href="${editorURL(lang)}" data-event-editor>${t.add}</a></p>`;

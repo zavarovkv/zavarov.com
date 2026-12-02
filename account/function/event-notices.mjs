@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { directoryTable } from './directory.mjs';
-import { table } from './store.mjs';
 import { PostboxRejection } from './mail.mjs';
 import { accountId } from './identity.mjs';
 
@@ -15,20 +14,14 @@ export function noticeJob(event, recipients, language) {
 
 // Claim before contacting Postbox. A timeout or a lost database acknowledgement
 // must never send a second copy. Only a definite provider rejection releases the claim.
-async function sendOnce(call, send, message) {
-  const { item, recipient } = message;
-  const Key = { id: { S: 'event-notice:' + item.id + ':' + accountId(recipient) } };
+async function sendOnce({ store, send }, message) {
+  const token = await store.claimInvitation(message);
+  if (!token) return;
   try {
-    await call('PutItem', { TableName: table, Item: Key, ConditionExpression: 'attribute_not_exists(id)' });
-  } catch (error) {
-    if (error.code === 'ConditionalCheckFailedException') return;
-    throw error;
-  }
-  try {
-    await send(message);
+    await send({ ...message, token });
   } catch (error) {
     if (error instanceof PostboxRejection) {
-      await call('DeleteItem', { TableName: table, Key });
+      await store.releaseInvitation(message, token);
       throw error;
     }
     console.error('Event email delivery unconfirmed; duplicate suppressed');
@@ -59,10 +52,10 @@ export async function deliverEventNotices(call, get, delivery, revision, deadlin
       for (let i = 0; i < pending.length && Date.now() < deadline; i += 4) {
         const recipients = pending.slice(i, i + 4);
         const sent = await Promise.allSettled(recipients.map(async recipient => {
-          await delivery.register(recipient);
+          await delivery.store.registerInvitee(recipient);
           const event = await get(row.eventId.S);
           if (event?.granted[accountId(recipient)] === job.directoryOrder.S) {
-            await sendOnce(call, delivery.send, { recipient, item: event, language: row.language.S });
+            await sendOnce(delivery, { recipient, item: event, language: row.language.S });
           }
           return recipient;
         }));

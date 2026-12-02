@@ -39,13 +39,16 @@ test('invitations identify the event by its localized type and link to that even
     ['en', 'seminar', 'seminar materials'], ['en', 'consultation', 'consultation materials'],
   ]) {
     const item = { id: crypto.randomUUID(), type };
-    await sendEventNotice({ iamToken: 'test', item, recipient: 'reader@example.org', language });
+    const token = 'a'.repeat(43);
+    await sendEventNotice({ iamToken: 'test', item, recipient: 'reader@example.org', language, token });
     const letter = JSON.parse(request.mock.calls.at(-1).arguments[1].body);
     assert.deepEqual(letter.Destination, { ToAddresses: ['reader@example.org'] });
     const { Subject, Body } = letter.Content.Simple;
     assert.ok(Subject.Data.includes(materials));
     assert.ok(Body.Text.Data.includes(materials));
     assert.ok(Body.Html.Data.includes(materials));
-    assert.ok(Body.Text.Data.includes('https://zavarov.com/profile/open?lang=' + language + '&event=' + item.id));
+    const href = 'https://zavarov.com/profile/open?lang=' + language + '&event=' + item.id + '&t=' + token;
+    assert.ok(Body.Text.Data.includes(href));
+    assert.ok(Body.Html.Data.includes(href.replaceAll('&', '&amp;')));
   }
 });

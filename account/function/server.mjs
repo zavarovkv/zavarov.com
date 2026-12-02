@@ -109,35 +109,46 @@ export async function handleAccount(event, { store, deliver, materials, events, 
       }
       return send(202);
     }
-    if ((read || post) && path === '/profile/confirm') {
+    if ((read || post) && (path === '/profile/confirm' || path === '/profile/open')) {
       pageLang = language(/^en\b/i.test(headers.get('accept-language') ?? '') ? 'en' : 'ru');
       if (post && type !== 'application/x-www-form-urlencoded') return send(415);
       const linkToken = post ? new URLSearchParams(body).get('token') : event.queryStringParameters?.t;
+      const invitation = path === '/profile/open';
+      let item;
+      let target = '/profile';
+      if (invitation) {
+        const id = event.queryStringParameters?.event;
+        if (!uuid.test(id)) return page(404, pageLang, 'not-found');
+        const session = token && await store.session(token);
+        if (!session && !tokenPattern.test(linkToken ?? '')) return page(404, pageLang, 'not-found');
+        item = await events.get(id);
+        if (!item) return page(404, pageLang, 'not-found');
+        pageLang = language(session?.lang ?? pageLang);
+        target = '/profile?lang=' + pageLang + '#event-' + id;
+        if (session) {
+          if (!canRead(item, session.owner, adminOwner)) return page(404, pageLang, 'not-found');
+          responseHeaders.Location = target;
+          return send(303);
+        }
+      }
       if (tokenPattern.test(linkToken ?? '')) {
         if (post) {
-          const session = await store.redeem(linkToken);
-          if (session) return redirect('/profile', session);
+          const session = await store.redeem(linkToken, item);
+          if (session) return redirect(target, session);
         } else {
-          const link = await store.link(linkToken);
+          const link = await store.link(linkToken, item);
           if (link) {
             responseHeaders['Content-Security-Policy'] += '; script-src ' + enterScriptSource;
-            return send(200, enterPage(link.lang, linkToken));
+            return send(200, enterPage(link.lang, linkToken, item?.id));
           }
         }
       }
-      return await page(410, pageLang, 'expired');
+      return invitation ? page(404, pageLang, 'not-found') : page(410, pageLang, 'expired');
     }
     if (post && path === '/profile/logout') {
       const sessionLang = token && await store.logout(token);
       const lang = new URLSearchParams(body).get('lang') ?? sessionLang;
       return redirect(lang === 'en' ? '/en/' : '/');
-    }
-    if (read && path === '/profile/open') {
-      const session = token && await store.session(token);
-      if (!session) return page(200, pageLang, 'open');
-      const id = event.queryStringParameters?.event;
-      responseHeaders.Location = '/profile?lang=' + language(session.lang) + (uuid.test(id) ? '#event-' + id : '#materials');
-      return send(303);
     }
     if (token && ((read && profileHome) || ((read || post) && (linkEditor || edit)) || (post && upload))) {
       const session = await store.session(token);

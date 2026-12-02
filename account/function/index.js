@@ -17,7 +17,7 @@ exports.handler = async function handler(event, context) {
   const events = eventStore(call);
   const store = accountStore(call);
   const notify = (revision, deadline) => deliverEventNotices(call, events.get, {
-    register: email => store.registerInvitee(email),
+    store,
     send: message => sendEventNotice({ ...message, iamToken }),
   }, revision, deadline);
   if (!event.requestContext && event.messages?.[0]?.event_metadata?.event_type === 'yandex.cloud.events.serverless.triggers.TimerMessage') {

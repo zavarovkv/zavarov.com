@@ -8,6 +8,7 @@ const newToken = () => randomBytes(32).toString('base64url');
 const string = value => ({ S: value });
 const number = value => ({ N: String(value) });
 const key = id => ({ id: string(id) });
+const noticeId = (id, email) => 'event-notice:' + id + ':' + accountId(email);
 export const table = 'consultation_account';
 
 // One document table with a string partition key "id" and TTL on "expires".
@@ -54,10 +55,16 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
     };
   }
 
-  async function validLink(token) {
+  function linkWrite(token, email, lang, version, time, fields = {}) {
+    return put('link:' + hash(token), {
+      email: string(email), lang: string(lang), generation: number(version), expires: number(time + linkLifetime), ...fields,
+    });
+  }
+  async function validLink(token, event) {
     const item = await get('link:' + hash(token));
-    if (!item || Number(item.expires.N) <= now()) return null;
+    if (!item || Number(item.expires.N) <= now() || item.eventId?.S !== event?.id) return null;
     const email = item.email.S;
+    if (event && (!event.recipients.includes(email) || !item.grant?.S || event.granted[accountId(email)] !== item.grant.S)) return null;
     if (Number(item.generation.N) !== await generation(email)) return null;
     return { email, lang: item.lang.S, generation: Number(item.generation.N) };
   }
@@ -85,9 +92,7 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
           await transact([
             { ConditionCheck: generationCondition(email, version) },
             ...updates,
-            put('link:' + hash(token), {
-              email: string(email), lang: string(lang), generation: number(version), expires: number(time + linkLifetime),
-            }),
+            linkWrite(token, email, lang, version, time),
           ]);
           return token;
         } catch (error) {
@@ -102,6 +107,29 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
           version = current;
         }
       }
+    },
+    // The durable send claim and its individual sign-in credential must exist together.
+    async claimInvitation({ item, recipient, language }) {
+      const marker = noticeId(item.id, recipient);
+      const token = newToken();
+      const version = await generation(recipient);
+      try {
+        await transact([
+          { Put: { TableName: table, Item: key(marker), ConditionExpression: 'attribute_not_exists(id)' } },
+          linkWrite(token, recipient, language, version, now(), {
+            eventId: string(item.id), grant: string(item.granted[accountId(recipient)]),
+          }),
+        ]);
+        return token;
+      } catch (error) {
+        if (error.code === 'TransactionCanceledException' && await get(marker)) return null;
+        throw error;
+      }
+    },
+    releaseInvitation({ item, recipient }, token) {
+      return transact([noticeId(item.id, recipient), 'link:' + hash(token)].map(id => ({
+        Delete: { TableName: table, Key: key(id) },
+      })));
     },
     link: validLink,
     cancel(token) { return remove('link:' + hash(token)); },
@@ -121,8 +149,8 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
         if (error.code !== 'TransactionCanceledException' || !(await get(owner))?.directoryOrder) throw error;
       }
     },
-    async redeem(token, retryInvitationRace = true) {
-      const link = await validLink(token);
+    async redeem(token, event, retryRace = true) {
+      const link = await validLink(token, event);
       if (!link) return null;
       const session = newToken();
       const time = now();
@@ -141,6 +169,10 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
       if (firstLogin) condition.ConditionExpression = '(' + condition.ConditionExpression + ') AND attribute_not_exists(directoryOrder)';
       try {
         await transact([
+          ...(event ? [{ ConditionCheck: {
+            TableName: table, Key: key('event:' + event.id), ConditionExpression: '#rev = :rev',
+            ExpressionAttributeNames: { '#rev': 'revision' }, ExpressionAttributeValues: { ':rev': string(event.revision) },
+          } }] : []),
           { Delete: { TableName: table, Key: key('link:' + hash(token)),
             ConditionExpression: '#expires > :now', ExpressionAttributeNames: { '#expires': 'expires' },
             ExpressionAttributeValues: { ':now': number(time) },
@@ -156,8 +188,14 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
         ]);
       } catch (error) {
         if (error.code === 'TransactionCanceledException') {
-          if (!(await validLink(token))) return null;
-          if (firstLogin && retryInvitationRace && (await get(owner))?.directoryOrder) return this.redeem(token, false);
+          if (!(await validLink(token, event))) return null;
+          if (event) {
+            const current = await get('event:' + event.id);
+            if (current?.revision?.S !== event.revision) {
+              return current && retryRace ? this.redeem(token, JSON.parse(current.document.S), false) : null;
+            }
+          }
+          if (firstLogin && retryRace && (await get(owner))?.directoryOrder) return this.redeem(token, event, false);
         }
         throw error;
       }

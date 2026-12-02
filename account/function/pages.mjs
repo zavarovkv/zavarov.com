@@ -125,9 +125,10 @@ document.addEventListener('visibilitychange', enter);
 enter();`;
 export const enterScriptSource = "'sha256-" + createHash('sha256').update(enterScript).digest('base64') + "'";
 
-export function enterPage(lang, token) {
+export function enterPage(lang, token, eventId) {
   const label = text[lang].enter;
-  return `<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>${label}</title><form method="post" action="/profile/confirm?lang=${lang}"><input type="hidden" name="token" value="${escape(token)}"><noscript><button>${label}</button></noscript></form><script>${enterScript}</script></html>`;
+  const action = eventId ? '/profile/open?lang=' + lang + '&amp;event=' + encodeURIComponent(eventId) : '/profile/confirm?lang=' + lang;
+  return `<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>${label}</title><form method="post" action="${action}"><input type="hidden" name="token" value="${escape(token)}"><noscript><button>${label}</button></noscript></form><script>${enterScript}</script></html>`;
 }
 
 export const unavailableMessage = lang => text[lang].unavailable;
@@ -183,7 +184,6 @@ export function accountPage(layouts, lang, view, { items = [], events = [], item
     return article(view === 'expired' ? t.expired : t.unavailable, `<p><a href="${home}" data-request-login>${t.retry}</a></p>`);
   }
   if (view === 'unavailable') return article(t.unavailable, `<p><a href="">${t.reload}</a></p>`);
-  if (view === 'open') return article(t.enter, `<p><a href="${lang === 'en' ? '/en/' : '/'}" data-request-login>${t.enter}</a></p>`);
   if (view === 'event-editor') return render(item?.revision ? eventCopy(lang).edit : eventCopy(lang).add, eventEditor(lang, { item, error }));
   if (view === 'add-link') return render(t.addLink, materialEditor(lang, { fields, error }));
   const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}?lang=${lang}">${escape(title)}</a></li>`).join('');

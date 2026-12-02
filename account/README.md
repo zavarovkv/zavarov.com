@@ -213,8 +213,12 @@ for both listings and all attachment endpoints; membership index rows are discov
 New participant grants enqueue individual Postbox notices in the same transaction as the
 event revision. Dispatch registers missing users before sending. The invitation date appears
 as the registration date; the last visit stays blank until an authenticated visit.
-Email identifies the event by its localized type and links to the cabinet. A signed-out visitor
-uses the existing email sign-in. Editing event content or resubmitting the same form does
+Email identifies the event by its localized type. Its individual link signs the recipient in
+once within 15 minutes and opens the event in the cabinet. Opening a link with an active
+session checks the current audience. A signed-out visitor using an old invitation without a
+credential, an expired link or a withdrawn grant receives the standard 404. Removing and
+restoring access does not revive an old sign-in credential.
+Editing event content or resubmitting the same form does
 not issue new notices. Removing a participant and granting them access again to that event
 also keeps the original invitation history. A withdrawn invitation is skipped if its grant is no longer current.
 Delivery is attempted immediately. Configure a timer with payload `event-notices` and

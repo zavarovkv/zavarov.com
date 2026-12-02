@@ -551,7 +551,7 @@ test('event grants, invitations, retries and edited attachments share one author
     const mail = [];
     let offline = true;
     const dispatch = rev => deliverEventNotices(call, events.get, {
-      register: email => store.registerInvitee(email),
+      store,
       send: async ({ item, recipient }) => {
         if (offline && recipient === bob) throw new PostboxRejection('Provider rate limit');
         mail.push([item.id, recipient]);
@@ -614,7 +614,7 @@ test('only the owner can issue an upload URL and sign-in is required to open an 
   const path = '/profile/admin/events/upload';
   const cookies = ['__Host-zavarov-session=' + token];
   let owner = 'reader';
-  const deps = { adminOwner: 'admin', store: { session: async () => ({ owner, lang: 'en' }) },
+  const deps = { adminOwner: 'admin', events: { get: async id => id === item.id ? item : null }, store: { session: async () => ({ owner, lang: 'en' }) },
     sign: async (key, method) => { assert.equal(method, 'PUT'); assert.ok(key.startsWith('events/' + item.id + '/')); return 'https://storage.example/upload'; } };
   const upload = (values, headers = {}) => invoke(deps, 'POST', path, { cookies,
     headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ eventId: item.id, name: 'notes.pdf', size: 42, ...values }) });
@@ -625,9 +625,57 @@ test('only the owner can issue an upload URL and sign-in is required to open an 
   for (const bad of [{ eventId: '../other' }, { name: '../notes.pdf' }, { size: 5000000001 }]) assert.equal((await upload(bad)).statusCode, 422);
   assert.equal((await upload({})).statusCode, 200);
   const target = '/profile/open?lang=en&event=' + item.id;
-  assert.match((await invoke(deps, 'GET', target)).body, /data-request-login/);
+  assert.equal((await invoke(deps, 'GET', target)).statusCode, 404);
   assert.equal((await invoke(deps, 'GET', target, { cookies })).headers.Location, '/profile?lang=en#event-' + item.id);
+  owner = 'another-reader';
+  assert.equal((await invoke(deps, 'GET', target, { cookies })).statusCode, 404);
 });
+
+test('event invitations sign in only their recipient, once, while the original grant is active',
+  { skip: !endpoint }, async () => {
+    const { blankEvent, eventStore } = await import('../account/function/events.mjs');
+    let now = Math.floor(Date.now() / 1000);
+    const store = accountStore(call, () => now);
+    const events = eventStore(call);
+    const deps = { store, events };
+    const input = blankEvent();
+    const [alice, bob, cara] = ['alice', 'bob', 'cara'].map(name => name + input.id + '@example.org');
+    input.recipients = [alice, bob, cara];
+    const save = item => events.save(item, 'owner', assert.fail, 'ru', async () => {});
+    await save(input);
+    const item = await events.get(input.id);
+    const issue = async recipient => {
+      await store.registerInvitee(recipient);
+      return store.claimInvitation({ item, recipient, language: 'ru' });
+    };
+    const a = await issue(alice), b = await issue(bob), c = await issue(cara);
+    const url = '/profile/open?lang=ru&event=' + item.id;
+    const redeem = key => invoke(deps, 'POST', url, {
+      headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: key }).toString(),
+    });
+    assert.equal((await invoke(deps, 'GET', url)).statusCode, 404);
+    assert.equal((await invoke(deps, 'GET', url + '&t=' + a)).statusCode, 200);
+    assert.equal((await invoke(deps, 'HEAD', url + '&t=' + a)).body, '');
+    assert.equal(await store.redeem(a), null);
+    await save({ ...input, revision: item.revision, recipients: [alice, cara] });
+    assert.equal(await store.redeem(b, item), null); // Even a stale read cannot restore a revoked grant.
+    await save({ ...input, revision: (await events.get(item.id)).revision });
+    assert.equal((await redeem(b)).statusCode, 404);
+    assert.equal((await invoke(deps, 'GET', url + '&t=' + b)).statusCode, 404);
+    const attempts = await Promise.all([redeem(a), redeem(a)]);
+    assert.deepEqual(attempts.map(r => r.statusCode).sort(), [303, 404]);
+    const ok = attempts.find(r => r.statusCode === 303);
+    assert.equal(ok.headers.Location, '/profile?lang=ru#event-' + item.id);
+    const cookie = ok.headers['Set-Cookie'].split(';')[0];
+    assert.equal((await store.session(cookie.split('=')[1])).owner, accountId(alice));
+    assert.equal((await invoke(deps, 'GET', url, { cookies: [cookie] })).statusCode, 303);
+    assert.equal((await invoke(deps, 'GET', url + '&t=' + a)).statusCode, 404);
+    const other = { ...blankEvent(), recipients: [cara] };
+    await save(other);
+    assert.equal(await store.redeem(c, await events.get(other.id)), null);
+    now += 900;
+    assert.equal((await redeem(c)).statusCode, 404);
+  });
 
 test('an uncertain provider response and a lost queue acknowledgement cannot duplicate an invitation',
   { skip: !endpoint }, async () => {
@@ -638,7 +686,7 @@ test('an uncertain provider response and a lost queue acknowledgement cannot dup
     let revision;
     await events.save(item, 'admin', assert.fail, 'ru', async value => { revision = value; });
     let attempts = 0;
-    const delivery = { register: async () => {}, send: async () => { attempts++; throw new Error('Connection closed after send'); } };
+    const delivery = { store: accountStore(call), send: async () => { attempts++; throw new Error('Connection closed after send'); } };
     let lost = true;
     const database = (action, data) => {
       if (lost && action === 'DeleteItem' && data.Key.directoryOrder?.S === revision) {
