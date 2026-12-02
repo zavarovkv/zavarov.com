@@ -37,7 +37,7 @@ export function readEventForm(form) {
     recipients: field('recipients').split(/[\s,;]+/).filter(Boolean),
     video: null, files: [], links,
   };
-  const problem = error => ({ event, error });
+  const problem = (error, linkIndex) => ({ event, error, linkIndex });
   const video = form.getAll('videoAsset');
   const files = form.getAll('fileAsset');
   event.video = video.length ? attachment(video[0]) : null;
@@ -51,7 +51,11 @@ export function readEventForm(form) {
   if (files.length !== event.files.length || files.length > 50) return problem('files');
   const ids = [...event.files, ...(event.video ? [event.video] : [])].map(asset => asset.id);
   if (new Set(ids).size !== ids.length) return problem('files');
-  if (links.length > 50 || links.some(link => !httpsAddress(link.url) || link.title.length > 240)) return problem('links');
+  if (links.length > 50) return problem('linkLimit');
+  for (const [index, link] of links.entries()) {
+    if (!httpsAddress(link.url)) return problem('links', index);
+    if (link.title.length > 240) return problem('linkTitle', index);
+  }
   event.links = links.map(link => ({ title: link.title, url: httpsAddress(link.url) }));
   return { event };
 }

@@ -175,7 +175,7 @@ export async function handleAccount(event, { store, deliver, materials, events, 
             return page(200, pageLang, 'event-editor', { item });
           }
           if (type !== 'application/x-www-form-urlencoded') return send(415);
-          const { event: item, error } = readEventForm(new URLSearchParams(body));
+          const { event: item, error, linkIndex } = readEventForm(new URLSearchParams(body));
           const json = headers.get('accept') === 'application/json';
           const validate = json && event.queryStringParameters?.validate === '1';
           let issue = error;
@@ -187,8 +187,8 @@ export async function handleAccount(event, { store, deliver, materials, events, 
           }
           if (issue) {
             const status = issue === 'conflict' ? 409 : 422;
-            return json ? send(status, JSON.stringify({ error: issue, message: eventCopy(pageLang).errors[issue] }), 'application/json')
-              : page(status, pageLang, 'event-editor', { item, error: issue });
+            return json ? send(status, JSON.stringify({ error: issue, linkIndex, message: eventCopy(pageLang).errors[issue] }), 'application/json')
+              : page(status, pageLang, 'event-editor', { item, error: issue, linkIndex });
           }
           responseHeaders.Location = '/profile?lang=' + pageLang + '#materials';
           return send(json ? 204 : 303);

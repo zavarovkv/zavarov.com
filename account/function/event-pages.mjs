@@ -6,12 +6,13 @@ const copy = {
   ru: {
     add: 'Добавить событие', edit: 'Редактировать событие', events: 'События', type: 'Тип',
     seminar: 'Семинар', consultation: 'Консультация', participants: 'Участники', recipients: 'Почта участников',
-    hint: 'По одному адресу в строке. Новым участникам придет письмо со ссылкой в кабинет.',
-    video: 'Видеозапись', files: 'Файлы', links: 'Ссылки', linkTitle: 'Подпись ссылки', url: 'Адрес ссылки', more: 'Еще ссылка',
-    remove: 'Убрать', save: 'Сохранить', back: 'К материалам', close: 'Закрыть',
+    hint: 'По одному адресу в строке. При первом добавлении участник получит письмо со ссылкой в кабинет.',
+    video: 'Видеозапись', files: 'Файлы', links: 'Ссылки', linkTitle: 'Подпись (необязательно)', url: 'Адрес ссылки', more: 'Добавить ссылку',
+    addVideo: 'Добавить запись', replaceVideo: 'Заменить запись', addFiles: 'Добавить файлы',
+    remove: 'Убрать', removeLink: 'Убрать ссылку {n}', save: 'Сохранить', back: 'К материалам', close: 'Закрыть',
     uploading: 'Загрузка', saving: 'Сохранение…', watch: 'Смотреть запись', noJS: 'Для загрузки файлов включите JavaScript.',
     errors: {
-      recipients: 'Проверьте почту участников.', audience: 'В одно событие можно добавить до 500 участников.', type: 'Выберите тип события.', links: 'Укажите HTTPS-адрес для каждой ссылки и подпись до 240 символов. Можно добавить до 50 ссылок.',
+      recipients: 'Проверьте почту участников.', audience: 'В одно событие можно добавить до 500 участников.', type: 'Выберите тип события.', links: 'Укажите полный адрес ссылки, начиная с https://.', linkTitle: 'Сократите подпись до 240 символов.', linkLimit: 'Можно добавить до 50 ссылок.',
       video: 'Выберите один видеофайл до 5 ГБ.', files: 'Выберите до 50 файлов, каждый до 5 ГБ.',
       upload: 'Не удалось подтвердить загрузку файла. Проверьте файл и попробуйте еще раз.',
       conflict: 'Событие изменилось в другой вкладке. Откройте его заново, чтобы увидеть изменения.',
@@ -20,12 +21,13 @@ const copy = {
   en: {
     add: 'Add an event', edit: 'Edit event', events: 'Events', type: 'Type',
     seminar: 'Seminar', consultation: 'Consultation', participants: 'Participants', recipients: 'Participant emails',
-    hint: 'One address per line. New participants will receive an email with a link to their account.',
-    video: 'Recording', files: 'Files', links: 'Links', linkTitle: 'Link label', url: 'Link URL', more: 'Add another link',
-    remove: 'Remove', save: 'Save', back: 'Back to materials', close: 'Close',
+    hint: 'One address per line. Each participant gets an email the first time you add them to this event.',
+    video: 'Recording', files: 'Files', links: 'Links', linkTitle: 'Label (optional)', url: 'Link URL', more: 'Add a link',
+    addVideo: 'Add recording', replaceVideo: 'Replace recording', addFiles: 'Add files',
+    remove: 'Remove', removeLink: 'Remove link {n}', save: 'Save', back: 'Back to materials', close: 'Close',
     uploading: 'Uploading', saving: 'Saving…', watch: 'Watch recording', noJS: 'Enable JavaScript to upload files.',
     errors: {
-      recipients: 'Check the participant email addresses.', audience: 'An event can have up to 500 participants.', type: 'Choose an event type.', links: 'Give each link an HTTPS URL and a label of up to 240 characters. You can add up to 50 links.',
+      recipients: 'Check the participant email addresses.', audience: 'An event can have up to 500 participants.', type: 'Choose an event type.', links: 'Enter the full link URL starting with https://.', linkTitle: 'Keep the label to 240 characters or fewer.', linkLimit: 'You can add up to 50 links.',
       video: 'Choose one video file up to 5 GB.', files: 'Choose up to 50 files of up to 5 GB each.',
       upload: 'The file upload could not be verified. Check the file and try again.',
       conflict: 'Another tab changed this event. Reopen it to see the latest version.',
@@ -56,28 +58,54 @@ export function eventMaterials(events, lang) {
   }).join('');
 }
 
-export function eventEditor(lang, { item = blankEvent(), error = '', dialog = false } = {}) {
+const editorGroup = { audience: 'recipients', linkTitle: 'links', linkLimit: 'links', conflict: 'form', upload: 'form', save: 'form' };
+
+export function eventEditor(lang, { item = blankEvent(), error = '', linkIndex, dialog = false } = {}) {
   const t = copy[lang];
   const heading = item.revision ? t.edit : t.add;
   const tag = dialog ? 'dialog' : 'section';
   const close = dialog ? `<button class="search-close" type="button" aria-label="${t.close}">${closeIcon}</button>`
     : `<a class="search-close" href="/profile?lang=${lang}#materials" aria-label="${t.back}">${closeIcon}</a>`;
-  const invalid = key => error === key ? ' aria-invalid="true" aria-describedby="event-error"' : '';
-  const row = link => `<div class="event-link-row"><label>${t.linkTitle}<input name="linkTitle" maxlength="240" value="${escape(link.title)}"></label><label>${t.url}<input name="url" type="url" placeholder="https://" value="${escape(link.url)}"${invalid('links')}></label><button type="button" data-remove-link hidden>${t.remove}</button></div>`;
-  const existing = (file, name) => `<label class="event-existing"><input type="checkbox" name="${name}" value="${escape(JSON.stringify(file))}" checked> ${escape(file.name)}</label>`;
+  const errorGroup = editorGroup[error] ?? error;
+  const feedback = group => `<p class="event-error" data-error-for="${group}" id="event-error-${group}" role="alert" tabindex="-1"${errorGroup === group ? '' : ' hidden'}>${errorGroup === group ? t.errors[error] : ''}</p>`;
+  const invalid = (group, match = true) => errorGroup === group && match ? ' aria-invalid="true"' : '';
+  const row = (group, label, content, fieldId) => {
+    const caption = fieldId ? `<label class="event-label" for="${fieldId}">${label}</label>`
+      : `<span class="event-label" id="event-label-${group}">${label}</span>`;
+    const grouping = fieldId ? '' : ` role="${group === 'type' ? 'radiogroup' : 'group'}" aria-labelledby="event-label-${group}"`;
+    return `<div class="event-field" data-field="${group}"${grouping}>${caption}<div class="event-body">${content}${feedback(group)}</div></div>`;
+  };
+  const remove = (name = t.remove) => `<button type="button" class="event-remove" data-remove hidden aria-label="${escape(name)}" title="${t.remove}">${closeIcon}</button>`;
+  const linkRow = (link, index) => {
+    const bad = index === linkIndex;
+    return `<div class="event-link-row">
+      <label>${t.url}<input name="url" type="url" inputmode="url" spellcheck="false" autocapitalize="none" placeholder="https://" maxlength="4096" value="${escape(link.url)}" aria-describedby="event-error-links"${invalid('links', bad && error === 'links')}></label>
+      <label>${t.linkTitle}<input name="linkTitle" maxlength="240" value="${escape(link.title)}" aria-describedby="event-error-links"${invalid('links', bad && error === 'linkTitle')}></label>
+      ${remove()}</div>`;
+  };
+  const uploadField = (kind, assets, action) => {
+    const video = kind === 'video';
+    const name = video ? 'videoAsset' : 'fileAsset';
+    const attached = assets.map(asset => `<li data-existing><label><input type="checkbox" name="${name}" value="${escape(JSON.stringify(asset))}" checked><span>${escape(asset.name)}</span></label>${remove(t.remove + ' ' + asset.name)}</li>`).join('');
+    return row(kind, t[kind], `<ul class="event-files" role="list">${attached}</ul>
+      <label class="event-picker event-text-action" hidden><input type="file" data-pick="${kind}" ${video ? 'accept="video/*"' : 'multiple'} aria-describedby="event-error-${kind}"${invalid(kind)}><span>${action}</span></label>
+      ${video ? '' : '<noscript>' + t.noJS + '</noscript>'}`);
+  };
+  const types = eventTypes.map(type => `<label><input type="radio" name="type" value="${type}"${item.type === type ? ' checked' : ''} aria-describedby="event-error-type"${invalid('type')} required>${t[type]}</label>`).join('');
   return `<${tag} id="event-editor" class="search-dialog account-dialog material-editor" aria-labelledby="event-heading"><div class="search-panel">
     <div class="search-form"><h1 id="event-heading" class="no-anchor">${heading}</h1>${close}</div>
     <form class="material-editor-form event-form" method="post" action="${editorURL(lang, item.revision ? item.id : '')}"
       data-uploading="${t.uploading}" data-saving="${t.saving}" data-save-error="${t.errors.save}" data-upload-error="${t.errors.upload}"
-      data-video-error="${t.errors.video}" data-files-error="${t.errors.files}" data-max-size="${maxUploadBytes}">
+      data-video-error="${t.errors.video}" data-files-error="${t.errors.files}" data-max-size="${maxUploadBytes}"
+      data-add-video="${t.addVideo}" data-replace-video="${t.replaceVideo}" data-remove-label="${t.remove}" data-remove-link="${t.removeLink}">
       <input type="hidden" name="id" value="${escape(item.id)}"><input type="hidden" name="revision" value="${escape(item.revision)}">
-      <div class="event-field"><label for="event-type">${t.type}</label><select id="event-type" name="type"${invalid('type')}>${eventTypes.map(type => `<option value="${type}"${item.type === type ? ' selected' : ''}>${t[type]}</option>`).join('')}</select></div>
-      <fieldset><legend>${t.video}</legend>${item.video ? existing(item.video, 'videoAsset') : ''}<input hidden type="file" data-pick="video" accept="video/*" aria-label="${t.video}"></fieldset>
-      <fieldset><legend>${t.files}</legend>${item.files.map(file => existing(file, 'fileAsset')).join('')}<input hidden type="file" data-pick="files" multiple aria-label="${t.files}"><noscript>${t.noJS}</noscript></fieldset>
-      <fieldset data-links><legend>${t.links}</legend>${[...item.links, {title:'',url:''}].map(row).join('')}<button type="button" data-more hidden>${t.more}</button></fieldset>
-      <label>${t.recipients}<textarea name="recipients" rows="3" spellcheck="false" autocapitalize="none" aria-describedby="event-email-hint"${error === 'recipients' ? ' aria-invalid="true"' : ''}>${escape(item.recipients.join('\n'))}</textarea></label>
-      <small id="event-email-hint">${t.hint}</small>
-      <p id="event-error" role="alert"${error ? '' : ' hidden'}>${t.errors[error] ?? ''}</p>
-      <div class="event-actions"><button type="submit">${t.save}</button><span role="status" aria-live="polite"></span></div>
+      ${row('type', t.type, `<div class="event-types">${types}</div>`)}
+      ${uploadField('video', item.video ? [item.video] : [], item.video ? t.replaceVideo : t.addVideo)}
+      ${uploadField('files', item.files, t.addFiles)}
+      ${row('links', t.links, `<div data-links>${item.links.map(linkRow).join('')}${linkRow({ title: '', url: '' }, -1)}</div><button type="button" class="event-text-action" data-more hidden>${t.more}</button>`)}
+      ${row('recipients', t.recipients, `<textarea id="event-recipients" name="recipients" rows="3" spellcheck="false" autocapitalize="none" aria-describedby="event-email-hint event-error-recipients"${invalid('recipients')}>${escape(item.recipients.join('\n'))}</textarea>
+        <small id="event-email-hint">${t.hint}</small>`, 'event-recipients')}
+      <template data-file-row><li><span></span>${remove()}</li></template>
+      <div class="event-actions">${feedback('form')}<button type="submit">${t.save}</button><span role="status" aria-live="polite"></span></div>
     </form></div></${tag}>`;
 }

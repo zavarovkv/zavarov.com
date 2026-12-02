@@ -164,7 +164,7 @@ function materialEditor(lang, { dialog = false, fields = {}, error }) {
     </form></div></${tag}>`;
 }
 
-export function accountPage(layouts, lang, view, { items = [], events = [], item, users = [], total = users.length, analytics = {}, after, continued, signedIn = false, fields = {}, error } = {}) {
+export function accountPage(layouts, lang, view, { items = [], events = [], item, users = [], total = users.length, analytics = {}, after, continued, signedIn = false, fields = {}, error, linkIndex } = {}) {
   if (view === 'not-found') return layouts.blog('404');
   const t = text[lang];
   const render = signedIn && layouts.profile ? layouts.profile : layouts.blog;
@@ -184,7 +184,7 @@ export function accountPage(layouts, lang, view, { items = [], events = [], item
     return article(view === 'expired' ? t.expired : t.unavailable, `<p><a href="${home}" data-request-login>${t.retry}</a></p>`);
   }
   if (view === 'unavailable') return article(t.unavailable, `<p><a href="">${t.reload}</a></p>`);
-  if (view === 'event-editor') return render(item?.revision ? eventCopy(lang).edit : eventCopy(lang).add, eventEditor(lang, { item, error }));
+  if (view === 'event-editor') return render(item?.revision ? eventCopy(lang).edit : eventCopy(lang).add, eventEditor(lang, { item, error, linkIndex }));
   if (view === 'add-link') return render(t.addLink, materialEditor(lang, { fields, error }));
   const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}?lang=${lang}">${escape(title)}</a></li>`).join('');
   const list = links ? `<ul>${links}</ul>` : '';

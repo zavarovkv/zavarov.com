@@ -19,6 +19,8 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
   let libraryAvailable = true;
   let items = [{ id: 'webinar', title: 'Запись вебинара' }];
   const events = new Map();
+  const uploadedFiles = [];
+  let interruptUpload = false;
   let directoryOwner = false;
   let visitorCount = 42;
   let balanceAmount = 120.99;
@@ -53,7 +55,16 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         res.end('Home');
         return;
       }
-      if (url.pathname.startsWith('/fixture-upload/')) { for await (const _chunk of req) {} res.end(); return; }
+      if (url.pathname.startsWith('/fixture-upload/')) {
+        const name = decodeURIComponent(url.pathname).split('/').at(-1);
+        for await (const _chunk of req) {}
+        if (interruptUpload && name === 'slides.pdf') {
+          interruptUpload = false;
+          res.writeHead(503);
+        } else uploadedFiles.push(name);
+        res.end();
+        return;
+      }
       if (!url.pathname.startsWith('/profile')) {
         const asset = await fetch(new URL(url.pathname, baseURL));
         res.writeHead(asset.status, { 'Content-Type': asset.headers.get('content-type') ?? 'application/octet-stream' });
@@ -381,7 +392,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     const materialAction = page.getByRole('link', { name: 'Add an event' });
     const editor = page.getByRole('dialog', { name: 'Add an event' });
     const profileLocation = page.url();
-    for (const width of [1280, 390]) {
+    for (const width of [1280, 390, 320]) {
       await page.setViewportSize({ width, height: 800 });
       await materialAction.click();
       await expect(editor).toBeVisible();
@@ -392,7 +403,10 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
       expect(bounds.width).toBeCloseTo(width, 0);
       expect(bounds.height).toBeCloseTo(800, 0);
       await expect(editor.locator('.search-form')).toHaveCSS('border-bottom-width', '0px');
-      await expect(editor.getByRole('combobox', { name: 'Type' })).toBeFocused();
+      await expect(editor.getByRole('radio', { name: 'Seminar' })).toBeFocused();
+      await expect(editor.getByRole('radiogroup', { name: 'Type' })).toBeVisible();
+      await expect(editor.getByLabel('Link URL')).toHaveCount(0);
+      expect(await editor.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       await expect(editor.locator('[name="title"], [name="titleEn"]')).toHaveCount(0);
       if (width === 390) await editor.getByRole('button', { name: 'Close' }).click();
       else await page.keyboard.press('Escape');
@@ -400,32 +414,63 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
       await expect(materialAction).toBeFocused();
     }
     await materialAction.click();
-    await editor.getByLabel('Type', { exact: true }).selectOption('consultation');
-    await editor.getByLabel('Files', { exact: true }).setInputFiles([
-      { name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('PDF') },
-      { name: 'slides.pdf', mimeType: 'application/pdf', buffer: Buffer.from('Slides') },
-    ]);
-    await editor.getByLabel('Recording', { exact: true }).setInputFiles({ name: 'recording.mp4', mimeType: 'video/mp4', buffer: Buffer.from('Video') });
-    await page.getByLabel('Link URL').fill('https://example.org/notes');
-    await editor.getByRole('button', { name: 'Add another link' }).click();
-    await editor.getByLabel('Link URL').nth(1).fill('https://example.org/slides');
+    await page.keyboard.press('ArrowRight');
+    await expect(editor.getByRole('radio', { name: 'Consultation' })).toBeChecked();
+    const filesInput = editor.getByLabel('Add files', { exact: true });
+    const pdf = name => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('PDF') });
+    await filesInput.setInputFiles(pdf('notes.pdf'));
+    await filesInput.setInputFiles([pdf('slides.pdf'), pdf('draft.pdf')]);
+    await editor.getByRole('button', { name: 'Remove draft.pdf' }).click();
+    await expect(editor.getByRole('button', { name: 'Remove slides.pdf' })).toBeFocused();
+    await editor.getByLabel('Add recording', { exact: true }).setInputFiles({ name: 'recording.mp4', mimeType: 'video/mp4', buffer: Buffer.from('Video') });
+    const more = editor.getByRole('button', { name: 'Add a link' });
+    const urls = editor.getByLabel('Link URL');
+    await more.click();
+    await expect(urls.first()).toBeFocused();
+    await editor.getByRole('button', { name: 'Remove link 1' }).click();
+    await expect(more).toBeFocused();
+    await more.click();
+    await urls.first().fill('https://example.org/notes');
+    await more.click();
+    await urls.nth(1).fill('http://example.org/slides');
     await page.getByLabel('Participant emails').fill('invalid');
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(editor.getByRole('alert')).toHaveText('Check the participant email addresses.');
     await expect(page).toHaveURL(profileLocation);
-    await expect(editor.getByLabel('Type', { exact: true })).toHaveValue('consultation');
+    await expect(editor.getByLabel('Participant emails')).toBeFocused();
+    await expect(editor.getByRole('radio', { name: 'Consultation' })).toBeChecked();
     await page.getByLabel('Participant emails').fill('reader@example.org');
+    await editor.getByRole('button', { name: 'Save' }).click();
+    await expect(urls.nth(1)).toBeFocused();
+    await expect(urls.nth(1)).toHaveAttribute('aria-invalid', 'true');
+    await expect(editor.getByRole('alert')).toHaveText('Enter the full link URL starting with https://.');
+    await urls.nth(1).fill('https://example.org/slides');
+    await expect(editor.getByRole('alert')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await materialAction.click();
+    await expect(editor.getByLabel('Link URL').nth(1)).toHaveValue('https://example.org/slides');
+    interruptUpload = true;
+    await editor.getByRole('button', { name: 'Save' }).click();
+    await expect(filesInput).toBeFocused();
+    await expect(editor.getByRole('alert')).toContainText('file');
+    expect(events.size).toBe(0);
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page).toHaveURL(site + '/profile?lang=en#materials');
+    expect(uploadedFiles).toEqual(['recording.mp4', 'notes.pdf', 'slides.pdf']);
     const table = page.getByRole('region', { name: 'Events' }).getByRole('table');
     await expect(table.getByRole('columnheader')).toHaveText(['Type', 'Participants']);
     const row = table.getByRole('row').filter({ hasText: 'Consultation' });
     await row.getByRole('link', { name: 'Consultation' }).click();
     const editing = page.getByRole('dialog', { name: 'Edit event' });
-    await expect(editing.getByLabel('Type', { exact: true })).toHaveValue('consultation');
-    await expect(editing.getByLabel('notes.pdf')).toBeChecked();
-    await expect(editing.getByLabel('slides.pdf')).toBeChecked();
-    await expect(editing.getByLabel('recording.mp4')).toBeChecked();
+    await expect(editing.getByRole('radio', { name: 'Consultation' })).toBeChecked();
+    for (const name of ['notes.pdf', 'slides.pdf', 'recording.mp4']) {
+      await expect(editing.getByRole('button', { name: 'Remove ' + name })).toBeVisible();
+    }
+    await expect(editing.getByText('draft.pdf', { exact: true })).toHaveCount(0);
+    await editing.getByLabel('Replace recording').setInputFiles({ name: 'replacement.mp4', mimeType: 'video/mp4', buffer: Buffer.from('New') });
+    await expect(editing.getByRole('button', { name: 'Remove recording.mp4' })).toHaveCount(0);
+    await editing.getByRole('button', { name: 'Remove replacement.mp4' }).click();
+    await expect(editing.getByRole('button', { name: 'Remove recording.mp4' })).toBeVisible();
     await expect(editing.getByLabel('Link URL').nth(1)).toHaveValue('https://example.org/slides');
     await editing.getByLabel('Participant emails').fill('reader@example.org\nnew@example.org');
     await editing.getByRole('button', { name: 'Save' }).click();
@@ -434,7 +479,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await direct.route('**/*.js', route => route.abort());
     await direct.goto(site + '/profile/admin/links?lang=ru');
     await expect(direct.getByRole('heading', { name: 'Добавить событие' })).toBeVisible();
-    await expect(direct.getByRole('combobox', { name: 'Тип' })).toHaveValue('seminar');
+    await expect(direct.getByRole('radio', { name: 'Семинар' })).toBeChecked();
     await expect(direct.locator('[name="title"], [name="titleEn"]')).toHaveCount(0);
     await direct.getByRole('link', { name: 'К материалам' }).click();
     await expect(direct).toHaveURL(site + '/profile?lang=ru#materials');
