@@ -11,15 +11,28 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     const actions = page.locator('.featured-posts .post-list-actions');
     const archive = actions.locator('a').first();
     const random = actions.getByRole('link', { name: label, exact: true });
+    const typography = element => {
+      const { fontFamily, fontSize, fontWeight, color } = getComputedStyle(element);
+      return { fontFamily, fontSize, fontWeight, color };
+    };
+    const projectStyle = await page.locator('.project-title .project-name').first().evaluate(typography);
+    for (const link of [archive, random]) {
+      expect(await link.locator('.archive-label').evaluate(typography)).toEqual(projectStyle);
+    }
+    const list = page.locator('.featured-posts .blog-posts');
     await expect(archive).toHaveAttribute('href', home + 'blog/');
     const left = await archive.boundingBox();
     const right = await random.boundingBox();
+    const articles = await list.boundingBox();
+    expect(left.y - (articles.y + articles.height)).toBeCloseTo(20, 0);
     expect(right.y).toBeCloseTo(left.y, 0);
     expect(right.x).toBeGreaterThan(left.x + left.width);
     for (const width of [768, 320]) {
       await page.setViewportSize({ width, height: 800 });
       const top = await archive.boundingBox();
       const bottom = await random.boundingBox();
+      const articles = await list.boundingBox();
+      expect(top.y - (articles.y + articles.height)).toBeCloseTo(20, 0);
       expect(bottom.x).toBeCloseTo(top.x, 0);
       expect(bottom.y - (top.y + top.height)).toBeCloseTo(8, 0);
     }
