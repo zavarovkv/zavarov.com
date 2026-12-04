@@ -188,7 +188,7 @@ export function accountPage(layouts, lang, view, { items = [], events = [], item
   }
   if (view === 'event-editor') return render(item?.revision ? eventCopy(lang).edit : eventCopy(lang).add, eventEditor(lang, { item, error, linkIndex }));
   if (view === 'add-link') return render(t.addLink, materialEditor(lang, { fields, error }));
-  const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}?lang=${lang}">${escape(title)}</a></li>`).join('');
+  const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}?lang=${lang}" target="_blank" rel="noopener noreferrer">${escape(title)}</a></li>`).join('');
   const list = links ? `<ul>${links}</ul>` : '';
   if (view === 'users') {
     const first = continued ? `<p><a href="?lang=${lang}">${t.first}</a></p>` : '';

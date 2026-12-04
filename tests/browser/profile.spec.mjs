@@ -173,7 +173,9 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(heading).toHaveAccessibleName('Материалы');
     await expect(heading).toHaveCSS('font-size', desktopTitleSize);
     await expect(page.locator('main').getByRole('link', { name: 'консультаций' })).toHaveAttribute('href', '/consultation/');
-    await expect(page.getByRole('link', { name: 'Запись вебинара' })).toHaveAttribute('href', '/profile/materials/webinar?lang=ru');
+    const webinar = page.getByRole('link', { name: 'Запись вебинара' });
+    await expect(webinar).toHaveAttribute('href', '/profile/materials/webinar?lang=ru');
+    await expect(webinar).toHaveAttribute('target', '_blank');
     await expect(page.locator('header .title')).toBeVisible();
     const banner = page.getByRole('banner');
     await expect(banner.getByRole('link', { name: 'На главную' })).toHaveAttribute('href', '/');
@@ -444,7 +446,8 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await editor.getByRole('button', { name: 'Remove link 1' }).click();
     await expect(more).toBeFocused();
     await more.click();
-    await urls.first().fill('https://example.org/notes');
+    const materialURL = site + '/';
+    await urls.first().fill(materialURL);
     await more.click();
     await urls.nth(1).fill('http://example.org/slides');
     await page.getByLabel('Participant emails').fill('invalid');
@@ -572,6 +575,13 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(eventSection.locator('h2 + p')).toHaveText('Спасибо за встречу!');
     await expect(eventSection.locator('h2 + p + p')).toHaveText('Разберите <пример> из записи.');
     await expect(eventSection.locator('p > strong')).toHaveText('Материалы');
+    const newTab = context.waitForEvent('page');
+    await eventSection.getByRole('link', { name: materialURL, exact: true }).click();
+    const materialTab = await newTab;
+    await expect(materialTab).toHaveURL(materialURL);
+    await expect(page).toHaveURL(site + '/profile?lang=ru#event-' + eventId);
+    expect(await materialTab.evaluate(() => window.opener === null)).toBe(true);
+    await materialTab.close();
     const secondEvent = page.locator('#event-' + secondId);
     for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 800 });
@@ -583,6 +593,8 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.goto(site + '/profile?lang=en');
     await expect(materialHeading).toHaveText(updatedTitle + ', 02/12/2026');
     await expect(eventSection.locator('p > strong')).toHaveText('Materials');
+    await expect(eventSection.getByRole('link', { name: 'Watch recording' })).toHaveAttribute('target', '_blank');
+    await expect(eventSection.getByRole('link', { name: 'notes.pdf' })).toHaveAttribute('target', '_blank');
     await page.goto(invitation);
     await expect(page).toHaveURL(site + '/profile?lang=ru#event-' + eventId);
     directoryOwner = true;
