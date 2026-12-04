@@ -192,8 +192,11 @@
         body: JSON.stringify({ eventId: form.elements.id.value, name: file.name, size: file.size }), signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]) });
       if (!ticket.ok) throw new Error(form.dataset.uploadError);
       const { asset, url } = await ticket.json();
+      let contentType = 'application/octet-stream';
+      if (video) contentType = file.type;
+      else if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) contentType = 'application/pdf';
       const response = await fetch(url, { method: 'PUT', body: file, credentials: 'omit', referrerPolicy: 'no-referrer',
-        headers: { 'Content-Type': video ? file.type : 'application/octet-stream', 'If-None-Match': '*' }, signal });
+        headers: { 'Content-Type': contentType, 'If-None-Match': '*' }, signal });
       if (!response.ok) throw new Error(form.dataset.uploadError);
       uploaded.set(file, asset);
       return asset;

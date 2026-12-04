@@ -61,7 +61,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         if (interruptUpload && name === 'slides.pdf') {
           interruptUpload = false;
           res.writeHead(503);
-        } else uploadedFiles.push(name);
+        } else uploadedFiles.push([name, req.headers['content-type']]);
         res.end();
         return;
       }
@@ -433,8 +433,8 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await editor.getByLabel('Message', { exact: true }).fill('До встречи!');
     await expect(editor.getByRole('radio', { name: 'Consultation' })).toBeChecked();
     const filesInput = editor.getByLabel('Add files', { exact: true });
-    const pdf = name => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('PDF') });
-    await filesInput.setInputFiles(pdf('notes.pdf'));
+    const pdf = (name, mimeType = 'application/pdf') => ({ name, mimeType, buffer: Buffer.from('%PDF-1.7') });
+    await filesInput.setInputFiles(pdf('notes.pdf', 'application/octet-stream'));
     await filesInput.setInputFiles([pdf('slides.pdf'), pdf('draft.pdf')]);
     await editor.getByRole('button', { name: 'Remove draft.pdf' }).click();
     await expect(editor.getByRole('button', { name: 'Remove slides.pdf' })).toBeFocused();
@@ -473,7 +473,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     expect(events.size).toBe(0);
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page).toHaveURL(site + '/profile?lang=en#events');
-    expect(uploadedFiles).toEqual(['recording.mp4', 'notes.pdf', 'slides.pdf']);
+    expect(uploadedFiles).toEqual([['recording.mp4', 'video/mp4'], ['notes.pdf', 'application/pdf'], ['slides.pdf', 'application/pdf']]);
     const table = page.getByRole('region', { name: 'Events' }).getByRole('table');
     await expect(table.getByRole('columnheader')).toHaveText(['Title', 'Type', 'Participants', 'Added']);
     const row = table.getByRole('row').filter({ hasText: 'Consultation' });
