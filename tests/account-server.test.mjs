@@ -430,7 +430,9 @@ test('only a verified owner session can read the directory and HEAD never loads 
   let visits = 0;
   let lists = 0;
   let analyticsReads = 0;
-  const deps = { adminOwner: admin, analytics: async () => { analyticsReads++; return {}; }, store: {
+  let inventoryReads = 0;
+  const deps = { adminOwner: admin, listObjects: async () => { inventoryReads++; return [{ key: 'events/old/asset/orphan.pdf', added: 1000 }]; },
+    analytics: async () => { analyticsReads++; return {}; }, store: {
     session: async () => ({ owner, lang: 'ru' }),
     recordVisit: async who => { assert.equal(who, owner); visits++; },
     listUsers: async () => {
@@ -444,17 +446,19 @@ test('only a verified owner session can read the directory and HEAD never loads 
   for (const adminOwner of [undefined, admin]) {
     const page = await invoke({ ...deps, adminOwner }, 'GET', path, { cookies });
     assert.match(page.body, /Материалы/);
-    assert.doesNotMatch(page.body, /reader&amp;one|account-users|account-analytics/);
+    assert.doesNotMatch(page.body, /reader&amp;one|account-users|account-analytics|orphan\.pdf/);
   }
   owner = admin;
   await invoke(deps, 'HEAD', '/profile', { cookies });
   assert.equal(analyticsReads, 0);
+  assert.equal(inventoryReads, 0);
   assert.deepEqual([reads, visits, lists], [0, 2, 2]);
   for (const [lang, title, events] of [['ru', 'Пользователи', 'События'], ['en', 'Users', 'Events']]) {
     const page = await invoke(deps, 'GET', '/profile?lang=' + lang, { cookies });
     assert.equal(page.headers['Cache-Control'], 'private, no-store');
     assert.ok(page.body.includes(`<h1 id="users">${title}</h1>`));
     assert.ok(page.body.includes(`<h1 id="events">${events}</h1>`));
+    assert.match(page.body, /<td>orphan\.pdf<\/td><td>(?:Файл|File)<\/td><td class="beauty-align-end">0<\/td>/);
     assert.match(page.body, /id="account-stat-users"[^>]*>51<\/a>/);
     assert.match(page.body, /reader&amp;one@example.org/);
     assert.match(page.body, /<time datetime="2026-11-29">/);
@@ -462,6 +466,11 @@ test('only a verified owner session can read the directory and HEAD never loads 
   }
   assert.deepEqual([reads, visits, lists], [2, 4, 4]);
   assert.equal(analyticsReads, 2);
+  assert.equal(inventoryReads, 2);
+  const noStorage = await invoke({ ...deps, listObjects: async () => { throw new Error('offline'); } }, 'GET', '/profile', { cookies });
+  assert.equal(noStorage.statusCode, 200);
+  assert.match(noStorage.body, /Не удалось загрузить список файлов/);
+  assert.match(noStorage.body, /reader&amp;one@example.org/);
   const partial = await invoke({ ...deps, analytics: async () => { throw new Error('offline'); } }, 'GET', '/profile', { cookies });
   assert.equal(partial.statusCode, 200);
   assert.match(partial.body, /Нет данных/);
@@ -567,6 +576,7 @@ test('event grants, invitations, retries and edited attachments share one author
     const linkBeforeInvite = await store.issue(alice, 'ru', crypto.randomUUID());
     assert.equal(await save(input), undefined);
     const initial = await events.get(input.id);
+    assert.equal(initial.links[0].added, initial.created);
     assert.deepEqual(mail, [[input.id, alice]]);
     assert.equal((await events.list(accountId(alice), admin))[0].id, input.id);
     assert.deepEqual(await events.list(accountId(cara), admin), []);
@@ -578,13 +588,16 @@ test('event grants, invitations, retries and edited attachments share one author
     await dispatch(initial.revision);
     await save(input);
     assert.deepEqual(mail.map(pair => pair[1]), [alice,bob]);
-    const edit = { ...input, revision: initial.revision, recipients: [bob,cara], files: input.files.slice(1) };
+    const edit = { ...input, revision: initial.revision, recipients: [bob,cara], files: input.files.slice(1),
+      links: [{ ...input.links[0], title: 'Updated notes' }, { title: 'Archive', url: 'https://example.org/archive' }] };
     assert.equal(await save(edit), undefined);
     assert.deepEqual(mail.at(-1), [input.id, cara]);
     assert.equal(mail.length, 3);
     assert.equal(await save({ ...input, type: 'consultation' }), 'conflict');
     assert.deepEqual(await events.list(accountId(alice), admin), []);
     const latest = await events.get(input.id);
+    assert.equal(latest.links[0].added, initial.created);
+    assert.ok(latest.links[1].added >= initial.created);
     const url = '/profile/events/' + input.id + '/';
     const open = (email, part) => invoke({ events, adminOwner: admin, store: { session: async () => ({ owner: accountId(email), lang: 'ru' }) },
       sign: async key => 'https://storage.example/' + key }, 'GET', url + part, { cookies: ['__Host-zavarov-session=' + token] });

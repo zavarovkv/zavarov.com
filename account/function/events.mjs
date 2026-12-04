@@ -116,7 +116,10 @@ export function eventStore(call) {
         Put: { TableName: directoryTable, Item: membership(owner, input.id) },
       })) });
     }
-    const event = { ...content, digest, granted, revision: next, created: previous?.created ?? Date.now() };
+    const now = Date.now();
+    const previousLinks = new Map(previous?.links.map(link => [link.url, link.added]));
+    const links = content.links.map(link => ({ ...link, added: previousLinks.has(link.url) ? previousLinks.get(link.url) : now }));
+    const event = { ...content, links, digest, granted, revision: next, created: previous?.created ?? now };
     try {
       await call('TransactWriteItems', { TransactItems: [{ Put: { TableName: table, Item: { ...key(input.id), revision: { S: event.revision }, document: { S: JSON.stringify(event) } },
         ConditionExpression: revision ? '#rev = :prev' : 'attribute_not_exists(id)',

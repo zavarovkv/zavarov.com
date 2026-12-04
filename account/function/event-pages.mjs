@@ -6,6 +6,7 @@ const copy = {
   ru: {
     add: 'Добавить событие', edit: 'Редактировать событие', events: 'События', type: 'Тип', title: 'Название', untitled: 'Без названия',
     message: 'Сообщение', materials: 'Материалы',
+    file: 'Файл', link: 'Ссылка', storageUnavailable: 'Не удалось загрузить список файлов из хранилища. Показаны материалы из кабинета.',
     seminar: 'Семинар', consultation: 'Консультация', participants: 'Участники', recipients: 'Почта участников',
     added: 'Добавлено', deleteEvent: 'Удалить', confirmDelete: 'Подтвердить удаление', cancel: 'Отмена',
     deleteHint: 'Участники потеряют доступ к этому событию и его материалам в кабинете.',
@@ -27,6 +28,7 @@ const copy = {
   en: {
     add: 'Add an event', edit: 'Edit event', events: 'Events', type: 'Type', title: 'Title', untitled: 'Untitled',
     message: 'Message', materials: 'Materials',
+    file: 'File', link: 'Link', storageUnavailable: 'Could not load the files in storage. Showing materials from the account.',
     seminar: 'Seminar', consultation: 'Consultation', participants: 'Participants', recipients: 'Participant emails',
     added: 'Added', deleteEvent: 'Delete', confirmDelete: 'Confirm deletion', cancel: 'Cancel',
     deleteHint: 'Participants will lose access to this event and its materials in their accounts.',
@@ -56,24 +58,36 @@ export function eventDeleteForm(lang, item, retry = false) {
     ${retry ? `<button type="submit">${copy[lang].retryDelete}</button>` : ''}</form>`;
 }
 
-function creationDay({ created }) {
-  return Number.isFinite(created) ? dayOf(created / 1000) : '';
+function creationDay(timestamp) {
+  return Number.isFinite(timestamp) ? dayOf(timestamp / 1000) : '';
 }
 
 export function eventTable(events, lang) {
   const t = copy[lang];
   const rows = events.map(item => `<tr id="event-${item.id}"><td><a href="${editorURL(lang, item.id)}" data-event-editor>${escape(item.title || t.untitled)}</a></td><td>${t[item.type]}</td><td class="beauty-align-end">${item.recipients.length}</td>
-    <td class="beauty-align-end beauty-nowrap">${calendarDate(creationDay(item), lang)}</td></tr>`).join('');
+    <td class="beauty-align-end beauty-nowrap">${calendarDate(creationDay(item.created), lang)}</td></tr>`).join('');
   return (rows ? `<div class="beauty-scroll" role="region" aria-label="${t.events}" tabindex="0"><table class="event-table">
     <thead><tr><th scope="col">${t.title}</th><th scope="col">${t.type}</th><th scope="col" class="beauty-align-end">${t.participants}</th><th scope="col" class="beauty-align-end" aria-sort="descending">${t.added}</th></tr></thead><tbody>${rows}</tbody></table></div>` : '') +
     `<p><a href="${editorURL(lang)}" data-event-editor>${t.add}</a></p>`;
+}
+
+export function materialsTable(items, lang) {
+  const t = copy[lang];
+  const rows = items.map(({ title, path, type, events, added }) => {
+    const name = escape(title);
+    const link = path ? `<a href="${escape(path)}?lang=${lang}" target="_blank" rel="noopener noreferrer">${name}</a>` : name;
+    return `<tr><td>${link}</td><td>${t[type]}</td><td class="beauty-align-end">${events}</td>
+      <td class="beauty-align-end beauty-nowrap">${calendarDate(creationDay(added), lang)}</td></tr>`;
+  }).join('');
+  return `<div class="beauty-scroll" role="region" aria-label="${t.materials}" tabindex="0"><table>
+    <thead><tr><th scope="col">${t.title}</th><th scope="col">${t.type}</th><th scope="col" class="beauty-align-end">${t.events}</th><th scope="col" class="beauty-align-end" aria-sort="descending">${t.added}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 export function eventMaterials(events, lang) {
   const t = copy[lang];
   return events.map(item => {
     const path = '/profile/events/' + item.id + '/';
-    const date = calendarDate(creationDay(item), lang, '');
+    const date = calendarDate(creationDay(item.created), lang, '');
     const message = (item.message || '').split(/\n(?:[ \t]*\n)+/).filter(Boolean)
       .map(paragraph => '<p>' + escape(paragraph).replaceAll('\n', '<br>') + '</p>').join('');
     const links = [...item.files.map(file => [file.id, file.name]), ...item.links.map(link => [linkId(link.url), link.title || link.url])];

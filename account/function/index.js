@@ -43,6 +43,7 @@ exports.handler = async function handler(event, context) {
     store, events, notify, bucket: process.env.MATERIALS_BUCKET,
     adminOwner: adminEmail ? accountId(adminEmail) : null,
     materials: materialStore(call),
+    listObjects: async () => (await import('./storage-inventory.mjs')).listMaterialObjects(process.env.MATERIALS_BUCKET, iamToken),
     publishLink: (link, owner) => publishLink(call, link, owner),
     analytics: async () => (await import('./analytics.mjs')).readAnalytics(call),
     layout: async lang => (await import('./layout.mjs')).getSiteLayout(lang),

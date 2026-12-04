@@ -1,4 +1,5 @@
-import { eventCopy, eventDeleteForm, eventEditor, eventMaterials, eventTable } from './event-pages.mjs';
+import { eventCopy, eventDeleteForm, eventEditor, eventMaterials, eventTable, materialsTable } from './event-pages.mjs';
+import { materialInventory } from './material-inventory.mjs';
 import { calendarDate, escapeHtml as escape } from './html.mjs';
 import { createHash } from 'node:crypto';
 import { reportDays } from './analytics.mjs';
@@ -162,7 +163,7 @@ function materialEditor(lang, { dialog = false, fields = {}, error }) {
     </form></div></${tag}>`;
 }
 
-export function accountPage(layouts, lang, view, { items = [], events = [], item, users = [], total = users.length, analytics = {}, after, continued, signedIn = false, fields = {}, error, linkIndex } = {}) {
+export function accountPage(layouts, lang, view, { items = [], events = [], objects = [], item, users = [], total = users.length, analytics = {}, after, continued, signedIn = false, fields = {}, error, linkIndex } = {}) {
   if (view === 'not-found') return layouts.blog('404');
   const t = text[lang];
   const render = signedIn && layouts.profile ? layouts.profile : layouts.blog;
@@ -188,17 +189,20 @@ export function accountPage(layouts, lang, view, { items = [], events = [], item
   }
   if (view === 'event-editor') return render(item?.revision ? eventCopy(lang).edit : eventCopy(lang).add, eventEditor(lang, { item, error, linkIndex }));
   if (view === 'add-link') return render(t.addLink, materialEditor(lang, { fields, error }));
-  const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}?lang=${lang}" target="_blank" rel="noopener noreferrer">${escape(title)}</a></li>`).join('');
-  const list = links ? `<ul>${links}</ul>` : '';
   if (view === 'users') {
+    const labels = eventCopy(lang);
+    const inventory = materialInventory(events, items, objects ?? [], lang);
     const first = continued ? `<p><a href="?lang=${lang}">${t.first}</a></p>` : '';
     const next = after ? `<p><a href="?lang=${lang}&amp;after=${encodeURIComponent(after)}">${t.next}</a></p>` : '';
     const content = `<section><h1 id="analytics">${t.analytics}</h1>${analyticsCounters(analytics, total, lang)}</section>
       <section><h1 id="users">${t.users}</h1>${first}${usersTable(users, lang)}${next}</section>
-      <section id="materials"><h1 id="events">${eventCopy(lang).events}</h1>${eventTable(events, lang)}${list}</section>`;
+      <section><h1 id="events">${labels.events}</h1>${eventTable(events, lang)}</section>
+      <section><h1 id="materials">${labels.materials}</h1>${objects === null ? `<p>${labels.storageUnavailable}</p>` : ''}${materialsTable(inventory, lang)}</section>`;
     return render(t.users, reading(content));
   }
   if (view !== 'profile') throw new Error('Unknown account page');
+  const links = items.map(({ id, title }) => `<li><a href="/profile/materials/${encodeURIComponent(id)}?lang=${lang}" target="_blank" rel="noopener noreferrer">${escape(title)}</a></li>`).join('');
+  const list = links ? `<ul>${links}</ul>` : '';
   const heading = `<span class="materials-title-desktop">${t.title}</span><span class="materials-title-mobile">${t.mobileTitle}</span>`;
   const intro = `<p${items.length || events.length ? '' : ' class="materials-empty"'}>${t.intro}</p>`;
   return article(t.accountTitle, intro + eventMaterials(events, lang) + list, heading);

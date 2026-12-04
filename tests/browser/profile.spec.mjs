@@ -20,6 +20,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
   let items = [{ id: 'webinar', title: 'Запись вебинара' }];
   const events = new Map();
   const uploadedFiles = [];
+  const objects = new Map();
   let interruptUpload = false;
   let directoryOwner = false;
   let visitorCount = 42;
@@ -56,12 +57,16 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         return;
       }
       if (url.pathname.startsWith('/fixture-upload/')) {
-        const name = decodeURIComponent(url.pathname).split('/').at(-1);
+        const key = decodeURIComponent(url.pathname.slice('/fixture-upload/'.length));
+        const name = key.split('/').at(-1);
         for await (const _chunk of req) {}
         if (interruptUpload && name === 'slides.pdf') {
           interruptUpload = false;
           res.writeHead(503);
-        } else uploadedFiles.push([name, req.headers['content-type']]);
+        } else {
+          uploadedFiles.push([name, req.headers['content-type']]);
+          objects.set(key, { key, added: Date.parse('2026-12-01T22:00:00Z') });
+        }
         res.end();
         return;
       }
@@ -77,7 +82,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
         requestContext: { http: { method: req.method, sourceIp: req.socket.remoteAddress } },
         rawPath: url.pathname, queryStringParameters: Object.fromEntries(url.searchParams),
         headers: req.headers, body: Buffer.concat(chunks).toString(),
-      }, { store, layout, adminOwner: 'test-admin', analytics: async () => ({
+      }, { store, layout, listObjects: async () => [...objects.values()], adminOwner: 'test-admin', analytics: async () => ({
         visitors: visitorCount == null ? undefined : { value: visitorCount, change: visitorCount - 45, timeZone: 'Europe/Moscow', day: reportDays(Date.now()).moscow },
         registrations: { value: 1, day: reportDays(Date.now()).moscow },
         balance: { value: balanceAmount, currency: 'RUB', at: '2026-11-30T06:00:00Z' },
@@ -229,7 +234,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.reload();
     const sections = page.getByRole('main').getByRole('heading', { level: 1 });
-    await expect(sections).toHaveText(['Analytics', 'Users', 'Events']);
+    await expect(sections).toHaveText(['Analytics', 'Users', 'Events', 'Materials']);
     const overview = page.getByRole('link', { name: 'Visitors 42' });
     await expect(overview).toHaveAttribute('href', 'https://analytics.google.com/analytics/web/#/a298430341p422747198/reports/intelligenthome');
     await expect(overview).toHaveAttribute('target', '_blank');
@@ -360,12 +365,12 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
       const cells = directory.locator(selector);
       for (const column of [1, 2]) await expect(cells.nth(column)).toHaveCSS('text-align', 'end');
     }
-    await expect(page.getByRole('columnheader')).toHaveText(['User', 'Joined', 'Last visited']);
+    await expect(directory.getByRole('columnheader')).toHaveText(['User', 'Joined', 'Last visited']);
     await expect(page.locator('.account-users time')).toHaveText(['29/11/2026', '01/12/2026']);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(page.locator('main .materials-title-mobile')).toHaveCount(0);
     await page.locator('footer .lang-toggle').click();
-    await expect(sections).toHaveText(['Аналитика', 'Пользователи', 'События']);
+    await expect(sections).toHaveText(['Аналитика', 'Пользователи', 'События', 'Материалы']);
     await expect(counters.locator('dt')).toHaveText(['Посетители', 'Пользователи', 'Баланс']);
     await expect(changes).toHaveText(['−3 за вчера', '+1 за вчера']);
     expect(await counters.last().getByRole('link').textContent()).toBe('120\u202f₽');
@@ -374,10 +379,10 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.reload();
     await expect(counters.last().getByRole('link')).toHaveText(/^0\s*₽$/);
     await checkDailyChanges();
-    await expect(page.getByRole('columnheader')).toHaveText(['Пользователь', 'Зарегистрировался', 'Посетил']);
+    await expect(page.getByRole('region', { name: 'Пользователи' }).getByRole('columnheader')).toHaveText(['Пользователь', 'Зарегистрировался', 'Посетил']);
     await expect(page.locator('.account-users time')).toHaveText(['29.11.2026', '01.12.2026']);
     await page.locator('footer .lang-toggle').click();
-    await expect(sections).toHaveText(['Analytics', 'Users', 'Events']);
+    await expect(sections).toHaveText(['Analytics', 'Users', 'Events', 'Materials']);
     await page.emulateMedia({ media: 'print' });
     await expect(emailCell).toHaveCSS('white-space', 'normal');
     expect(await emailCell.evaluate(cell => cell.scrollWidth <= cell.clientWidth + 1)).toBe(true);
@@ -476,6 +481,10 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     expect(uploadedFiles).toEqual([['recording.mp4', 'video/mp4'], ['notes.pdf', 'application/pdf'], ['slides.pdf', 'application/pdf']]);
     const table = page.getByRole('region', { name: 'Events' }).getByRole('table');
     await expect(table.getByRole('columnheader')).toHaveText(['Title', 'Type', 'Participants', 'Added']);
+    const inventory = page.getByRole('region', { name: 'Materials', exact: true });
+    await expect(inventory.getByRole('columnheader')).toHaveText(['Title', 'Type', 'Events', 'Added']);
+    await expect(inventory.getByRole('row').filter({ hasText: 'notes.pdf' }).getByRole('cell'))
+      .toHaveText(['notes.pdf', 'File', '1', '02/12/2026']);
     const row = table.getByRole('row').filter({ hasText: 'Consultation' });
     await expect(row.locator('time')).toHaveText('02/12/2026');
     await expect(row.locator('time')).toHaveAttribute('datetime', '2026-12-02');
@@ -620,6 +629,11 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(page.getByRole('heading', { name: 'События' })).toBeVisible();
     await expect(page.getByRole('link', { name: updatedTitle })).toHaveCount(0);
     expect(events.size).toBe(0);
+    const remaining = page.getByRole('region', { name: 'Материалы', exact: true });
+    await expect(remaining.getByRole('columnheader')).toHaveText(['Название', 'Тип', 'События', 'Добавлено']);
+    await expect(remaining.getByRole('row').filter({ hasText: 'notes.pdf' }).getByRole('cell'))
+      .toHaveText(['notes.pdf', 'Файл', '0', '02.12.2026']);
+    await expect(remaining.getByRole('link')).toHaveCount(0);
   } finally {
     await context?.close();
     if (server?.listening) {

@@ -21,13 +21,14 @@ export function materialStore(call) {
     return call('GetItem', { TableName: table, Key, ConsistentRead: true, ...projection });
   }
 
-  async function list(owner, lang) {
+  async function list(owner, lang, { includeTargets = false } = {}) {
     const { Item = {} } = await get(libraryKey(owner));
     const ids = Object.keys(Item).filter(name => name.startsWith(grantPrefix)).map(name => name.slice(grantPrefix.length));
     const rows = await batchGet(call, table, ids.map(catalogKey));
     const materials = rows.filter(row => row.title).map(row => ({
       id: row.id.S.slice(catalogPrefix.length),
       title: lang === 'en' ? row.titleEn?.S ?? row.title.S : row.title.S,
+      ...(includeTargets && { objectKey: row.objectKey?.S, url: row.externalUrl?.S }),
     }));
     return materials.sort((a, b) => a.title.localeCompare(b.title, lang));
   }

@@ -20,7 +20,7 @@ function sessionToken(event, headers) {
 }
 
 // API Gateway payload format 2.0. Only the gateway identity may invoke this function.
-export async function handleAccount(event, { store, deliver, materials, events, publishLink, sign, verifyUpload, notify, bucket, layout, analytics, adminOwner, origin = 'https://zavarov.com' }) {
+export async function handleAccount(event, { store, deliver, materials, events, publishLink, sign, verifyUpload, listObjects, notify, bucket, layout, analytics, adminOwner, origin = 'https://zavarov.com' }) {
   const { method, sourceIp } = event.requestContext.http;
   const path = event.rawPath;
   const headers = new Headers(event.headers);
@@ -239,12 +239,13 @@ export async function handleAccount(event, { store, deliver, materials, events, 
         if (method === 'GET') {
           await recordVisit(session.owner);
           if (isAdmin) {
-            const [directory, snapshot, items, eventList] = await Promise.all([
+            const [directory, snapshot, items, eventList, objects] = await Promise.all([
               store.listUsers(event.queryStringParameters?.after),
               analytics().catch(() => { console.error('Analytics cache unavailable'); return {}; }),
-              materials.list(session.owner, pageLang), events?.list(session.owner, adminOwner),
+              materials.list(session.owner, pageLang, { includeTargets: true }), events?.list(session.owner, adminOwner),
+              listObjects?.().catch(() => { console.error('Material storage inventory unavailable'); return null; }),
             ]);
-            data = { ...directory, analytics: snapshot, items, events: eventList };
+            data = { ...directory, analytics: snapshot, items, events: eventList, objects };
           } else {
             const [items, eventList] = await Promise.all([materials.list(session.owner, pageLang), events?.list(session.owner, adminOwner)]);
             data = { items, events: eventList };

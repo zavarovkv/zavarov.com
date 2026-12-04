@@ -206,8 +206,15 @@ to 5 GB each. Removing an attachment unlists it; the private object remains in s
 The Events table shows the original creation date in Moscow time, newest first. In the editor,
 choose **Delete** and confirm to remove the event from all accounts and revoke access through the
 cabinet, including outstanding invitations. Private objects remain in storage.
-Operators can review unreferenced uploads in the bucket. Previously issued signed read
-URLs remain valid until expiry. Existing individual materials and their URLs keep working.
+The owner's **Materials** table below Events lists event attachments, HTTPS links, individual
+materials granted to the owner, and uploads remaining in storage. Each row counts distinct
+current events. The same URL can occur in several events. A private upload with no event
+references has a count of zero, including after event deletion. Individual grants can still
+give access to a material with a zero count. Attached names open through the existing access checks.
+Files use the object's upload date. Links use the earliest recorded addition among their
+current events, with a dash if the original date is unknown. The function caches the bucket
+listing for one minute and reads current event references on each owner visit.
+Previously issued signed read URLs remain valid until expiry.
 
 Give the function identity the uploader role **on the materials bucket**, keep anonymous
 access disabled, and allow CORS PUT from the canonical site with the Content-Type and
