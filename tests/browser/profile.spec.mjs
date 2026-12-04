@@ -556,7 +556,11 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     used = loggedOut = false;
     await page.goto(invitation + '&t=' + link);
     await expect(page).toHaveURL(site + '/profile?lang=ru#event-' + eventId);
-    await expect(page.locator('#event-' + eventId).getByRole('heading', { name: updatedTitle })).toBeVisible();
+    const materialHeading = page.locator('#event-' + eventId).getByRole('heading');
+    await expect(materialHeading).toHaveText(updatedTitle + ', 02.12.2026');
+    await expect(materialHeading.locator('time')).toHaveAttribute('datetime', '2026-12-02');
+    await page.goto(site + '/profile?lang=en');
+    await expect(materialHeading).toHaveText(updatedTitle + ', 02/12/2026');
     await page.goto(invitation);
     await expect(page).toHaveURL(site + '/profile?lang=ru#event-' + eventId);
     directoryOwner = true;

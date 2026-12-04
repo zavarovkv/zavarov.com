@@ -54,10 +54,14 @@ export function eventDeleteForm(lang, item, retry = false) {
     ${retry ? `<button type="submit">${copy[lang].retryDelete}</button>` : ''}</form>`;
 }
 
+function creationDay({ created }) {
+  return Number.isFinite(created) ? dayOf(created / 1000) : '';
+}
+
 export function eventTable(events, lang) {
   const t = copy[lang];
   const rows = events.map(item => `<tr id="event-${item.id}"><td><a href="${editorURL(lang, item.id)}" data-event-editor>${escape(item.title || t.untitled)}</a></td><td>${t[item.type]}</td><td class="beauty-align-end">${item.recipients.length}</td>
-    <td class="beauty-align-end beauty-nowrap">${calendarDate(Number.isFinite(item.created) ? dayOf(item.created / 1000) : '', lang)}</td></tr>`).join('');
+    <td class="beauty-align-end beauty-nowrap">${calendarDate(creationDay(item), lang)}</td></tr>`).join('');
   return (rows ? `<div class="beauty-scroll" role="region" aria-label="${t.events}" tabindex="0"><table class="event-table">
     <thead><tr><th scope="col">${t.title}</th><th scope="col">${t.type}</th><th scope="col" class="beauty-align-end">${t.participants}</th><th scope="col" class="beauty-align-end" aria-sort="descending">${t.added}</th></tr></thead><tbody>${rows}</tbody></table></div>` : '') +
     `<p><a href="${editorURL(lang)}" data-event-editor>${t.add}</a></p>`;
@@ -67,9 +71,10 @@ export function eventMaterials(events, lang) {
   const t = copy[lang];
   return events.map(item => {
     const path = '/profile/events/' + item.id + '/';
+    const date = calendarDate(creationDay(item), lang, '');
     const links = [...item.files.map(file => [file.id, file.name]), ...item.links.map(link => [linkId(link.url), link.title || link.url])];
     const list = links.map(([id, title]) => `<li><a href="${path}${id}?lang=${lang}">${escape(title)}</a></li>`).join('');
-    return `<section class="event-materials" id="event-${item.id}"><h2>${escape(item.title || t[item.type])}</h2>
+    return `<section class="event-materials" id="event-${item.id}"><h2>${escape(item.title || t[item.type])}${date ? ', ' + date : ''}</h2>
       ${item.video ? `<video controls playsinline preload="none" aria-label="${t.video}" src="${path}${item.video.id}?lang=${lang}"></video><a href="${path}${item.video.id}?lang=${lang}">${t.watch}</a>` : ''}
       ${list ? '<ul>' + list + '</ul>' : ''}</section>`;
   }).join('');
