@@ -404,6 +404,7 @@ body:has(section.material-editor) > :is(header, footer) { display: none; }
 .event-table tbody tr { cursor: pointer; }
 .event-table tbody tr:hover a { color: var(--color-accent); }
 .event-materials { margin-block-start: 2rem; }
+.event-materials + .event-materials { margin-block-start: var(--section-gap-large); }
 .event-materials video { display: block; width: 100%; margin-block: .75rem; }
 
 /* The editor follows the reading column. Field names and actions share a baseline. */

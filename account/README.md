@@ -197,7 +197,7 @@ Granting access works before someone's first sign-in and sends no email.
 
 From **Events → Add an event**, choose Seminar or Consultation, enter one title shared by both languages and add participants
 by email. An optional plain-text message appears below the event title in each participant’s
-account, with its paragraphs and line breaks. The Materials subheading appears when the event
+account, with its paragraphs and line breaks. The bold Materials label appears when the event
 has a recording, file or link. The table opens the same editor to change the audience
 or attachments. The form accepts one
 video, multiple files and multiple named HTTPS links. Files go from the browser directly

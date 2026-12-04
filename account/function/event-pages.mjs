@@ -80,7 +80,7 @@ export function eventMaterials(events, lang) {
     const list = links.map(([id, title]) => `<li><a href="${path}${id}?lang=${lang}">${escape(title)}</a></li>`).join('');
     return `<section class="event-materials" id="event-${item.id}"><h2>${escape(item.title || t[item.type])}${date ? ', ' + date : ''}</h2>
       ${message}
-      ${item.video || list ? `<h3>${t.materials}</h3>` : ''}
+      ${item.video || list ? `<p><strong>${t.materials}</strong></p>` : ''}
       ${item.video ? `<video controls playsinline preload="none" aria-label="${t.video}" src="${path}${item.video.id}?lang=${lang}"></video><a href="${path}${item.video.id}?lang=${lang}">${t.watch}</a>` : ''}
       ${list ? '<ul>' + list + '</ul>' : ''}</section>`;
   }).join('');

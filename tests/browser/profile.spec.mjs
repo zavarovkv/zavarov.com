@@ -561,6 +561,8 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     const invitation = site + '/profile/open?lang=ru&event=' + eventId;
     expect((await page.goto(invitation)).status()).toBe(404);
     used = loggedOut = false;
+    const secondId = crypto.randomUUID();
+    events.set(secondId, { ...events.get(eventId), id: secondId, title: 'Консультация', video: null, files: [], links: [] });
     await page.goto(invitation + '&t=' + link);
     await expect(page).toHaveURL(site + '/profile?lang=ru#event-' + eventId);
     const eventSection = page.locator('#event-' + eventId);
@@ -568,11 +570,19 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(materialHeading).toHaveText(updatedTitle + ', 02.12.2026');
     await expect(materialHeading.locator('time')).toHaveAttribute('datetime', '2026-12-02');
     await expect(eventSection.locator('h2 + p')).toHaveText('Спасибо за встречу!');
-    await expect(eventSection.locator('p + p')).toHaveText('Разберите <пример> из записи.');
-    await expect(eventSection.getByRole('heading', { level: 3 })).toHaveText('Материалы');
+    await expect(eventSection.locator('h2 + p + p')).toHaveText('Разберите <пример> из записи.');
+    await expect(eventSection.locator('p > strong')).toHaveText('Материалы');
+    const secondEvent = page.locator('#event-' + secondId);
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      const first = await eventSection.boundingBox();
+      const second = await secondEvent.boundingBox();
+      expect(second.y - (first.y + first.height)).toBeGreaterThanOrEqual(48);
+    }
+    events.delete(secondId);
     await page.goto(site + '/profile?lang=en');
     await expect(materialHeading).toHaveText(updatedTitle + ', 02/12/2026');
-    await expect(eventSection.getByRole('heading', { level: 3 })).toHaveText('Materials');
+    await expect(eventSection.locator('p > strong')).toHaveText('Materials');
     await page.goto(invitation);
     await expect(page).toHaveURL(site + '/profile?lang=ru#event-' + eventId);
     directoryOwner = true;

@@ -666,26 +666,26 @@ test('deleting an event revokes access, guards concurrent edits and resumes inde
     assert.equal((await invoke(deps, 'GET', '/profile/events/' + input.id + '/' + 'a'.repeat(64), { cookies })).statusCode, 404);
   });
 
-test('participants see plain event messages and a materials heading only for available resources', () => {
+test('participants see plain event messages and a bold materials label only for available resources', () => {
   const form = new URLSearchParams({ id: crypto.randomUUID(), type: 'seminar', title: 'Встреча' });
   form.set('message', 'Первая строка\r\nВторая\r\n\r\nПример <b> & текст');
   const { event, error } = readEventForm(form);
   assert.ifError(error);
   const html = eventMaterials([event], 'ru');
   assert.match(html, /<p>Первая строка<br>Вторая<\/p><p>Пример &lt;b&gt; &amp; текст<\/p>/);
-  assert.doesNotMatch(html, /<h3>/);
+  assert.doesNotMatch(html, /Материалы/);
   const resources = [
     { video: { id: 'v' } },
     { files: [{ id: 'f', name: 'slides.pdf' }] },
     { links: [{ url: 'https://example.org' }] },
   ];
   for (const resource of resources) {
-    assert.match(eventMaterials([{ ...event, ...resource }], 'ru'), /<\/p>\s*<h3>Материалы<\/h3>\s*<(?:video|ul)\b/);
+    assert.match(eventMaterials([{ ...event, ...resource }], 'ru'), /<\/p>\s*<p><strong>Материалы<\/strong><\/p>\s*<(?:video|ul)\b/);
   }
   form.set('message', ' \r\n ');
   assert.equal(readEventForm(form).event.message, '');
   for (const message of ['', undefined]) {
-    assert.doesNotMatch(eventMaterials([{ ...event, message }], 'en'), /<p>|<h3>|undefined/);
+    assert.doesNotMatch(eventMaterials([{ ...event, message }], 'en'), /<p>|Materials|undefined/);
   }
 });
 
