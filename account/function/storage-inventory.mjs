@@ -21,9 +21,11 @@ async function readObjects(bucket, token) {
     for (const entry of root.getElementsByTagName('Contents')) {
       const key = field(entry, 'Key');
       const added = Date.parse(field(entry, 'LastModified'));
+      const size = Number(field(entry, 'Size')?.trim() || NaN);
       if (!key || !Number.isFinite(added)) throw new Error('Invalid storage object');
       // Yandex form-encodes spaces as + and literal plus signs as %2B.
-      objects.push({ key: encoded ? decodeURIComponent(key.replaceAll('+', ' ')) : key, added });
+      objects.push({ key: encoded ? decodeURIComponent(key.replaceAll('+', ' ')) : key, added,
+        size: Number.isSafeInteger(size) && size >= 0 ? size : null });
     }
     const truncated = field(root, 'IsTruncated');
     if (truncated === 'false') return objects;

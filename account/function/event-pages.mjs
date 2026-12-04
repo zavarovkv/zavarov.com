@@ -5,7 +5,7 @@ import { dayOf } from './directory.mjs';
 const copy = {
   ru: {
     add: 'Добавить событие', edit: 'Редактировать событие', events: 'События', type: 'Тип', title: 'Название', untitled: 'Без названия',
-    message: 'Сообщение', materials: 'Материалы',
+    message: 'Сообщение', materials: 'Материалы', size: 'Размер, МБ',
     file: 'Файл', link: 'Ссылка', storageUnavailable: 'Не удалось загрузить список файлов из хранилища. Показаны материалы из кабинета.',
     seminar: 'Семинар', consultation: 'Консультация', participants: 'Участники', recipients: 'Почта участников',
     added: 'Добавлено', deleteEvent: 'Удалить', confirmDelete: 'Подтвердить удаление', cancel: 'Отмена',
@@ -27,7 +27,7 @@ const copy = {
   },
   en: {
     add: 'Add an event', edit: 'Edit event', events: 'Events', type: 'Type', title: 'Title', untitled: 'Untitled',
-    message: 'Message', materials: 'Materials',
+    message: 'Message', materials: 'Materials', size: 'Size, MB',
     file: 'File', link: 'Link', storageUnavailable: 'Could not load the files in storage. Showing materials from the account.',
     seminar: 'Seminar', consultation: 'Consultation', participants: 'Participants', recipients: 'Participant emails',
     added: 'Added', deleteEvent: 'Delete', confirmDelete: 'Confirm deletion', cancel: 'Cancel',
@@ -73,14 +73,20 @@ export function eventTable(events, lang) {
 
 export function materialsTable(items, lang) {
   const t = copy[lang];
-  const rows = items.map(({ title, path, type, events, added }) => {
+  const number = new Intl.NumberFormat(lang, { maximumFractionDigits: 2 });
+  function megabytes(bytes) {
+    if (!Number.isSafeInteger(bytes) || bytes < 0) return '—';
+    const mb = bytes / 1_000_000;
+    return mb > 0 && mb < 0.01 ? '&lt;' + number.format(0.01) : number.format(mb);
+  }
+  const rows = items.map(({ title, path, type, size, events, added }) => {
     const name = escape(title);
     const link = path ? `<a href="${escape(path)}?lang=${lang}" target="_blank" rel="noopener noreferrer">${name}</a>` : name;
-    return `<tr><td>${link}</td><td>${t[type]}</td><td class="beauty-align-end">${events}</td>
+    return `<tr><td>${link}</td><td>${t[type]}</td><td class="beauty-align-end beauty-nowrap">${megabytes(size)}</td><td class="beauty-align-end">${events}</td>
       <td class="beauty-align-end beauty-nowrap">${calendarDate(creationDay(added), lang)}</td></tr>`;
   }).join('');
   return `<div class="beauty-scroll" role="region" aria-label="${t.materials}" tabindex="0"><table>
-    <thead><tr><th scope="col">${t.title}</th><th scope="col">${t.type}</th><th scope="col" class="beauty-align-end">${t.events}</th><th scope="col" class="beauty-align-end" aria-sort="descending">${t.added}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    <thead><tr><th scope="col">${t.title}</th><th scope="col">${t.type}</th><th scope="col" class="beauty-align-end beauty-nowrap">${t.size}</th><th scope="col" class="beauty-align-end">${t.events}</th><th scope="col" class="beauty-align-end" aria-sort="descending">${t.added}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 export function eventMaterials(events, lang) {

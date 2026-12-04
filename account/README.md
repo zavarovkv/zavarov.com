@@ -211,7 +211,8 @@ materials granted to the owner, and uploads remaining in storage. Each row count
 current events. The same URL can occur in several events. A private upload with no event
 references has a count of zero, including after event deletion. Individual grants can still
 give access to a material with a zero count. Attached names open through the existing access checks.
-Files use the object's upload date. Links use the earliest recorded addition among their
+Files show the upload date and size in decimal megabytes (1 MB = 1,000,000 bytes).
+External links have a dash in the size column. Links use the earliest recorded addition among their
 current events, with a dash if the original date is unknown. The function caches the bucket
 listing for one minute and reads current event references on each owner visit.
 Previously issued signed read URLs remain valid until expiry.

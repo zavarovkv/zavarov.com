@@ -5,7 +5,7 @@ export function materialInventory(events, individualItems, objects, lang) {
   function record(key, title, type, path) {
     let row = rows.get(key);
     if (!row) {
-      row = { title, type, path, events: new Set(), added: null };
+      row = { title, type, path, events: new Set(), added: null, size: null };
       rows.set(key, row);
     }
     return row;
@@ -13,7 +13,9 @@ export function materialInventory(events, individualItems, objects, lang) {
   for (const event of events) {
     const path = '/profile/events/' + event.id + '/';
     for (const asset of [event.video, ...event.files].filter(Boolean)) {
-      record(objectKey(event.id, asset), asset.name, asset === event.video ? 'video' : 'file', path + asset.id).events.add(event.id);
+      const row = record(objectKey(event.id, asset), asset.name, asset === event.video ? 'video' : 'file', path + asset.id);
+      row.size = asset.size ?? null;
+      row.events.add(event.id);
     }
     for (const link of event.links) {
       const row = record(link.url, link.title || link.url, 'link', path + linkId(link.url));
@@ -26,10 +28,12 @@ export function materialInventory(events, individualItems, objects, lang) {
     record(item.url || item.objectKey || 'material:' + item.id, item.title, item.url ? 'link' : 'file',
       '/profile/materials/' + encodeURIComponent(item.id));
   }
-  for (const { key, added } of objects) {
+  for (const { key, added, size } of objects) {
     if (key.endsWith('/') || !(key.startsWith('events/') || key.startsWith('objects/sha256/'))) continue;
     const name = key.slice(key.lastIndexOf('/') + 1);
-    record(key, name, 'file', null).added = added;
+    const row = record(key, name, 'file', null);
+    row.added = added;
+    row.size = size ?? row.size;
   }
   return [...rows.values()].map(row => ({ ...row, events: row.events.size }))
     .sort((a, b) => (b.added ?? 0) - (a.added ?? 0) || a.title.localeCompare(b.title, lang));

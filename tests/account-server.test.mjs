@@ -431,7 +431,7 @@ test('only a verified owner session can read the directory and HEAD never loads 
   let lists = 0;
   let analyticsReads = 0;
   let inventoryReads = 0;
-  const deps = { adminOwner: admin, listObjects: async () => { inventoryReads++; return [{ key: 'events/old/asset/orphan.pdf', added: 1000 }]; },
+  const deps = { adminOwner: admin, listObjects: async () => { inventoryReads++; return [{ key: 'events/old/asset/orphan.pdf', added: 1000, size: 2000000 }]; },
     analytics: async () => { analyticsReads++; return {}; }, store: {
     session: async () => ({ owner, lang: 'ru' }),
     recordVisit: async who => { assert.equal(who, owner); visits++; },
@@ -458,7 +458,7 @@ test('only a verified owner session can read the directory and HEAD never loads 
     assert.equal(page.headers['Cache-Control'], 'private, no-store');
     assert.ok(page.body.includes(`<h1 id="users">${title}</h1>`));
     assert.ok(page.body.includes(`<h1 id="events">${events}</h1>`));
-    assert.match(page.body, /<td>orphan\.pdf<\/td><td>(?:Файл|File)<\/td><td class="beauty-align-end">0<\/td>/);
+    assert.match(page.body, /<td>orphan\.pdf<\/td><td>(?:Файл|File)<\/td><td class="beauty-align-end beauty-nowrap">2<\/td><td class="beauty-align-end">0<\/td>/);
     assert.match(page.body, /id="account-stat-users"[^>]*>51<\/a>/);
     assert.match(page.body, /reader&amp;one@example.org/);
     assert.match(page.body, /<time datetime="2026-11-29">/);

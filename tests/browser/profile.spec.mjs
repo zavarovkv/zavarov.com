@@ -59,13 +59,14 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
       if (url.pathname.startsWith('/fixture-upload/')) {
         const key = decodeURIComponent(url.pathname.slice('/fixture-upload/'.length));
         const name = key.split('/').at(-1);
-        for await (const _chunk of req) {}
+        let size = 0;
+        for await (const chunk of req) size += chunk.length;
         if (interruptUpload && name === 'slides.pdf') {
           interruptUpload = false;
           res.writeHead(503);
         } else {
           uploadedFiles.push([name, req.headers['content-type']]);
-          objects.set(key, { key, added: Date.parse('2026-12-01T22:00:00Z') });
+          objects.set(key, { key, added: Date.parse('2026-12-01T22:00:00Z'), size });
         }
         res.end();
         return;
@@ -482,9 +483,9 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     const table = page.getByRole('region', { name: 'Events' }).getByRole('table');
     await expect(table.getByRole('columnheader')).toHaveText(['Title', 'Type', 'Participants', 'Added']);
     const inventory = page.getByRole('region', { name: 'Materials', exact: true });
-    await expect(inventory.getByRole('columnheader')).toHaveText(['Title', 'Type', 'Events', 'Added']);
+    await expect(inventory.getByRole('columnheader')).toHaveText(['Title', 'Type', 'Size, MB', 'Events', 'Added']);
     await expect(inventory.getByRole('row').filter({ hasText: 'notes.pdf' }).getByRole('cell'))
-      .toHaveText(['notes.pdf', 'File', '1', '02/12/2026']);
+      .toHaveText(['notes.pdf', 'File', '<0.01', '1', '02/12/2026']);
     const row = table.getByRole('row').filter({ hasText: 'Consultation' });
     await expect(row.locator('time')).toHaveText('02/12/2026');
     await expect(row.locator('time')).toHaveAttribute('datetime', '2026-12-02');
@@ -630,9 +631,9 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(page.getByRole('link', { name: updatedTitle })).toHaveCount(0);
     expect(events.size).toBe(0);
     const remaining = page.getByRole('region', { name: 'Материалы', exact: true });
-    await expect(remaining.getByRole('columnheader')).toHaveText(['Название', 'Тип', 'События', 'Добавлено']);
+    await expect(remaining.getByRole('columnheader')).toHaveText(['Название', 'Тип', 'Размер, МБ', 'События', 'Добавлено']);
     await expect(remaining.getByRole('row').filter({ hasText: 'notes.pdf' }).getByRole('cell'))
-      .toHaveText(['notes.pdf', 'Файл', '0', '02.12.2026']);
+      .toHaveText(['notes.pdf', 'Файл', '<0,01', '0', '02.12.2026']);
     await expect(remaining.getByRole('link')).toHaveCount(0);
   } finally {
     await context?.close();
