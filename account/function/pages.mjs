@@ -10,7 +10,7 @@ const text = {
     yesterday: 'за вчера', previous: 'за прошлый период', noData: 'Нет данных', noExpense: 'Нет данных о расходе',
     unknownDate: 'Дата неизвестна', next: 'Следующие пользователи', first: 'К началу списка',
     users: 'Пользователи', email: 'Пользователь', registered: 'Зарегистрировался', visited: 'Посетил',
-    title: 'Материалы',
+    accountTitle: 'Личный кабинет', title: 'Материалы',
     addLink: 'Добавить ссылку', linkTitle: 'Название', titleEn: 'Название на английском (необязательно)',
     linkUrl: 'Адрес ссылки', recipients: 'Кому открыть доступ', emailHint: 'Один или несколько адресов почты, по одному в строке.',
     publish: 'Опубликовать', close: 'Закрыть',
@@ -31,7 +31,7 @@ const text = {
     yesterday: 'yesterday', previous: 'previous period', noData: 'No data', noExpense: 'Spending unavailable',
     unknownDate: 'Unknown date', next: 'Next users', first: 'Back to first page',
     users: 'Users', email: 'User', registered: 'Joined', visited: 'Last visited',
-    title: 'Materials',
+    accountTitle: 'My account', title: 'Materials',
     addLink: 'Add a link', linkTitle: 'Title', titleEn: 'English title (optional)',
     linkUrl: 'Link URL', recipients: 'Share with', emailHint: 'Enter one or more email addresses, one per line.',
     publish: 'Publish', close: 'Close',
@@ -201,5 +201,5 @@ export function accountPage(layouts, lang, view, { items = [], events = [], item
   if (view !== 'profile') throw new Error('Unknown account page');
   const heading = `<span class="materials-title-desktop">${t.title}</span><span class="materials-title-mobile">${t.mobileTitle}</span>`;
   const intro = `<p${items.length || events.length ? '' : ' class="materials-empty"'}>${t.intro}</p>`;
-  return article(t.title, intro + eventMaterials(events, lang) + list, heading);
+  return article(t.accountTitle, intro + eventMaterials(events, lang) + list, heading);
 }

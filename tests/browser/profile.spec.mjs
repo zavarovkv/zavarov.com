@@ -169,6 +169,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     expect(await readIcons()).toEqual(blogIcons);
     for (const icon of blogIcons) expect((await context.request.get(site + icon.path)).ok()).toBe(true);
     const heading = page.getByRole('heading', { level: 1 });
+    await expect(page).toHaveTitle('Личный кабинет · zavarov.com');
     await expect(heading).toHaveAccessibleName('Материалы');
     await expect(heading).toHaveCSS('font-size', desktopTitleSize);
     await expect(page.locator('main').getByRole('link', { name: 'консультаций' })).toHaveAttribute('href', '/consultation/');
@@ -193,6 +194,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await themeToggle.click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', previousTheme === 'dark' ? 'light' : 'dark');
     await page.locator('footer .lang-toggle').click();
+    await expect(page).toHaveTitle('My account · zavarov.com');
     await expect(heading).toHaveAccessibleName('Materials');
     await expect(page.locator('main').getByRole('link', { name: 'consultations' })).toHaveAttribute('href', '/en/consultation/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
