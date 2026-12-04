@@ -5,6 +5,7 @@ import { dayOf } from './directory.mjs';
 const copy = {
   ru: {
     add: 'Добавить событие', edit: 'Редактировать событие', events: 'События', type: 'Тип', title: 'Название', untitled: 'Без названия',
+    message: 'Сообщение', materials: 'Материалы',
     seminar: 'Семинар', consultation: 'Консультация', participants: 'Участники', recipients: 'Почта участников',
     added: 'Добавлено', deleteEvent: 'Удалить', confirmDelete: 'Подтвердить удаление', cancel: 'Отмена',
     deleteHint: 'Участники потеряют доступ к этому событию и его материалам в кабинете.',
@@ -25,6 +26,7 @@ const copy = {
   },
   en: {
     add: 'Add an event', edit: 'Edit event', events: 'Events', type: 'Type', title: 'Title', untitled: 'Untitled',
+    message: 'Message', materials: 'Materials',
     seminar: 'Seminar', consultation: 'Consultation', participants: 'Participants', recipients: 'Participant emails',
     added: 'Added', deleteEvent: 'Delete', confirmDelete: 'Confirm deletion', cancel: 'Cancel',
     deleteHint: 'Participants will lose access to this event and its materials in their accounts.',
@@ -72,9 +74,13 @@ export function eventMaterials(events, lang) {
   return events.map(item => {
     const path = '/profile/events/' + item.id + '/';
     const date = calendarDate(creationDay(item), lang, '');
+    const message = (item.message || '').split(/\n(?:[ \t]*\n)+/).filter(Boolean)
+      .map(paragraph => '<p>' + escape(paragraph).replaceAll('\n', '<br>') + '</p>').join('');
     const links = [...item.files.map(file => [file.id, file.name]), ...item.links.map(link => [linkId(link.url), link.title || link.url])];
     const list = links.map(([id, title]) => `<li><a href="${path}${id}?lang=${lang}">${escape(title)}</a></li>`).join('');
     return `<section class="event-materials" id="event-${item.id}"><h2>${escape(item.title || t[item.type])}${date ? ', ' + date : ''}</h2>
+      ${message}
+      ${item.video || list ? `<h3>${t.materials}</h3>` : ''}
       ${item.video ? `<video controls playsinline preload="none" aria-label="${t.video}" src="${path}${item.video.id}?lang=${lang}"></video><a href="${path}${item.video.id}?lang=${lang}">${t.watch}</a>` : ''}
       ${list ? '<ul>' + list + '</ul>' : ''}</section>`;
   }).join('');
@@ -123,6 +129,7 @@ export function eventEditor(lang, { item = blankEvent(), error = '', linkIndex, 
       <input type="hidden" name="id" value="${escape(item.id)}"><input type="hidden" name="revision" value="${escape(item.revision)}">
       ${row('type', t.type, `<div class="event-types">${types}</div>`)}
       ${row('title', t.title, `<input type="text" id="event-title" name="title" maxlength="240" required value="${escape(item.title ?? '')}" aria-describedby="event-error-title"${invalid('title')}>`, 'event-title')}
+      ${row('message', t.message, `<textarea id="event-message" name="message" rows="3">${escape(item.message ?? '')}</textarea>`, 'event-message')}
       ${uploadField('video', item.video ? [item.video] : [], item.video ? t.replaceVideo : t.addVideo)}
       ${uploadField('files', item.files, t.addFiles)}
       ${row('links', t.links, `<div data-links>${item.links.map(linkRow).join('')}${linkRow({ title: '', url: '' }, -1)}</div><button type="button" class="event-text-action" data-more hidden>${t.more}</button>`)}

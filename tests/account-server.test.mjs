@@ -5,6 +5,8 @@ import { migrateDirectory } from '../account/deploy/migrate-directory.mjs';
 import tableSchema from '../account/deploy/table.json' with { type: 'json' };
 import { accountId } from '../account/function/identity.mjs';
 import { countRegistrations } from '../account/function/directory.mjs';
+import { eventMaterials } from '../account/function/event-pages.mjs';
+import { readEventForm } from '../account/function/events.mjs';
 import { collectAnalytics, readAnalytics, reportDays } from '../account/function/analytics.mjs';
 import { materialStore } from '../account/function/materials.mjs';
 import { publishLink } from '../account/function/material-links.mjs';
@@ -663,6 +665,29 @@ test('deleting an event revokes access, guards concurrent edits and resumes inde
     assert.equal((await invoke(deps, 'GET', '/profile/open?event=' + input.id, { cookies })).statusCode, 404);
     assert.equal((await invoke(deps, 'GET', '/profile/events/' + input.id + '/' + 'a'.repeat(64), { cookies })).statusCode, 404);
   });
+
+test('participants see plain event messages and a materials heading only for available resources', () => {
+  const form = new URLSearchParams({ id: crypto.randomUUID(), type: 'seminar', title: 'Встреча' });
+  form.set('message', 'Первая строка\r\nВторая\r\n\r\nПример <b> & текст');
+  const { event, error } = readEventForm(form);
+  assert.ifError(error);
+  const html = eventMaterials([event], 'ru');
+  assert.match(html, /<p>Первая строка<br>Вторая<\/p><p>Пример &lt;b&gt; &amp; текст<\/p>/);
+  assert.doesNotMatch(html, /<h3>/);
+  const resources = [
+    { video: { id: 'v' } },
+    { files: [{ id: 'f', name: 'slides.pdf' }] },
+    { links: [{ url: 'https://example.org' }] },
+  ];
+  for (const resource of resources) {
+    assert.match(eventMaterials([{ ...event, ...resource }], 'ru'), /<\/p>\s*<h3>Материалы<\/h3>\s*<(?:video|ul)\b/);
+  }
+  form.set('message', ' \r\n ');
+  assert.equal(readEventForm(form).event.message, '');
+  for (const message of ['', undefined]) {
+    assert.doesNotMatch(eventMaterials([{ ...event, message }], 'en'), /<p>|<h3>|undefined/);
+  }
+});
 
 test('only the owner can issue an upload URL and sign-in is required to open an event', async () => {
   const { blankEvent } = await import('../account/function/events.mjs');

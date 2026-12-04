@@ -428,6 +428,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await editor.getByRole('button', { name: 'Save' }).click();
     await expect(title).toBeFocused();
     await title.fill(eventTitle);
+    await editor.getByLabel('Message', { exact: true }).fill('До встречи!');
     await expect(editor.getByRole('radio', { name: 'Consultation' })).toBeChecked();
     const filesInput = editor.getByLabel('Add files', { exact: true });
     const pdf = name => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('PDF') });
@@ -480,6 +481,9 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     const updatedTitle = 'Семинар 2';
     await expect(editing.getByLabel('Title', { exact: true })).toHaveValue(eventTitle);
     await editing.getByLabel('Title', { exact: true }).fill(updatedTitle);
+    const message = editing.getByLabel('Message', { exact: true });
+    await expect(message).toHaveValue('До встречи!');
+    await message.fill('Спасибо за встречу!\n\nРазберите <пример> из записи.');
     await expect(editing.getByRole('radio', { name: 'Consultation' })).toBeChecked();
     const deleteAction = editing.getByText('Delete', { exact: true });
     for (const width of [1280, 320]) {
@@ -518,6 +522,7 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await expect(direct.getByRole('heading', { name: 'Добавить событие' })).toBeVisible();
     await expect(direct.getByRole('radio', { name: 'Семинар' })).toBeChecked();
     await expect(direct.getByRole('textbox', { name: 'Название', exact: true })).toBeVisible();
+    await expect(direct.getByLabel('Сообщение', { exact: true })).toBeEmpty();
     await expect(direct.locator('[name="titleEn"]')).toHaveCount(0);
     await direct.getByRole('link', { name: 'К событиям' }).click();
     await expect(direct).toHaveURL(site + '/profile?lang=ru#events');
@@ -558,11 +563,16 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     used = loggedOut = false;
     await page.goto(invitation + '&t=' + link);
     await expect(page).toHaveURL(site + '/profile?lang=ru#event-' + eventId);
-    const materialHeading = page.locator('#event-' + eventId).getByRole('heading');
+    const eventSection = page.locator('#event-' + eventId);
+    const materialHeading = eventSection.getByRole('heading', { level: 2 });
     await expect(materialHeading).toHaveText(updatedTitle + ', 02.12.2026');
     await expect(materialHeading.locator('time')).toHaveAttribute('datetime', '2026-12-02');
+    await expect(eventSection.locator('h2 + p')).toHaveText('Спасибо за встречу!');
+    await expect(eventSection.locator('p + p')).toHaveText('Разберите <пример> из записи.');
+    await expect(eventSection.getByRole('heading', { level: 3 })).toHaveText('Материалы');
     await page.goto(site + '/profile?lang=en');
     await expect(materialHeading).toHaveText(updatedTitle + ', 02/12/2026');
+    await expect(eventSection.getByRole('heading', { level: 3 })).toHaveText('Materials');
     await page.goto(invitation);
     await expect(page).toHaveURL(site + '/profile?lang=ru#event-' + eventId);
     directoryOwner = true;

@@ -12,7 +12,7 @@ const key = id => ({ id: { S: 'event:' + id } });
 const decode = row => row?.document ? JSON.parse(row.document.S) : null;
 const membership = (owner, id) => ({ directoryGroup: { S: 'events:' + owner }, directoryOrder: { S: id } });
 export const eventTypes = ['seminar', 'consultation'];
-export const blankEvent = () => ({ id: randomUUID(), revision: '', type: 'seminar', title: '', recipients: [], video: null, files: [], links: [] });
+export const blankEvent = () => ({ id: randomUUID(), revision: '', type: 'seminar', title: '', message: '', recipients: [], video: null, files: [], links: [] });
 export const objectKey = (id, asset) => 'events/' + id + '/' + asset.id + '/' + asset.name;
 export const linkId = url => hash(url);
 export const canRead = (item, owner, admin) => item && (owner === admin || item.recipients.some(email => accountId(email) === owner));
@@ -35,6 +35,7 @@ export function readEventForm(form) {
     .filter(link => link.url || link.title);
   const event = {
     id: field('id'), revision: field('revision'), type: field('type'), title: field('title'),
+    message: field('message').replace(/\r\n?/g, '\n'),
     recipients: field('recipients').split(/[\s,;]+/).filter(Boolean),
     video: null, files: [], links,
   };
