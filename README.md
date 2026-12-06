@@ -37,6 +37,7 @@ npm run check   # Validate generated pages, links and assets
 
 Production uses **ALS Story** for text, **ALS Sourdine** for H1, article H2 and drop caps, and
 **ALS Mirta** for quotations. Local builds use **Inter** by default.
+Code blocks in both languages use self-hosted **OpenMono Regular 400** with ligatures disabled.
 
 The main site serves its licensed fonts from Yandex Object Storage. The GitHub Pages fallback uses Inter. See [font setup and deployment](docs/site-fonts.md).
 
