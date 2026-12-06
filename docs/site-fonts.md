@@ -1,4 +1,4 @@
-# Шрифты блога: ALS Story, ALS Sourdine и ALS Mirta
+# Шрифты блога
 
 ## Шрифтовая система
 
@@ -7,6 +7,12 @@
 | [Стори — ALS Story](https://www.artlebedev.ru/type/story/) | Regular 400, Italic 400, Bold 700 | Основной текст, интерфейс, H3–H6, заголовки блоков, ссылки и подписи, в том числе авторы цитат |
 | [Сурдин — ALS Sourdine](https://www.artlebedev.ru/type/sourdine/) | Medium 500 | H1, H2 внутри статей и буквицы в выбранных статьях |
 | [Мирта — ALS Mirta](https://www.artlebedev.ru/type/mirta/) | Regular 400 | Все отдельные блоки цитат: Markdown, `callout`, старые блоки `q` и отзывы `beauty-quotation` |
+| [OpenMono](https://openmono.com/) | Regular 400, обычная ширина | Блоки кода в русских и английских статьях |
+
+WOFF2 с кириллицей взят из [релиза OpenMono 1.001](https://github.com/anomalyco/openmono/releases/tag/v1.001).
+Он входит и в сборку с Inter. Hugo добавляет в адрес файла хеш содержимого, а браузер
+загружает шрифт при показе блока кода. Размер, интерлиньяж и отключение лигатур задает Beauty.css.
+Лицензия [SIL OFL 1.1](../static/fonts/openmono/OFL.txt) публикуется вместе со шрифтом.
 
 В этой композиции Стори отвечает за повседневное чтение и навигацию, Сурдин выделяет
 заголовок страницы и разделы статьи, а Мирта придает цитатам книжный характер. Это роли оформления блога;

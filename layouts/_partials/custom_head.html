@@ -1,6 +1,8 @@
 <!-- Search engine verification -->
 <meta name="yandex-verification" content="10c4739e6b63e3ba" />
 <meta name="google-site-verification" content="RWjxPyaNQADInCj6PX17TNfV3Wuxorv_rEaf4pWpV4s" />
-{{- with resources.Get "css/site-navigation.css" | minify | fingerprint "sha256" -}}
+{{- $font := resources.Get "fonts/openmono/OpenMono-Regular.woff2" | fingerprint "sha256" -}}
+{{- $code := resources.Get "css/code-font.css" | resources.ExecuteAsTemplate "css/code-font.css" $font -}}
+{{- with slice (resources.Get "css/site-navigation.css") $code | resources.Concat "css/site.css" | minify | fingerprint "sha256" -}}
 <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">
 {{- end }}

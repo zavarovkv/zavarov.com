@@ -2,6 +2,44 @@ import { test, expect } from './site-test.mjs';
 
 const profiles = (process.env.BROWSER_HUGO_CONFIG || '').split(',');
 
+test('OpenMono loads for fenced code in both languages and keeps overflow inside the block', async ({ page, browserName }) => {
+  const requested = [];
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.includes('/fonts/openmono/')) requested.push(request.url());
+  });
+  await page.goto('/');
+  await page.evaluate(() => document.fonts.ready);
+  expect(requested).toHaveLength(0);
+
+  for (const [path, width] of [['/retention/', 1280], ['/en/retention/', 375]]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(path);
+    const code = page.locator('.code-block pre code').first();
+    await expect(code).toHaveCSS('font-family', /OpenMono/);
+    await expect(code).toHaveCSS('font-weight', '400');
+    await expect(code).toHaveCSS('font-variant-ligatures', 'none');
+    await expect(page.locator('article p code').first()).not.toHaveCSS('font-family', /OpenMono/);
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(() => [...document.fonts].some(face =>
+      /openmono/i.test(face.family) && face.status === 'loaded'))).toBe(true);
+    if (browserName === 'chromium' && path === '/retention/') {
+      const session = await page.context().newCDPSession(page);
+      await session.send('DOM.enable');
+      await session.send('CSS.enable');
+      const { root } = await session.send('DOM.getDocument');
+      const { nodeId } = await session.send('DOM.querySelector', { nodeId: root.nodeId, selector: '.code-block .c1' });
+      const { fonts } = await session.send('CSS.getPlatformFontsForNode', { nodeId });
+      expect(fonts.map(font => font.postScriptName)).toEqual(['OpenMono-Regular']);
+    }
+    if (width === 375) {
+      expect(await page.locator('.code-block pre').evaluateAll(blocks =>
+        blocks.some(block => block.scrollWidth > block.clientWidth))).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+  }
+  expect(new Set(requested).size).toBe(1);
+});
+
 test('the licensed title font loads for article headings and prints in that face', async ({ page }) => {
   test.skip(!profiles.includes('config/fonts/sourdine.toml'), 'Requires the Sourdine profile');
   await page.goto('/books/sabirov/');

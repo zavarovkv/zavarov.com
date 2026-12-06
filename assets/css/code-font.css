@@ -1,0 +1,13 @@
+@font-face {
+  font-family: "OpenMono";
+  src: url("{{ .RelPermalink }}") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+.code-block,
+pre > code {
+  --beauty-font-mono: "OpenMono", monospace;
+  font-weight: 400;
+}
