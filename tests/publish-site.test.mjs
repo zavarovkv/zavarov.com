@@ -9,7 +9,7 @@ import { publish, retainedAssets } from '../scripts/publish-site.mjs';
 test('cached shell assets have seven days from retirement, including the first deployment and rollbacks', () => {
   const hash = 'a'.repeat(64);
   const keys = ['css/main.min.' + hash + '.css', 'js/main.min.' + hash + '.js', 'fonts/story/regular.' + hash + '.otf',
-    'pagefind/pagefind.ru_0123456789.pf_meta', 'pagefind/index/en_0123456.pf_index',
+    'js/mermaid/chunks/mermaid.esm.min/flowDiagram-KMDKLPNL.mjs', 'pagefind/pagefind.ru_0123456789.pf_meta', 'pagefind/index/en_0123456.pf_index',
     'pagefind/fragment/ru_abcde01.pf_fragment', 'pagefind/filter/en_0123456.pf_filter'];
   const remote = [...keys, 'pagefind/pagefind-entry.json', 'pagefind/index/old.pf_index', 'withdrawn/index.html', 'data/removed.csv', 'fonts/../other.' + hash + '.otf'];
   const day = 86400000;
@@ -81,7 +81,9 @@ test('rebuilds publish only changed bytes or cache policies and prune retired as
   const font = 'fonts/title.' + 'a'.repeat(64) + '.otf';
   const retired = 'css/old.' + 'b'.repeat(64) + '.css';
   const shard = 'pagefind/index/ru_0123456.pf_index';
-  for (const key of [font, shard, manifest]) d.local(key, key);
+  const mermaid = 'js/mermaid/mermaid.esm.min.mjs';
+  const chunk = 'js/mermaid/chunks/mermaid.esm.min/chunk-QWERTY12.mjs';
+  for (const key of [font, shard, manifest, mermaid, chunk]) d.local(key, key);
   d.seed(font, font);
   d.seed(manifest, manifest);
   d.seed(retired, 'old stylesheet');
@@ -90,6 +92,8 @@ test('rebuilds publish only changed bytes or cache policies and prune retired as
   assert.equal(d.files.get(font).cache, immutable);
   assert.equal(d.files.get(manifest).cache, 'no-cache');
   const keys = d.writes.map(([, key]) => key);
+  assert.ok(keys.includes(chunk) && keys.indexOf(chunk) < keys.indexOf(mermaid));
+  assert.ok(keys.indexOf(mermaid) < keys.indexOf('index.html'));
   assert.ok(keys.indexOf(shard) < keys.indexOf(manifest));
   assert.ok(keys.indexOf(manifest) < keys.indexOf('index.html'));
   assert.ok(keys.indexOf('index.html') < keys.indexOf('withdrawn/index.html'));

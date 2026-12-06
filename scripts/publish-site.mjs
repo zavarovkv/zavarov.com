@@ -10,6 +10,8 @@ import { pathToFileURL } from 'node:url';
 const stateKey = '.deploy/retired-assets.json';
 const week = 7 * 24 * 60 * 60 * 1000;
 const fingerprinted = /^(?:[\w-]+\/)*[\w.-]+\.[a-f0-9]{64}\.(?:css|js|woff2?|otf|ttf)$/;
+const mermaidEntry = 'js/mermaid/mermaid.esm.min.mjs';
+const mermaidChunk = /^js\/mermaid\/chunks\/mermaid\.esm\.min\/[\w.-]+-[A-Z0-9]{8}\.mjs$/;
 const pagefindManifest = 'pagefind/pagefind-entry.json';
 const pagefindMeta = /^pagefind\/pagefind\.[a-zA-Z0-9-]+_[a-f0-9]{7,64}\.pf_meta$/;
 const pagefindShard = /^pagefind\/(index|fragment|filter)\/[a-zA-Z0-9-]+_[a-f0-9]{7,64}\.pf_\1$/;
@@ -18,7 +20,7 @@ const fontCache = 'public, max-age=31536000, immutable';
 export function retainedAssets(remoteKeys, existsInBuild, previous, now) {
   const keep = {};
   for (const key of remoteKeys) {
-    if (existsInBuild(key) || !(fingerprinted.test(key) || pagefindMeta.test(key) || pagefindShard.test(key))) continue;
+    if (existsInBuild(key) || !(fingerprinted.test(key) || mermaidChunk.test(key) || pagefindMeta.test(key) || pagefindShard.test(key))) continue;
     const retired = previous[key] ?? now;
     if (!Number.isSafeInteger(retired) || retired < 0) throw new Error('Invalid retention timestamp');
     if (now - retired < week) keep[key] = retired;
@@ -33,7 +35,7 @@ function runAws(args, input) {
 
 function publishOrder(key) {
   if (key.endsWith('.html')) return 2;
-  return key === pagefindManifest ? 1 : 0;
+  return key === pagefindManifest || key === mermaidEntry ? 1 : 0;
 }
 
 const md5 = bytes => createHash('md5').update(bytes).digest();

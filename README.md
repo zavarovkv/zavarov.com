@@ -9,7 +9,7 @@ Source and content for [Konstantin Zavarov's blog](https://zavarov.com/) about p
 - **Rich posts:** quotations, code, math, diagrams and Telegram comments.
 - **Consultation account:** passwordless sign-in and private recordings or handouts shared with selected participants.
 - **Discovery:** full-text Pagefind search, SEO, share cards, RSS, JSON Feed and localized `llms.txt`.
-- **Delivery:** GitHub Pages, automatic translation and build, link and browser checks.
+- **Delivery:** Yandex Object Storage with a GitHub Pages fallback, automatic translation and build, link and browser checks.
 
 [Theme feature index](themes/hugo-mini/docs/advanced-features.md).
 
