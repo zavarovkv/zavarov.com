@@ -51,8 +51,8 @@ export async function deliverEventNotices(call, get, delivery, revision, deadlin
     try {
       for (let i = 0; i < pending.length && Date.now() < deadline; i += 4) {
         const recipients = pending.slice(i, i + 4);
+        const event = await get(row.eventId.S);
         const sent = await Promise.allSettled(recipients.map(async recipient => {
-          const event = await get(row.eventId.S);
           if (!event) return recipient;
           await delivery.store.registerInvitee(recipient);
           if (event.granted[accountId(recipient)] === job.directoryOrder.S) {

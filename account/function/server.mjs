@@ -179,7 +179,7 @@ export async function handleAccount(event, { store, deliver, materials, events, 
           if (fields.has('action')) {
             const id = event.queryStringParameters?.id;
             const revision = fields.get('revision');
-            if (fields.get('action') !== 'delete' || event.queryStringParameters?.validate || !uuid.test(id) || !uuid.test(revision)) return send(400);
+            if (fields.get('action') !== 'delete' || event.queryStringParameters?.validate !== undefined || !uuid.test(id) || !uuid.test(revision)) return send(400);
             let issue;
             try { issue = await events.remove(id, revision, session.owner); }
             catch {
@@ -196,19 +196,21 @@ export async function handleAccount(event, { store, deliver, materials, events, 
           }
           const { event: item, error, linkIndex } = readEventForm(fields);
           const json = headers.get('accept') === 'application/json';
-          const validate = json && event.queryStringParameters?.validate === '1';
+          const validate = event.queryStringParameters?.validate;
+          if (validate !== undefined && validate !== '1') return send(400);
           let issue = error;
           if (!issue && validate) {
             const saved = await events.get(item.id);
             if ((saved?.revision ?? '') !== item.revision) issue = 'conflict';
           } else if (!issue) {
-            issue = await events.save(item, session.owner, verifyUpload, pageLang, notify);
+            issue = await events.save(item, verifyUpload, pageLang, notify);
           }
           if (issue) {
             const status = issue === 'conflict' ? 409 : 422;
             return json ? send(status, JSON.stringify({ error: issue, linkIndex, message: eventCopy(pageLang).errors[issue] }), 'application/json')
               : page(status, pageLang, 'event-editor', { item, error: issue, linkIndex });
           }
+          if (validate) return send(204);
           responseHeaders.Location = '/profile?lang=' + pageLang + '#events';
           return send(json ? 204 : 303);
         }
@@ -236,11 +238,14 @@ export async function handleAccount(event, { store, deliver, materials, events, 
           return send(json ? 204 : 303);
         }
         let data;
+        const directoryOnly = isAdmin && Boolean(event.queryStringParameters?.after);
         if (method === 'GET') {
           await recordVisit(session.owner);
-          if (isAdmin) {
+          if (directoryOnly) {
+            data = await store.listUsers(event.queryStringParameters.after);
+          } else if (isAdmin) {
             const [directory, snapshot, items, eventList, objects] = await Promise.all([
-              store.listUsers(event.queryStringParameters?.after),
+              store.listUsers(),
               analytics().catch(() => { console.error('Analytics cache unavailable'); return {}; }),
               materials.list(session.owner, pageLang, { includeTargets: true }), events?.list(session.owner, adminOwner),
               listObjects?.().catch(() => { console.error('Material storage inventory unavailable'); return null; }),
@@ -251,7 +256,8 @@ export async function handleAccount(event, { store, deliver, materials, events, 
             data = { items, events: eventList };
           }
         }
-        const response = await page(200, pageLang, isAdmin ? 'users' : 'profile', data);
+        const view = directoryOnly ? 'directory' : isAdmin ? 'users' : 'profile';
+        const response = await page(200, pageLang, view, data);
         if (response.statusCode === 200) response.headers['X-Account-Session'] = 'active';
         return response;
       }

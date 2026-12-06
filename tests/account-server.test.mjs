@@ -467,6 +467,12 @@ test('only a verified owner session can read the directory and HEAD never loads 
   assert.deepEqual([reads, visits, lists], [2, 4, 4]);
   assert.equal(analyticsReads, 2);
   assert.equal(inventoryReads, 2);
+  const directoryPage = await invoke(deps, 'GET', '/profile?after=cursor', { cookies });
+  assert.equal(directoryPage.statusCode, 200);
+  assert.match(directoryPage.body, /reader&amp;one@example.org/);
+  assert.match(directoryPage.body, /href="\?lang=ru#users"/);
+  assert.doesNotMatch(directoryPage.body, /id="events"|id="analytics"|id="materials"/);
+  assert.deepEqual([analyticsReads, inventoryReads, lists], [2, 2, 4]);
   const noStorage = await invoke({ ...deps, listObjects: async () => { throw new Error('offline'); } }, 'GET', '/profile', { cookies });
   assert.equal(noStorage.statusCode, 200);
   assert.match(noStorage.body, /Не удалось загрузить список файлов/);
@@ -550,6 +556,88 @@ test('migrating legacy registrations preserves known dates, unknown dates and th
     assert.equal(after.users.find(user => user.email === email).registeredOn, '');
   });
 
+test('event validation never saves or schedules invitations, for any response format', async () => {
+  const values = { id: crypto.randomUUID(), title: 'Preview', type: 'seminar' };
+  const deps = { adminOwner: 'admin', store: { session: async () => ({ owner: 'admin', lang: 'ru' }) },
+    events: { get: async () => null, save: assert.fail }, notify: assert.fail };
+  for (const accept of ['*/*', 'text/html', 'application/json', 'application/json, */*']) {
+    const post = (validate, fields) => invoke(deps, 'POST', '/profile/admin/events?validate=' + validate, {
+      cookies: ['__Host-zavarov-session=' + token], headers: { accept, 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(fields).toString(),
+    });
+    assert.equal((await post('1', values)).statusCode, 204);
+    assert.equal((await post('1', { ...values, title: '' })).statusCode, 422);
+    assert.equal((await post('1', { ...values, revision: crypto.randomUUID() })).statusCode, 409);
+    assert.equal((await post('0', values)).statusCode, 400);
+  }
+});
+
+test('an invitation issued during another sign-in uses the current generation only once',
+  { skip: !endpoint }, async () => {
+    const { blankEvent, eventStore } = await import('../account/function/events.mjs');
+    const events = eventStore(call);
+    const input = blankEvent();
+    const recipient = input.id + '@example.org';
+    input.recipients = [recipient];
+    await events.save(input, assert.fail, 'ru', async () => {});
+    const message = { item: await events.get(input.id), recipient, language: 'ru' };
+    const store = accountStore(call);
+    await store.registerInvitee(recipient);
+    const login = await store.issue(recipient, 'ru', input.id);
+    let signedIn = false;
+    const racingStore = accountStore(async (action, data) => {
+      if (!signedIn && data.TransactItems?.some(op => op.Put?.Item?.id?.S?.startsWith('event-notice:'))) {
+        signedIn = true;
+        assert.ok(await store.redeem(login));
+      }
+      return call(action, data);
+    });
+    const invitation = await racingStore.claimInvitation(message);
+    assert.ok(signedIn && invitation);
+    assert.equal(await store.claimInvitation(message), null);
+    assert.ok(await store.redeem(invitation, message.item));
+  });
+
+test('only committed edits populate the participant index; large grants resume before notification',
+  { skip: !endpoint }, async () => {
+    const { blankEvent, eventStore } = await import('../account/function/events.mjs');
+    const events = eventStore(call);
+    const base = blankEvent();
+    const admin = accountId('owner@example.org');
+    const notify = async () => {};
+    await events.save(base, assert.fail, 'ru', notify);
+    const { revision } = await events.get(base.id);
+    const recipient = base.id + '@example.org';
+    let concurrentEdit = true;
+    const racing = eventStore(async (action, data) => {
+      if (concurrentEdit && data.TransactItems?.some(op => op.Put?.Item?.document)) {
+        concurrentEdit = false;
+        await events.save({ ...base, revision, title: 'Winner' }, assert.fail, 'ru', notify);
+      }
+      return call(action, data);
+    });
+    assert.equal(await racing.save({ ...base, revision, recipients: [recipient] }, assert.fail, 'ru', notify), 'conflict');
+    const indexed = async email => (await call('GetItem', { TableName: 'consultation_users', ConsistentRead: true,
+      Key: { directoryGroup: { S: 'events:' + accountId(email) }, directoryOrder: { S: base.id } } })).Item;
+    assert.equal(await indexed(recipient), undefined);
+    const current = await events.get(base.id);
+    const recipients = Array.from({ length: 49 }, (_, i) => i + recipient);
+    let batches = 0;
+    const interrupted = eventStore(async (action, data) => {
+      if (data.TransactItems?.some(op => op.Update?.UpdateExpression.startsWith('DELETE pendingMembers')) && ++batches === 2) {
+        throw new Error('Interrupted index write');
+      }
+      return call(action, data);
+    });
+    const large = { ...base, revision: current.revision, recipients };
+    await assert.rejects(interrupted.save(large, assert.fail, 'ru', notify), /Interrupted index/);
+    const saved = await events.getForNotices(base.id);
+    assert.ok(await indexed(recipients.at(-1)));
+    assert.equal(await events.save(large, assert.fail, 'ru', notify), undefined);
+    assert.equal(await events.remove(base.id, saved.revision, admin), undefined);
+    assert.equal(await indexed(recipients.at(-1)), undefined);
+  });
+
 test('event grants, invitations, retries and edited attachments share one authoritative audience',
   { skip: !endpoint }, async () => {
     const { blankEvent, eventStore } = await import('../account/function/events.mjs');
@@ -572,7 +660,7 @@ test('event grants, invitations, retries and edited attachments share one author
     const input = { ...blankEvent(), recipients: [alice, bob], video: asset('recording.mp4'),
       files: [asset('slides.pdf'), asset('brief.pdf')], links: [{ title: 'Notes', url: 'https://example.org/notes' }] };
     const verify = async (path, size, video) => path.startsWith('events/' + input.id + '/') && size === 12 && video === path.endsWith('mp4');
-    const save = item => events.save(item, admin, verify, 'ru', dispatch);
+    const save = item => events.save(item, verify, 'ru', dispatch);
     const linkBeforeInvite = await store.issue(alice, 'ru', crypto.randomUUID());
     assert.equal(await save(input), undefined);
     const initial = await events.get(input.id);
@@ -616,11 +704,33 @@ test('event grants, invitations, retries and edited attachments share one author
     const late = 'late' + id + '@example.org';
     const delayed = { ...blankEvent(), recipients: [late] };
     let pending;
-    await events.save(delayed, admin, verify, 'ru', async rev => { pending = rev; });
+    await events.save(delayed, verify, 'ru', async rev => { pending = rev; });
     await save({ ...delayed, revision: pending, recipients: [] });
     await dispatch(pending);
     assert.ok((await store.listUsers()).users.some(user => user.email === late));
     assert.equal(mail.length, 4);
+  });
+
+test('rotating the administrator preserves the catalog, including legacy events indexed only by owner',
+  { skip: !endpoint }, async () => {
+    const { blankEvent, eventStore } = await import('../account/function/events.mjs');
+    const events = eventStore(call);
+    const oldAdmin = accountId('former@example.org');
+    const newAdmin = accountId('next@example.org');
+    const legacy = { ...blankEvent(), revision: crypto.randomUUID(), created: Date.now(), granted: {} };
+    await call('PutItem', { TableName: tableSchema.TableName, Item: { id: { S: 'event:' + legacy.id },
+      revision: { S: legacy.revision }, document: { S: JSON.stringify(legacy) } } });
+    await call('PutItem', { TableName: 'consultation_users', Item: { directoryGroup: { S: 'events:' + oldAdmin },
+      directoryOrder: { S: legacy.id } } });
+    const recent = blankEvent();
+    await events.save(recent, assert.fail, 'ru', async () => {});
+    const catalog = await events.list(newAdmin, newAdmin);
+    for (const id of [legacy.id, recent.id]) assert.ok(catalog.some(event => event.id === id));
+    assert.deepEqual(await events.list(oldAdmin, newAdmin), []);
+    await events.backfillCatalog();
+    assert.equal((await events.list(newAdmin, newAdmin)).filter(event => event.id === legacy.id).length, 1);
+    await events.remove(legacy.id, legacy.revision, newAdmin);
+    assert.ok(!(await events.list(newAdmin, newAdmin)).some(event => event.id === legacy.id));
   });
 
 test('deleting an event revokes access, guards concurrent edits and resumes index cleanup on retry',
@@ -638,7 +748,7 @@ test('deleting an event revokes access, guards concurrent edits and resumes inde
       if (data.TransactItems?.[0].Delete && ++batches === 2) throw new Error('Cleanup interrupted');
       return call(action, data);
     });
-    const save = item => events.save(item, admin, assert.fail, 'ru', async () => {});
+    const save = item => events.save(item, assert.fail, 'ru', async () => {});
     await save(input);
     const first = await events.get(input.id);
     const credential = await store.claimInvitation({ item: first, recipient: reader, language: 'ru' });
@@ -735,7 +845,7 @@ test('event invitations sign in only their recipient, once, while the original g
     const input = blankEvent();
     const [alice, bob, cara] = ['alice', 'bob', 'cara'].map(name => name + input.id + '@example.org');
     input.recipients = [alice, bob, cara];
-    const save = item => events.save(item, 'owner', assert.fail, 'ru', async () => {});
+    const save = item => events.save(item, assert.fail, 'ru', async () => {});
     await save(input);
     const item = await events.get(input.id);
     const issue = async recipient => {
@@ -778,7 +888,7 @@ test('an uncertain provider response and a lost queue acknowledgement cannot dup
     const events = eventStore(call);
     const item = { ...blankEvent(), recipients: [crypto.randomUUID() + '@example.org'] };
     let revision;
-    await events.save(item, 'admin', assert.fail, 'ru', async value => { revision = value; });
+    await events.save(item, assert.fail, 'ru', async value => { revision = value; });
     let attempts = 0;
     const delivery = { store: accountStore(call), send: async () => { attempts++; throw new Error('Connection closed after send'); } };
     let lost = true;

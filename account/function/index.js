@@ -16,7 +16,7 @@ exports.handler = async function handler(event, context) {
   const call = documentAPI(process.env.DOCUMENT_API_ENDPOINT, iamToken);
   const events = eventStore(call);
   const store = accountStore(call);
-  const notify = (revision, deadline) => deliverEventNotices(call, events.get, {
+  const notify = (revision, deadline) => deliverEventNotices(call, events.getForNotices, {
     store,
     send: message => sendEventNotice({ ...message, iamToken }),
   }, revision, deadline);

@@ -1,6 +1,6 @@
 import { eventCopy, eventDeleteForm, eventEditor, eventMaterials, eventTable, materialsTable } from './event-pages.mjs';
 import { materialInventory } from './material-inventory.mjs';
-import { calendarDate, escapeHtml as escape } from './html.mjs';
+import { calendarDate, closeIcon, escapeHtml as escape } from './html.mjs';
 import { createHash } from 'node:crypto';
 import { reportDays } from './analytics.mjs';
 import { ga4Overview, ga4ReportDays } from './google-analytics.mjs';
@@ -140,7 +140,6 @@ function materialEditor(lang, { dialog = false, fields = {}, error }) {
   const heading = dialog ? 'h2' : 'h1';
   const back = '/profile?lang=' + lang + '#events';
   const invalid = field => error === field ? ' aria-invalid="true" aria-describedby="link-error"' : '';
-  const closeIcon = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m3.5 3.5 17 17m0-17-17 17"/></svg>';
   const close = dialog
     ? `<button class="search-close" type="button" aria-label="${t.close}">${closeIcon}</button>`
     : `<a class="search-close" href="${back}" aria-label="${eventCopy(lang).back}">${closeIcon}</a>`;
@@ -172,7 +171,7 @@ export function accountPage(layouts, lang, view, { items = [], events = [], obje
     ? `<form method="post" action="/profile/logout"><input type="hidden" name="lang" value="${lang}"><button class="account-signout">${t.logout}</button></form>`
     : '';
   function reading(content) {
-    return `<article class="beauty-reading${view === 'users' ? ' account-dashboard' : ''}" lang="${lang}">${content}${logout}</article>`;
+    return `<article class="beauty-reading${['users', 'directory'].includes(view) ? ' account-dashboard' : ''}" lang="${lang}">${content}${logout}</article>`;
   }
   function article(title, content, heading = title) {
     const id = view === 'profile' ? 'materials' : view;
@@ -189,13 +188,15 @@ export function accountPage(layouts, lang, view, { items = [], events = [], obje
   }
   if (view === 'event-editor') return render(item?.revision ? eventCopy(lang).edit : eventCopy(lang).add, eventEditor(lang, { item, error, linkIndex }));
   if (view === 'add-link') return render(t.addLink, materialEditor(lang, { fields, error }));
-  if (view === 'users') {
+  if (view === 'users' || view === 'directory') {
+    const first = continued || view === 'directory' ? `<p><a href="?lang=${lang}#users">${t.first}</a></p>` : '';
+    const next = after ? `<p><a href="?lang=${lang}&amp;after=${encodeURIComponent(after)}#users">${t.next}</a></p>` : '';
+    const directory = `<section><h1 id="users">${t.users}</h1>${first}${usersTable(users, lang)}${next}</section>`;
+    if (view === 'directory') return render(t.users, reading(directory));
     const labels = eventCopy(lang);
     const inventory = materialInventory(events, items, objects ?? [], lang);
-    const first = continued ? `<p><a href="?lang=${lang}">${t.first}</a></p>` : '';
-    const next = after ? `<p><a href="?lang=${lang}&amp;after=${encodeURIComponent(after)}">${t.next}</a></p>` : '';
     const content = `<section><h1 id="analytics">${t.analytics}</h1>${analyticsCounters(analytics, total, lang)}</section>
-      <section><h1 id="users">${t.users}</h1>${first}${usersTable(users, lang)}${next}</section>
+      ${directory}
       <section><h1 id="events">${labels.events}</h1>${eventTable(events, lang)}</section>
       <section><h1 id="materials">${labels.materials}</h1>${objects === null ? `<p>${labels.storageUnavailable}</p>` : ''}${materialsTable(inventory, lang)}</section>`;
     return render(t.users, reading(content));

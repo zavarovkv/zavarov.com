@@ -417,6 +417,9 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
       expect(bounds.width).toBeCloseTo(width, 0);
       expect(bounds.height).toBeCloseTo(800, 0);
       await expect(editor.locator('.search-form')).toHaveCSS('border-bottom-width', '0px');
+      const closeIcon = editor.getByRole('button', { name: 'Close' }).locator('.editor-close-icon');
+      await expect(closeIcon).toHaveCSS('width', '24px');
+      await expect(closeIcon).toHaveCSS('mask-image', /data:image\/svg\+xml/);
       await expect(editor.getByRole('radio', { name: 'Seminar' })).toBeFocused();
       await expect(editor.getByRole('radiogroup', { name: 'Type' })).toBeVisible();
       await expect(editor.getByLabel('Link URL')).toHaveCount(0);

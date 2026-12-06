@@ -64,6 +64,26 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
       email: string(email), lang: string(lang), generation: number(version), expires: number(time + linkLifetime), ...fields,
     });
   }
+  async function issueLink(email, lang, writes, isBlocked, fields) {
+    const token = newToken();
+    let version = await generation(email);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await transact([
+          { ConditionCheck: generationCondition(email, version) },
+          ...writes,
+          linkWrite(token, email, lang, version, now(), fields),
+        ]);
+        return token;
+      } catch (error) {
+        if (error.code !== 'TransactionCanceledException') throw error;
+        if (await isBlocked()) return null;
+        const current = await generation(email);
+        if (attempt || current === version) throw error;
+        version = current;
+      }
+    }
+  }
   async function validLink(token, event) {
     const item = await get('link:' + hash(token));
     if (!item || Number(item.expires.N) <= now() || item.eventId?.S !== event?.id) return null;
@@ -76,7 +96,6 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
   return {
     async issue(email, lang, ip) {
       const time = now();
-      const token = newToken();
       const budgets = [
         ['total', 100, 3600], ['ip:' + hash(ip), 15, 900], ['email:' + hash(email.toLowerCase()), 5, 900],
       ].map(([name, max, window]) => {
@@ -90,46 +109,20 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
         ExpressionAttributeNames: { '#uses': 'uses', '#expires': 'expires' },
         ExpressionAttributeValues: { ':max': number(max), ':end': number(end), ':one': number(1) },
       } }));
-      let version = await generation(email);
-      for (let attempt = 0; ; attempt++) {
-        try {
-          await transact([
-            { ConditionCheck: generationCondition(email, version) },
-            ...updates,
-            linkWrite(token, email, lang, version, time),
-          ]);
-          return token;
-        } catch (error) {
-          if (error.code !== 'TransactionCanceledException') throw error;
-          const counts = await Promise.all(budgets.map(bucket => get(bucket.id)));
-          if (counts.some((item, i) => Number(item?.uses.N ?? 0) >= budgets[i].max)) return null;
-          // A previous email was redeemed while issuing this one. Retry once
-          // against the new generation; the cancelled write used no mail budget.
-          if (attempt > 0) throw error;
-          const current = await generation(email);
-          if (current === version) throw error;
-          version = current;
-        }
-      }
+      return issueLink(email, lang, updates, async () => {
+        const counts = await Promise.all(budgets.map(bucket => get(bucket.id)));
+        return counts.some((item, i) => Number(item?.uses.N ?? 0) >= budgets[i].max);
+      });
     },
     // The durable send claim and its individual sign-in credential must exist together.
     async claimInvitation({ item, recipient, language }) {
       const marker = noticeId(item.id, recipient);
-      const token = newToken();
-      const version = await generation(recipient);
-      try {
-        await transact([
-          eventRevisionCheck(item),
-          { Put: { TableName: table, Item: key(marker), ConditionExpression: 'attribute_not_exists(id)' } },
-          linkWrite(token, recipient, language, version, now(), {
-            eventId: string(item.id), grant: string(item.granted[accountId(recipient)]),
-          }),
-        ]);
-        return token;
-      } catch (error) {
-        if (error.code === 'TransactionCanceledException' && await get(marker)) return null;
-        throw error;
-      }
+      return issueLink(recipient, language, [
+        eventRevisionCheck(item),
+        { Put: { TableName: table, Item: key(marker), ConditionExpression: 'attribute_not_exists(id)' } },
+      ], () => get(marker), {
+        eventId: string(item.id), grant: string(item.granted[accountId(recipient)]),
+      });
     },
     releaseInvitation({ item, recipient }, token) {
       return transact([noticeId(item.id, recipient), 'link:' + hash(token)].map(id => ({

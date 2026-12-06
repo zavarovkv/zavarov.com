@@ -1,5 +1,5 @@
 import { blankEvent, eventTypes, linkId, maxUploadBytes } from './events.mjs';
-import { calendarDate, escapeHtml as escape } from './html.mjs';
+import { calendarDate, closeIcon, escapeHtml as escape } from './html.mjs';
 import { dayOf } from './directory.mjs';
 
 const copy = {
@@ -50,7 +50,6 @@ const copy = {
 };
 export const eventCopy = lang => copy[lang];
 const editorURL = (lang, id) => '/profile/admin/events?lang=' + lang + (id ? '&amp;id=' + encodeURIComponent(id) : '');
-const closeIcon = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m3.5 3.5 17 17m0-17-17 17"/></svg>';
 
 export function eventDeleteForm(lang, item, retry = false) {
   return `<form id="event-delete-form" method="post" action="${editorURL(lang, item.id)}"${retry ? '' : ' hidden'}>

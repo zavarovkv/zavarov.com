@@ -477,7 +477,16 @@ body:has(section.material-editor) > :is(header, footer) { display: none; }
   margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
   color: var(--color-muted); cursor: pointer;
 }
-.event-remove svg { display: block; width: 17px; height: 17px; }
+.editor-close-icon {
+  font-size: 0;
+  display: block;
+  width: 24px;
+  height: 24px;
+  background-color: currentColor;
+  mask: url("data:image/svg+xml;base64,{{ .Content | base64Encode }}") center / contain no-repeat;
+  forced-color-adjust: none;
+}
+.event-remove :is(svg, .editor-close-icon) { display: block; width: 17px; height: 17px; }
 .event-link-row {
   display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 44px;
   gap: .4rem .625rem; align-items: end;

@@ -68,28 +68,97 @@ export function readEventForm(form) {
 export function eventStore(call) {
   const readRow = async id => (await call('GetItem', { TableName: table, Key: key(id), ConsistentRead: true })).Item;
   const get = async id => decode(await readRow(id));
-  async function list(owner, admin) {
+  const catalog = 'all';
+  const catalogReady = '!ready';
+  async function listIds(group) {
     const ids = [];
     let cursor;
     do {
       const result = await call('Query', {
         TableName: directoryTable, ConsistentRead: true, KeyConditionExpression: 'directoryGroup = :group',
-        ExpressionAttributeValues: { ':group': { S: 'events:' + owner } }, ...(cursor && { ExclusiveStartKey: cursor }),
+        ExpressionAttributeValues: { ':group': { S: 'events:' + group } }, ...(cursor && { ExclusiveStartKey: cursor }),
       });
-      ids.push(...result.Items.map(row => key(row.directoryOrder.S)));
+      ids.push(...result.Items.map(row => row.directoryOrder.S));
       cursor = result.LastEvaluatedKey;
     } while (cursor && Object.keys(cursor).length);
-    return (await batchGet(call, table, ids)).map(decode).filter(event => canRead(event, owner, admin))
+    return ids;
+  }
+
+  // Older versions only indexed the creator and participants. Rebuild once from
+  // live documents. New saves publish their catalog row in the same transaction.
+  async function backfillCatalog() {
+    let cursor;
+    do {
+      const page = await call('Scan', { TableName: table, ConsistentRead: true, ProjectionExpression: 'id',
+        FilterExpression: 'begins_with(id, :prefix) AND attribute_exists(#doc)',
+        ExpressionAttributeNames: { '#doc': 'document' }, ExpressionAttributeValues: { ':prefix': { S: 'event:' } },
+        ...(cursor && { ExclusiveStartKey: cursor }),
+      });
+      for (const { id } of page.Items) {
+        const eventId = id.S.slice('event:'.length);
+        try {
+          await call('TransactWriteItems', { TransactItems: [
+            { ConditionCheck: { TableName: table, Key: { id }, ConditionExpression: 'attribute_exists(#doc)',
+              ExpressionAttributeNames: { '#doc': 'document' } } },
+            { Put: { TableName: directoryTable, Item: membership(catalog, eventId) } },
+          ] });
+        } catch (error) {
+          if (error.code !== 'TransactionCanceledException' || (await readRow(eventId))?.document) throw error;
+        }
+      }
+      cursor = page.LastEvaluatedKey;
+    } while (cursor && Object.keys(cursor).length);
+    await call('PutItem', { TableName: directoryTable, Item: membership(catalog, catalogReady) });
+  }
+
+  async function list(owner, admin) {
+    const group = owner === admin ? catalog : owner;
+    let ids = await listIds(group);
+    if (group === catalog && !ids.includes(catalogReady)) {
+      await backfillCatalog();
+      ids = await listIds(group);
+    }
+    const keys = ids.filter(id => id !== catalogReady).map(key);
+    return (await batchGet(call, table, keys)).map(decode).filter(event => canRead(event, owner, admin))
       .sort((a, b) => b.created - a.created || a.id.localeCompare(b.id));
   }
-  async function save(input, admin, verify, language, notify) {
+
+  const indexOwner = (owner, id) => ({ Put: { TableName: directoryTable, Item: membership(owner, id) } });
+
+  // Large grants exceed one transaction. Each batch removes its own durable
+  // checkpoint. A retry or the notice worker can finish after interruption.
+  async function finishIndex(row) {
+    const pending = row?.pendingMembers?.SS ?? [];
+    for (let i = 0; i < pending.length; i += 24) {
+      const batch = pending.slice(i, i + 24);
+      const id = row.id.S.slice('event:'.length);
+      try {
+        await call('TransactWriteItems', { TransactItems: [
+          ...batch.map(owner => indexOwner(owner, id)),
+          { Update: { TableName: table, Key: key(id), UpdateExpression: 'DELETE pendingMembers :batch',
+            ConditionExpression: 'attribute_exists(#doc)', ExpressionAttributeNames: { '#doc': 'document' },
+            ExpressionAttributeValues: { ':batch': { SS: batch } } } },
+        ] });
+      } catch (error) {
+        if (error.code !== 'TransactionCanceledException' || (await readRow(id))?.document) throw error;
+        return;
+      }
+    }
+  }
+
+  async function getForNotices(id) {
+    const row = await readRow(id);
+    await finishIndex(row);
+    return decode(row);
+  }
+  async function save(input, verify, language, notify) {
     const { revision, ...content } = input;
     const digest = hash(JSON.stringify(content));
     const row = await readRow(input.id);
     if (row?.deletedRevision) return 'conflict';
     const previous = decode(row);
     // A retry after a lost response must not publish twice or overwrite a later edit.
-    if (previous?.digest === digest) return;
+    if (previous?.digest === digest) return finishIndex(row);
     if ((previous?.revision ?? '') !== revision) return 'conflict';
     const oldAssets = new Map([previous?.video, ...(previous?.files ?? [])].filter(Boolean).map(asset => [asset.id, asset]));
     const attachments = [input.video, ...input.files].filter(Boolean);
@@ -110,30 +179,34 @@ export function eventStore(call) {
     for (const email of previous?.recipients ?? []) {
       if (!audience.has(email)) granted[accountId(email)] = '';
     }
-    const owners = [...new Set([...(previous ? [] : [admin]), ...added.map(accountId)])];
-    for (let i = 0; i < owners.length; i += 25) {
-      await call('TransactWriteItems', { TransactItems: owners.slice(i, i + 25).map(owner => ({
-        Put: { TableName: directoryTable, Item: membership(owner, input.id) },
-      })) });
-    }
+    const owners = [...new Set([...(row?.pendingMembers?.SS ?? []), ...added.map(accountId)])];
     const now = Date.now();
     const previousLinks = new Map(previous?.links.map(link => [link.url, link.added]));
     const links = content.links.map(link => ({ ...link, added: previousLinks.has(link.url) ? previousLinks.get(link.url) : now }));
     const event = { ...content, links, digest, granted, revision: next, created: previous?.created ?? now };
+    const record = { ...key(input.id), revision: { S: next }, document: { S: JSON.stringify(event) } };
+    const indexes = previous ? [] : [indexOwner(catalog, input.id)];
+    const notices = added.length ? [noticeJob(event, added, language)] : [];
+    if (1 + indexes.length + notices.length + owners.length <= 25) {
+      indexes.push(...owners.map(owner => indexOwner(owner, input.id)));
+    } else {
+      record.pendingMembers = { SS: owners };
+    }
     try {
-      await call('TransactWriteItems', { TransactItems: [{ Put: { TableName: table, Item: { ...key(input.id), revision: { S: event.revision }, document: { S: JSON.stringify(event) } },
+      await call('TransactWriteItems', { TransactItems: [{ Put: { TableName: table, Item: record,
         ConditionExpression: revision ? '#rev = :prev' : 'attribute_not_exists(id)',
         ...(revision && { ExpressionAttributeNames: { '#rev': 'revision' }, ExpressionAttributeValues: { ':prev': { S: revision } } }),
-      } }, ...(added.length ? [noticeJob(event, added, language)] : [])] });
+      } }, ...indexes, ...notices] });
     } catch (error) {
       if (error.code !== 'TransactionCanceledException') throw error;
       const current = await readRow(input.id);
       if (current?.deletedRevision) return 'conflict';
       const latest = decode(current);
-      if (latest?.digest === digest) return;
+      if (latest?.digest === digest) return finishIndex(current);
       if ((latest?.revision ?? '') !== revision) return 'conflict';
       throw error;
     }
+    await finishIndex(record);
     if (added.length) {
       try { await notify(next); } catch { console.error('Event notification queue will retry'); }
     }
@@ -142,7 +215,7 @@ export function eventStore(call) {
     let row = await readRow(id);
     if (!row) return 'missing';
     if (row.revision?.S === revision) {
-      const owners = [...new Set([admin, ...Object.keys(decode(row).granted)])];
+      const owners = [...new Set([catalog, admin, ...Object.keys(decode(row).granted)])];
       // Revoke access atomically; keep only the index keys still to clean up.
       const marker = { ...key(id), deletedRevision: { S: revision }, pendingOwners: { SS: owners } };
       try {
@@ -166,5 +239,5 @@ export function eventStore(call) {
     }
     // The remaining marker prevents an old create request from recreating this event.
   }
-  return { list, get, save, remove };
+  return { list, get, getForNotices, save, remove, backfillCatalog };
 }

@@ -214,14 +214,17 @@ give access to a material with a zero count. Attached names open through the exi
 Files show the upload date and size in decimal megabytes (1 MB = 1,000,000 bytes).
 External links have a dash in the size column. Links use the earliest recorded addition among their
 current events, with a dash if the original date is unknown. The function caches the bucket
-listing for one minute and reads current event references on each owner visit.
+listing for one minute. Paging through the user directory reads only users.
 Previously issued signed read URLs remain valid until expiry.
 
 Give the function identity the uploader role **on the materials bucket**, keep anonymous
 access disabled, and allow CORS PUT from the canonical site with the Content-Type and
 If-None-Match headers. The server verifies new objects before making an event visible.
 Only an administrator can obtain a signed upload URL. The event document is authoritative
-for both listings and all attachment endpoints; membership index rows are discovery hints.
+for listings and downloads. The administrative catalog is independent of the owner email.
+The first administrative listing backfills older events. The directory migration can also
+run this step before deployment or after a rollback. Large participant lists are indexed
+in resumable batches after the event commits and before invitations are sent.
 
 New participant grants enqueue individual Postbox notices in the same transaction as the
 event revision. Dispatch registers missing users before sending. The invitation date appears

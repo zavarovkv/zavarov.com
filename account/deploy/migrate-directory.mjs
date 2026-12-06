@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import schema from './directory.json' with { type: 'json' };
+import { eventStore } from '../function/events.mjs';
 import { documentAPI, table } from '../function/store.mjs';
 import { dayOf, directoryTable, indexRegistration, registrationOrder } from '../function/directory.mjs';
 
@@ -56,6 +57,8 @@ export async function migrateDirectory(call) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!process.env.DOCUMENT_API_ENDPOINT) throw new Error('Set DOCUMENT_API_ENDPOINT');
   const iam = execFileSync('yc', ['iam', 'create-token'], { encoding: 'utf8' }).trim();
-  const indexed = await migrateDirectory(documentAPI(process.env.DOCUMENT_API_ENDPOINT, iam));
+  const call = documentAPI(process.env.DOCUMENT_API_ENDPOINT, iam);
+  const indexed = await migrateDirectory(call);
+  await eventStore(call).backfillCatalog();
   console.log('Indexed existing accounts:', indexed);
 }

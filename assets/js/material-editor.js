@@ -4,13 +4,7 @@
   let previousURL;
   let opening = false;
   let opener;
-  const viewport = window.visualViewport;
 
-  function resize() {
-    if (!viewport) return;
-    dialog.style.setProperty('--search-viewport-height', viewport.height + 'px');
-    dialog.style.setProperty('--search-viewport-top', viewport.offsetTop + 'px');
-  }
   async function open(link) {
     if (opening) return;
     opening = true;
@@ -26,17 +20,12 @@
         setup(dialog);
         dialog.querySelector('.search-close').addEventListener('click', () => dialog.close());
         dialog.addEventListener('close', () => {
-          viewport?.removeEventListener('resize', resize);
-          viewport?.removeEventListener('scroll', resize);
           opener.focus({ preventScroll: true });
         });
       }
       opener = link;
       dialog.showModal();
       dialog.querySelector('[name="type"]:checked, select[name="type"]').focus({ preventScroll: true });
-      resize();
-      viewport?.addEventListener('resize', resize);
-      viewport?.addEventListener('scroll', resize);
     } catch { location.assign(link.href); }
     finally { opening = false; }
   }

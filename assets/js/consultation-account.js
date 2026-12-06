@@ -7,7 +7,6 @@
   const mobile = matchMedia('(max-width: 48rem)');
   const entry = document.querySelector('.account-mobile-entry');
   const dialog = document.getElementById('account-login');
-  const viewport = window.visualViewport;
   const email = form.querySelector('input');
   const signIn = initSignInForm(form, email);
   let sessionCheck;
@@ -48,20 +47,11 @@
     else location.assign(profileURL);
   }
 
-  function sizeDialog() {
-    if (!dialog.open || !viewport) return;
-    dialog.style.setProperty('--search-viewport-height', viewport.height + 'px');
-    dialog.style.setProperty('--search-viewport-top', viewport.offsetTop + 'px');
-  }
-
   function openMobile(focusTarget) {
     menu.open = false;
     dialog.querySelector('.account-dialog-body').append(form);
     dialog.showModal();
     signIn.focus(focusTarget);
-    sizeDialog();
-    viewport?.addEventListener('resize', sizeDialog);
-    viewport?.addEventListener('scroll', sizeDialog);
   }
 
   if (entry && typeof dialog?.showModal === 'function') {
@@ -73,8 +63,6 @@
     dialog.querySelector('.search-close').addEventListener('click', () => dialog.close());
     dialog.addEventListener('close', () => {
       if (dialog.open) return;
-      viewport?.removeEventListener('resize', sizeDialog);
-      viewport?.removeEventListener('scroll', sizeDialog);
       // A breakpoint change may already have handed the live form to the header.
       if (!dialog.contains(form)) return;
       signIn.reset();
