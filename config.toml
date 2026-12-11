@@ -151,6 +151,9 @@ ignoreErrors = ["error-disable-taxonomy"]
   copyrightYear = 2023
   newPostDays = 30
   aiTranslatedLang = "en"
+  favicon = "images/favicon.svg"
+  favicon192 = "images/favicon-192.png"
+  appleTouchIcon = "images/apple-touch-icon.png"
   avatar = "images/avatar2.webp"
   avatarHoverSprite = { src = "images/avatar-tip.svg", frames = 14 }
   # Serve Mermaid from our own domain instead of the theme's default jsDelivr
