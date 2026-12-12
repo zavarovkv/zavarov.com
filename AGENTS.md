@@ -96,7 +96,7 @@ Theme-owned for the blog (do not shadow these paths in the site):
 Site-owned (`static/` in the blog repo):
 - `CNAME` — GitHub Pages custom-domain file (`zavarov.com`).
 - `data/` — post-specific datasets referenced from markdown (e.g. `retention-dataset.csv`).
-- `images/` — avatars (`avatar1.webp`, `avatar2.webp`), post illustrations, and `og-default.png` for dynamic OG image generation. The blog favicon uses the Hugo Mini asterisk on a yellow circle sampled from `avatar2.webp` (`#FFDF3D`). Keep the 192 px and 180 px PNGs in sync with `favicon.svg`.
+- `images/` — avatars (`avatar1.webp`, `avatar2.webp`), post illustrations, and `og-default.png` for dynamic OG image generation. The blog favicon uses the Hugo Mini quotation marks on a yellow circle sampled from `avatar2.webp` (`#FFDF3D`). Keep the 192 px and 180 px PNGs in sync with `favicon.svg`; the header keeps its independent portrait avatar.
 
 Third-party runtime behavior:
 - Mermaid is **self-hosted from a pinned npm dependency** (`12.2.0`), not a CDN or committed blob. `scripts/vendor-mermaid.mjs` copies `mermaid.esm.min.mjs` and its `.mjs` chunks into `static/js/mermaid/` during `postinstall`. `params.mermaidModuleSrc` selects that ESM entry. The theme retains `mermaidSrc` and its pinned CDN fallback for other consumers. Node.js 22.12+ and ES2024-capable browsers (Safari 17.4+) are required by Mermaid 12. The theme keeps Dagre/classic and `flowchart.wrappingWidth = 200`, `flowchart.minNodeWidth = 0` to preserve Mermaid 11 geometry; do not remove these explicit settings when upgrading.
