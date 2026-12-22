@@ -19,8 +19,9 @@ The private function grants the user directory to the verified account matching
 `ACCOUNT_ADMIN_EMAIL`. Set this variable only on the function. Without it every
 account gets the ordinary materials view. Existing sessions use the same rule.
 An invitation or confirmed first sign-in records the email and registration time in the existing
-account row. Opening the profile or an authorized material updates the last visit
-by Moscow calendar day. Header session probes do not count. The owner view queries a registration index, newest first, with 50 users per page.
+account row. A successful GET of the profile or an authorized material, including
+event files and links, updates the last visit by Moscow calendar day. HEAD requests
+do not count. The owner view queries a registration index, newest first, with 50 users per page.
 Registration and the total count commit atomically. Legacy accounts with no
 recorded registration date appear last with an explicit unknown date. The next
 verified sign-in restores a missing email address without changing its registration date.
@@ -202,7 +203,8 @@ has a recording, file or link. The table opens the same editor to change the aud
 or attachments. The form accepts one
 video, multiple files and multiple named HTTPS links. Files go from the browser directly
 to the private materials bucket under an event-specific key. Single uploads are limited
-to 5 GB each. Removing an attachment unlists it; the private object remains in storage.
+to 5 GB each. Before uploading, the editor checks the 64 KiB limit on the encoded
+form including all attachment metadata. Removing an attachment unlists it. The private object remains in storage.
 The Events table shows the original creation date in Moscow time, newest first. In the editor,
 choose **Delete** and confirm to remove the event from all accounts and revoke access through the
 cabinet, including outstanding invitations. Private objects remain in storage.

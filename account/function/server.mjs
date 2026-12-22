@@ -77,9 +77,16 @@ export async function handleAccount(event, { store, deliver, materials, events, 
       if (headers.get('origin') !== origin) return send(403);
       const raw = event.body ?? '';
       const maxBytes = edit || linkEditor ? 65536 : 4096;
-      if (typeof raw !== 'string' || raw.length > 4 * Math.ceil(maxBytes / 3)) return send(413);
+      const tooLarge = () => {
+        if (!edit) return send(413);
+        const message = eventCopy(pageLang).errors.size;
+        return headers.get('accept') === 'application/json'
+          ? send(413, JSON.stringify({ error: 'size', message }), 'application/json')
+          : send(413, message, 'text/plain; charset=utf-8');
+      };
+      if (typeof raw !== 'string' || raw.length > 4 * Math.ceil(maxBytes / 3)) return tooLarge();
       const bytes = Buffer.from(raw, event.isBase64Encoded ? 'base64' : 'utf8');
-      if (bytes.length > maxBytes) return send(413);
+      if (bytes.length > maxBytes) return tooLarge();
       body = bytes.toString('utf8');
     }
     const type = headers.get('content-type')?.split(';')[0].trim().toLowerCase();
@@ -271,6 +278,7 @@ export async function handleAccount(event, { store, deliver, materials, events, 
       const asset = [item.video, ...item.files].find(file => file?.id === assetId);
       const url = asset ? await sign(objectKey(id, asset), method) : item.links.find(link => linkId(link.url) === assetId)?.url;
       if (!url) return page(404, pageLang, 'not-found');
+      if (method === 'GET') await recordVisit(session.owner);
       responseHeaders.Location = url;
       responseHeaders['Referrer-Policy'] = 'no-referrer';
       return send(302);
@@ -296,7 +304,7 @@ export async function handleAccount(event, { store, deliver, materials, events, 
     }
   } catch {
     console.error('Account service could not complete the request');
-    if (post && path === '/profile/confirm') return page(503, pageLang, 'sign-in-unavailable');
+    if (post && (path === '/profile/confirm' || path === '/profile/open')) return page(503, pageLang, 'sign-in-unavailable');
     return read ? page(503, pageLang, 'unavailable') : send(503);
   }
   return page(404, pageLang, 'not-found');

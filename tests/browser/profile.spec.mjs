@@ -475,6 +475,21 @@ test('sign-in lasts 30 days, survives a browser restart and ends on logout', asy
     await page.keyboard.press('Escape');
     await materialAction.click();
     await expect(editor.getByLabel('Link URL').nth(1)).toHaveValue('https://example.org/slides');
+    // The form alone fits in 64 KiB. The three new attachment records push it over.
+    const draftMessage = editor.getByLabel('Message', { exact: true });
+    await draftMessage.fill('');
+    const overhead = await editor.locator('form.event-form').evaluate(form => new URLSearchParams(new FormData(form)).toString().length);
+    await draftMessage.fill('я'.repeat(Math.floor((65536 - overhead) / 6)));
+    // Older function versions return an empty 413.
+    await page.route(/\/profile\/admin\/events\?.*validate=1/, route => route.fulfill({ status: 413 }), { times: 1 });
+    await editor.getByRole('button', { name: 'Save' }).click();
+    await expect(editor.getByRole('alert')).toContainText('The event could not be saved');
+    const validation = page.waitForResponse(r => r.url().includes('validate=1'));
+    await editor.getByRole('button', { name: 'Save' }).click();
+    expect((await validation).status()).toBe(413);
+    await expect(editor.getByRole('alert')).toContainText('Too much data');
+    expect(uploadedFiles).toHaveLength(0);
+    await draftMessage.fill('До встречи!');
     interruptUpload = true;
     await editor.getByRole('button', { name: 'Save' }).click();
     await expect(filesInput).toBeFocused();

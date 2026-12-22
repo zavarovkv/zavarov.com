@@ -687,11 +687,15 @@ test('event grants, invitations, retries and edited attachments share one author
     assert.equal(latest.links[0].added, initial.created);
     assert.ok(latest.links[1].added >= initial.created);
     const url = '/profile/events/' + input.id + '/';
-    const open = (email, part) => invoke({ events, adminOwner: admin, store: { session: async () => ({ owner: accountId(email), lang: 'ru' }) },
-      sign: async key => 'https://storage.example/' + key }, 'GET', url + part, { cookies: ['__Host-zavarov-session=' + token] });
+    const visits = [];
+    const open = (email, part, method = 'GET') => invoke({ events, adminOwner: admin, store: {
+      session: async () => ({ owner: accountId(email), lang: 'ru' }), recordVisit: async owner => visits.push(owner) },
+      sign: async key => 'https://storage.example/' + key }, method, url + part, { cookies: ['__Host-zavarov-session=' + token] });
     assert.equal((await open(alice, input.video.id)).statusCode, 404);
     assert.equal((await open(bob, input.files[0].id)).statusCode, 404);
+    assert.equal((await open(cara, latest.video.id, 'HEAD')).statusCode, 302);
     assert.equal((await open(cara, latest.video.id)).statusCode, 302);
+    assert.deepEqual(visits, [accountId(cara)]);
     assert.equal(await save({ ...edit, revision: latest.revision, type: 'consultation' }), undefined);
     const restored = { ...edit, type: 'consultation', recipients: [alice, bob, cara], revision: (await events.get(input.id)).revision };
     assert.equal(await save(restored), undefined);
@@ -860,6 +864,11 @@ test('event invitations sign in only their recipient, once, while the original g
     assert.equal((await invoke(deps, 'GET', url)).statusCode, 404);
     assert.equal((await invoke(deps, 'GET', url + '&t=' + a)).statusCode, 200);
     assert.equal((await invoke(deps, 'HEAD', url + '&t=' + a)).body, '');
+    const unavailable = await invoke({ events, store: { redeem: async () => { throw new Error('offline'); } } }, 'POST', url, {
+      headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'token=' + a,
+    });
+    assert.equal(unavailable.statusCode, 503);
+    assert.match(unavailable.body, /data-request-login/);
     assert.equal(await store.redeem(a), null);
     await save({ ...input, revision: item.revision, recipients: [alice, cara] });
     assert.equal(await store.redeem(b, item), null); // Even a stale read cannot restore a revoked grant.

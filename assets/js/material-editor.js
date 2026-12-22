@@ -211,7 +211,7 @@
         const response = await fetch(url, { method: 'POST', headers: { Accept: 'application/json' },
           body: new URLSearchParams(fields), signal: AbortSignal.any([signal, AbortSignal.timeout(35000)]) });
         if (response.status === 204) return;
-        if ([409, 422].includes(response.status)) {
+        if ([409, 413, 422].includes(response.status) && response.headers.get('content-type')?.includes('application/json')) {
           const result = await response.json();
           if (result.error === 'conflict') previousURL = undefined;
           const link = linkAt(result.linkIndex);
@@ -224,20 +224,27 @@
         }
         throw new Error(form.dataset.saveError);
       }
+      function attach(fields, file, asset) {
+        if (file === video) fields.set('videoAsset', JSON.stringify(asset));
+        else fields.append('fileAsset', JSON.stringify(asset));
+      }
       try {
         if (attachments.some(file => !uploaded.has(file))) {
           const validation = new URL(form.action);
           validation.searchParams.set('validate', '1');
           status.textContent = form.dataset.saving;
-          await postEvent(validation, data);
+          // Upload tickets use fixed-length UUIDs. Validate exactly the final encoded size.
+          const preview = new URLSearchParams(data);
+          for (const file of attachments) {
+            attach(preview, file, uploaded.get(file) || { id: crypto.randomUUID(), name: file.name, size: file.size });
+          }
+          await postEvent(validation, preview);
         }
         for (const [index, file] of attachments.entries()) {
           const isVideo = file === video;
           invalid = isVideo ? videoPicker.input : filePicker.input;
           const position = attachments.length > 1 ? (index + 1) + '/' + attachments.length : '';
-          const asset = JSON.stringify(await upload(file, isVideo, signal, position));
-          if (isVideo) data.set('videoAsset', asset);
-          else data.append('fileAsset', asset);
+          attach(data, file, await upload(file, isVideo, signal, position));
         }
         invalid = undefined;
         committing = true;

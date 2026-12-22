@@ -17,6 +17,7 @@ const copy = {
     remove: 'Убрать', removeLink: 'Убрать ссылку {n}', save: 'Сохранить', back: 'К событиям', close: 'Закрыть',
     uploading: 'Загрузка', saving: 'Сохранение…', watch: 'Смотреть запись', noJS: 'Для загрузки файлов включите JavaScript.',
     errors: {
+      size: 'Слишком много данных. Сократите сообщение, список участников или количество вложений.',
       title: 'Введите название в одну строку, до 240 символов.',
       recipients: 'Проверьте почту участников.', audience: 'В одно событие можно добавить до 500 участников.', type: 'Выберите тип события.', links: 'Укажите полный адрес ссылки, начиная с https://.', linkTitle: 'Сократите подпись до 240 символов.', linkLimit: 'Можно добавить до 50 ссылок.',
       video: 'Выберите один видеофайл до 5 ГБ.', files: 'Выберите до 50 файлов, каждый до 5 ГБ.',
@@ -39,6 +40,7 @@ const copy = {
     remove: 'Remove', removeLink: 'Remove link {n}', save: 'Save', back: 'Back to events', close: 'Close',
     uploading: 'Uploading', saving: 'Saving…', watch: 'Watch recording', noJS: 'Enable JavaScript to upload files.',
     errors: {
+      size: 'Too much data. Shorten the message or reduce the number of participants or attachments.',
       title: 'Enter a single-line title of up to 240 characters.',
       recipients: 'Check the participant email addresses.', audience: 'An event can have up to 500 participants.', type: 'Choose an event type.', links: 'Enter the full link URL starting with https://.', linkTitle: 'Keep the label to 240 characters or fewer.', linkLimit: 'You can add up to 50 links.',
       video: 'Choose one video file up to 5 GB.', files: 'Choose up to 50 files of up to 5 GB each.',
