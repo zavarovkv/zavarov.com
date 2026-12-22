@@ -249,7 +249,7 @@ Russian pages use root-level URLs such as `/blog/` and `/:slug/`. English pages 
 
 ## Regression contracts
 
-New translation responses must preserve fenced/inline code, math, destinations of links and images, shortcode tags, Mermaid bodies, and HTML structure/technical attributes. Descriptions and HTML `alt`, `title`, `aria-label`, and `placeholder` keep their presence and whether they contain text. Their wording, prose and link labels may be translated. A violation rejects the complete batch before writing a file or advancing its source hash. Existing hash-matched translations retain the metadata validation policy; this change does not trigger a bulk retranslation of historical content.
+New translation responses must preserve fenced/inline code, math, destinations of links and images, shortcode tags, Mermaid bodies, and HTML structure/technical attributes. Descriptions and HTML `alt`, `title`, `aria-label`, and `placeholder` keep their presence and whether they contain text. Prose and link labels may be translated, but elements containing text must keep nonempty text. A violation rejects the complete batch before writing a file or advancing its source hash. Existing hash-matched translations retain the metadata validation policy. This check does not trigger a bulk retranslation of historical content.
 
 Image shortcode alt text and captions and Mermaid captions may be translated. The diagram body and technical attributes stay protected.
 

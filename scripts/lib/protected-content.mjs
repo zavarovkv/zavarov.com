@@ -91,8 +91,9 @@ function htmlContract(html) {
       .map(({ name, value, namespace }) => [namespace || "", name, proseAttributes.has(name) ? Boolean(value.trim()) : value])
       .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
     const text = node => node.value || (node.childNodes || []).map(text).join("");
+    // Keep prose nonempty without fixing word order around inline elements.
     return [{ tag: node.tagName, attrs, children,
-      ...(["pre", "code", "script", "style"].includes(node.tagName) ? { source: text(node) } : {}) }];
+      ...(opaque ? { source: text(node) } : { hasText: Boolean(text(node).trim()) }) }];
   }
   return visit(parseFragment(html));
 }

@@ -93,6 +93,19 @@ test("CV shortcode labels translate while dates, destinations and markup stay in
   }
 });
 
+test("empty translated paragraphs, headings and links fail before hashing", () => {
+  const document = body => `+++\ntitle="Example"\n+++\n${body}`;
+  for (const [before, after] of [
+    ["Пример", "<p></p>"],
+    ["## Тема", "##"],
+    ["[Читать](/blog/)", "[](/blog/)"],
+    ['<p>Текст <a href="/">Сайт</a></p>', '<p>Text <a href="/"> &nbsp; </a></p>'],
+  ]) {
+    assert.throws(() => prepareTranslation(document(before), document(after), "example.md"), /changed protected html/);
+  }
+  assert.doesNotThrow(() => assertProtectedContent("См. [статью](/blog/)", "[Read](/blog/) more", "example.md"));
+});
+
 test("translated attributes retain their presence and accessible text", () => {
   for (const attr of ["alt", "title", "aria-label", "placeholder"]) {
     const original = `<img src="/a.png" ${attr}="Описание">`;
