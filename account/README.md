@@ -239,7 +239,11 @@ not issue new notices. Removing a participant and granting them access again to 
 also keeps the original invitation history. A withdrawn invitation is skipped if its grant is no longer current.
 Delivery is attempted immediately. Configure a timer with payload `event-notices` and
 cron `0/5 * ? * * *` on the same private function to process pending recipients and retry
-definite delivery rejections. An ambiguous Postbox outcome is logged and keeps its
+definite delivery rejections. If cleanup fails, the queue records the rejected attempt's
+token hash so a retry can release only that claim. The timer starts with the oldest
+eligible jobs and resumes unfinished batches at the next recipient. Repeated failures
+after a full pass back off from five minutes to one hour.
+An ambiguous Postbox outcome is logged and keeps its
 durable send claim. This prioritizes avoiding duplicate notices over retrying an email
 that Postbox might already have accepted.
 

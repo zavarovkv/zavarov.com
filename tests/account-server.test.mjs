@@ -881,6 +881,78 @@ test('event invitations sign in only their recipient, once, while the original g
     assert.equal((await redeem(c)).statusCode, 404);
   });
 
+test('a definite rejection survives failed cleanup without releasing the next send claim',
+  { skip: !endpoint }, async () => {
+    const { blankEvent, eventStore } = await import('../account/function/events.mjs');
+    const { deliverEventNotices } = await import('../account/function/event-notices.mjs');
+    const events = eventStore(call);
+    const store = accountStore(call);
+    const item = { ...blankEvent(), recipients: [crypto.randomUUID() + '@example.org'] };
+    let revision;
+    await events.save(item, assert.fail, 'ru', async value => { revision = value; });
+    const tokens = [];
+    const delivery = { store, send: async ({ token }) => {
+      tokens.push(token);
+      if (tokens.length === 1) throw new PostboxRejection('Rate limited');
+    } };
+    const offline = { ...store, releaseInvitation: async () => { throw new Error('Offline'); } };
+    await deliverEventNotices(call, events.get, { ...delivery, store: offline }, revision);
+    const lostAck = (action, data) => {
+      if (action === 'DeleteItem') throw new Error('Lost acknowledgement');
+      return call(action, data);
+    };
+    await assert.rejects(deliverEventNotices(lostAck, events.get, delivery, revision), /Lost acknowledgement/);
+    await deliverEventNotices(call, events.get, delivery, revision);
+    assert.equal(tokens.length, 2);
+    const saved = await events.get(item.id);
+    assert.equal(await store.link(tokens[0], saved), null);
+    assert.ok(await store.link(tokens[1], saved));
+  });
+
+test('the timer rotates between events and recipients, then backs off on repeated rejections',
+  { skip: !endpoint }, async () => {
+    const { blankEvent, eventStore } = await import('../account/function/events.mjs');
+    const { deliverEventNotices } = await import('../account/function/event-notices.mjs');
+    const events = eventStore(call);
+    const jobs = [];
+    const slow = blankEvent();
+    const fast = blankEvent();
+    for (const item of [slow, fast]) {
+      item.recipients = Array.from({ length: item === slow ? 5 : 1 }, (_, i) => i + item.id + '@example.org');
+      await events.save(item, assert.fail, 'ru', async id => jobs.push(id));
+    }
+    // Isolate this timer tick from unrelated invitations in the shared fixture.
+    const database = async (action, data) => {
+      if (action !== 'Query') return call(action, data);
+      const { Items } = await call(action, { ...data, Limit: 1000 });
+      return { Items: jobs.map(id => Items.find(row => row.directoryOrder.S === id)).filter(Boolean) };
+    };
+    let now = Date.now();
+    const seen = [];
+    const delivery = { store: accountStore(call), now: () => now, send: async ({ item, recipient }) => {
+      seen.push(recipient);
+      if (item.id === slow.id) {
+        if (recipient === slow.recipients[0]) now += 8000;
+        throw new PostboxRejection('Rate limited');
+      }
+    } };
+    const tick = () => deliverEventNotices(database, events.get, delivery, undefined, now + 15000);
+    await tick();
+    assert.equal(seen.length, 5);
+    assert.ok(seen.includes(fast.recipients[0]));
+    await tick();
+    assert.ok(seen.slice(5, 9).includes(slow.recipients[4]), 'resume in the first parallel batch');
+    assert.equal(seen.length, 10);
+    await tick();
+    assert.equal(seen.length, 10);
+    now += 300000;
+    await tick();
+    assert.equal(seen.length, 15);
+    now += 300000;
+    await tick();
+    assert.equal(seen.length, 15);
+  });
+
 test('an uncertain provider response and a lost queue acknowledgement cannot duplicate an invitation',
   { skip: !endpoint }, async () => {
     const { blankEvent, eventStore } = await import('../account/function/events.mjs');

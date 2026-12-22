@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { directoryTable } from './directory.mjs';
 import { PostboxRejection } from './mail.mjs';
-import { accountId } from './identity.mjs';
+import { accountId, hash } from './identity.mjs';
 
 const queue = { S: 'event-notices' };
+const jobSliceMs = 4000;
 const key = revision => ({ directoryGroup: queue, directoryOrder: { S: revision } });
 
 // This row is committed in the same transaction as the event and its new audience.
@@ -14,14 +15,19 @@ export function noticeJob(event, recipients, language) {
 
 // Claim before contacting Postbox. A timeout or a lost database acknowledgement
 // must never send a second copy. Only a definite provider rejection releases the claim.
-async function sendOnce({ store, send }, message) {
+async function sendOnce({ store, send }, message, rejected, rememberRejection) {
+  if (rejected) await store.releaseInvitation(message, rejected);
   const token = await store.claimInvitation(message);
   if (!token) return;
   try {
     await send({ ...message, token });
   } catch (error) {
     if (error instanceof PostboxRejection) {
-      await store.releaseInvitation(message, token);
+      const attempt = hash(token);
+      // Save proof of a definite rejection if cleanup fails or its reply is lost.
+      // The next worker can repeat cleanup for this attempt only.
+      try { await store.releaseInvitation(message, attempt); }
+      catch { await rememberRejection(attempt); }
       throw error;
     }
     console.error('Event email delivery unconfirmed; duplicate suppressed');
@@ -29,7 +35,8 @@ async function sendOnce({ store, send }, message) {
 }
 
 export async function deliverEventNotices(call, get, delivery, revision, deadline = Date.now() + 10000) {
-  async function deliver(job) {
+  const now = delivery.now ?? Date.now;
+  async function deliver(job, until) {
     const owner = randomUUID();
     let row;
     try {
@@ -37,7 +44,7 @@ export async function deliverEventNotices(call, get, delivery, revision, deadlin
         UpdateExpression: 'SET #lease = :lease, leaseOwner = :owner',
         ConditionExpression: 'attribute_exists(pending) AND (attribute_not_exists(#lease) OR #lease < :now)',
         ExpressionAttributeNames: { '#lease': 'leaseUntil' },
-        ExpressionAttributeValues: { ':lease': { N: String(Date.now() + 60000) }, ':now': { N: String(Date.now()) }, ':owner': { S: owner } },
+        ExpressionAttributeValues: { ':lease': { N: String(now() + 60000) }, ':now': { N: String(now()) }, ':owner': { S: owner } },
       });
       row = result.Attributes;
     } catch (error) {
@@ -46,17 +53,27 @@ export async function deliverEventNotices(call, get, delivery, revision, deadlin
     }
     const guard = { TableName: directoryTable, Key: job, ConditionExpression: 'leaseOwner = :owner',
       ExpressionAttributeValues: { ':owner': { S: owner } } };
-    const pending = row.pending.SS;
+    const remember = (field, attempt) => call('UpdateItem', { ...guard, UpdateExpression: 'SET #rejected = :attempt',
+      ExpressionAttributeNames: { '#rejected': field },
+      ExpressionAttributeValues: { ...guard.ExpressionAttributeValues, ':attempt': { S: attempt } } });
+    // Sets have no stable order. Resume after the last batch, even if it failed.
+    const sorted = row.pending.SS.sort();
+    const start = sorted.indexOf(row.resumeAt?.S);
+    const pending = start > 0 ? sorted.slice(start).concat(sorted.slice(0, start)) : sorted;
     let remaining = pending.length;
+    let i = 0;
     try {
-      for (let i = 0; i < pending.length && Date.now() < deadline; i += 4) {
+      for (; i < pending.length && now() < until; i += 4) {
         const recipients = pending.slice(i, i + 4);
         const event = await get(row.eventId.S);
         const sent = await Promise.allSettled(recipients.map(async recipient => {
           if (!event) return recipient;
           await delivery.store.registerInvitee(recipient);
-          if (event.granted[accountId(recipient)] === job.directoryOrder.S) {
-            await sendOnce(delivery, { recipient, item: event, language: row.language.S });
+          const account = accountId(recipient);
+          if (event.granted[account] === job.directoryOrder.S) {
+            const field = 'rejected:' + account;
+            await sendOnce(delivery, { recipient, item: event, language: row.language.S }, row[field]?.S,
+              attempt => remember(field, attempt));
           }
           return recipient;
         }));
@@ -74,19 +91,31 @@ export async function deliverEventNotices(call, get, delivery, revision, deadlin
         }
       }
     } finally {
-      if (remaining) await call('UpdateItem', { ...guard, UpdateExpression: 'REMOVE leaseOwner, leaseUntil' });
+      if (remaining) {
+        // Back off only after trying the whole set. Unvisited recipients stay eligible.
+        const failures = i >= pending.length ? Math.min(Number(row.failures?.N ?? 0) + 1, 5) : 0;
+        const delay = failures ? Math.min(60, 5 * 2 ** (failures - 1)) * 60000 : 0;
+        await call('UpdateItem', { ...guard,
+          UpdateExpression: 'SET resumeAt = :next, retryAt = :time, failures = :count REMOVE leaseOwner, leaseUntil',
+          ExpressionAttributeValues: { ...guard.ExpressionAttributeValues, ':next': { S: pending[i] ?? pending[0] },
+            ':time': { N: String(now() + delay) }, ':count': { N: String(failures) } } });
+      }
     }
   }
-  if (revision) return deliver(key(revision));
+  if (revision) return deliver(key(revision), deadline);
+  // Oldest eligible job first. Keep the scheduling state on the existing queue row.
+  const jobs = [];
   let cursor;
   do {
     const page = await call('Query', { TableName: directoryTable, ConsistentRead: true, Limit: 30,
-      ProjectionExpression: 'directoryGroup, directoryOrder', KeyConditionExpression: 'directoryGroup = :group',
+      ProjectionExpression: 'directoryOrder, retryAt', KeyConditionExpression: 'directoryGroup = :group',
       ExpressionAttributeValues: { ':group': queue }, ...(cursor && { ExclusiveStartKey: cursor }) });
-    for (const job of page.Items) {
-      if (Date.now() >= deadline) return;
-      await deliver(job);
-    }
+    jobs.push(...page.Items.filter(job => Number(job.retryAt?.N ?? 0) <= now()));
     cursor = page.LastEvaluatedKey;
-  } while (cursor && Object.keys(cursor).length);
+  } while (cursor && Object.keys(cursor).length && now() + (jobs.length ? jobSliceMs : 0) < deadline);
+  jobs.sort((a, b) => Number(a.retryAt?.N ?? 0) - Number(b.retryAt?.N ?? 0));
+  for (const job of jobs) {
+    if (now() >= deadline) break;
+    await deliver(key(job.directoryOrder.S), jobs.length > 1 ? Math.min(deadline, now() + jobSliceMs) : deadline);
+  }
 }

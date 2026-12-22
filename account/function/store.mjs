@@ -64,8 +64,7 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
       email: string(email), lang: string(lang), generation: number(version), expires: number(time + linkLifetime), ...fields,
     });
   }
-  async function issueLink(email, lang, writes, isBlocked, fields) {
-    const token = newToken();
+  async function issueLink(email, lang, writes, isBlocked, fields, token = newToken()) {
     let version = await generation(email);
     for (let attempt = 0; ; attempt++) {
       try {
@@ -117,17 +116,26 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
     // The durable send claim and its individual sign-in credential must exist together.
     async claimInvitation({ item, recipient, language }) {
       const marker = noticeId(item.id, recipient);
+      const token = newToken();
       return issueLink(recipient, language, [
         eventRevisionCheck(item),
-        { Put: { TableName: table, Item: key(marker), ConditionExpression: 'attribute_not_exists(id)' } },
+        { Put: { TableName: table, Item: { ...key(marker), attempt: string(hash(token)) }, ConditionExpression: 'attribute_not_exists(id)' } },
       ], () => get(marker), {
         eventId: string(item.id), grant: string(item.granted[accountId(recipient)]),
-      });
+      }, token);
     },
-    releaseInvitation({ item, recipient }, token) {
-      return transact([noticeId(item.id, recipient), 'link:' + hash(token)].map(id => ({
-        Delete: { TableName: table, Key: key(id) },
-      })));
+    async releaseInvitation({ item, recipient }, attempt) {
+      const marker = noticeId(item.id, recipient);
+      try {
+        await transact([
+          { Delete: { TableName: table, Key: key(marker), ConditionExpression: 'attempt = :attempt',
+            ExpressionAttributeValues: { ':attempt': string(attempt) } } },
+          { Delete: { TableName: table, Key: key('link:' + attempt) } },
+        ]);
+      } catch (error) {
+        // A replay of an old rejection must never clear a newer send claim.
+        if (error.code !== 'TransactionCanceledException' || (await get(marker))?.attempt?.S === attempt) throw error;
+      }
     },
     link: validLink,
     cancel(token) { return remove('link:' + hash(token)); },
