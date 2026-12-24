@@ -8,7 +8,7 @@ Source and content for [Konstantin Zavarov's blog](https://zavarov.com/) about p
 - **Reading:** responsive typography, light and dark modes, margin notes and print styles.
 - **Rich posts:** quotations, code, math, diagrams and Telegram comments.
 - **Consultation account:** passwordless sign-in and private recordings or handouts shared with selected participants.
-- **Discovery:** full-text Pagefind search, SEO, share cards, RSS, JSON Feed and localized `llms.txt`.
+- **Discovery:** full-text Pagefind search, [search metadata and a bilingual sitemap](docs/operations.md#search-metadata), share cards, RSS, JSON Feed and localized `llms.txt`.
 - **Delivery:** Yandex Object Storage with a GitHub Pages fallback, automatic translation and build, link and browser checks.
 
 [Theme feature index](themes/hugo-mini/docs/advanced-features.md).

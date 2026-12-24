@@ -234,6 +234,23 @@ Translations and the GitHub star and Telegram reaction snapshots are committed o
 
 Set the `OPENAI_API_KEY` GitHub Actions secret to enable automatic translation. Without it, deployment continues using the committed EN content.
 
+## Search metadata
+
+Search-only titles for selected pages live in language-specific `config.toml`
+cascades. They leave headings and translation hashes intact. The standalone
+`/hugo-mini/` and `/en/hugo-mini/` pages share the local GIF and use each
+language's `miniDemoURL`. Their final star link shares only the origin with
+GitHub. No tracking script is required.
+
+`layouts/sitemapindex.xml` uses the theme's URL set for all languages at the
+root. Submit `https://zavarov.com/sitemap.xml` to Google Search Console and
+Yandex Webmaster. Keep the existing ownership tags in `custom_head.html`.
+CI runs `node themes/hugo-mini/scripts/check-seo.mjs public https://zavarov.com/`
+after a clean build, including on the Inter fallback with its output directory.
+The check verifies reciprocal language links on translated pages, allows
+untranslated sources, skips aliases and noindex pages, and keeps unlisted
+reviews in the sitemap.
+
 ## Generated outputs
 
 Each build produces:

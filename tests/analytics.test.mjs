@@ -72,7 +72,7 @@ async function assertAnalytics(path) {
 
 test("blog pages initialize GA4 alongside the existing Yandex counter", async () => {
   for (const page of ["index.html", "en/index.html", "blog/index.html", "en/blog/index.html",
-    "consultation/index.html", "en/consultation/index.html"]) {
+    "consultation/index.html", "en/consultation/index.html", "hugo-mini/index.html", "en/hugo-mini/index.html"]) {
     await assertAnalytics(page);
   }
 });

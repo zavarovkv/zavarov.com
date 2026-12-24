@@ -84,6 +84,7 @@ ignoreErrors = ["error-disable-taxonomy"]
     label = "RU"
     title = "Константин Заваров"
     [languages.ru.params]
+      miniDemoURL = "https://hugo-mini-demo.vercel.app/ru/"
       ogLocale = "ru_RU" # Also available to Hugo versions before locale was introduced.
       description = "Личный блог Константина Заварова"
       title = "Константин Заваров"
@@ -119,6 +120,7 @@ ignoreErrors = ["error-disable-taxonomy"]
     label = "EN"
     title = "Konstantin Zavarov"
     [languages.en.params]
+      miniDemoURL = "https://hugo-mini-demo.vercel.app/"
       ogLocale = "en_US"
       description = "Konstantin Zavarov's blog about product management"
       title = "Konstantin Zavarov"
@@ -241,3 +243,23 @@ ignoreErrors = ["error-disable-taxonomy"]
     sideNotes = true
   [cascade.target]
     path = "/blog/**"
+
+# Search titles stay separate from editorial titles and source hashes.
+[[cascade]]
+  target = { path = "/blog/nps-csi", lang = "ru" }
+  params = { seoTitle = "NPS и CSI — в чем разница между лояльностью и удовлетворенностью | Константин Заваров" }
+[[cascade]]
+  target = { path = "/blog/nps-csi", lang = "en" }
+  params = { seoTitle = "NPS vs. CSI — Customer Loyalty and Satisfaction Explained | Konstantin Zavarov" }
+[[cascade]]
+  target = { path = "/blog/leader", lang = "ru" }
+  params = { seoTitle = "Лидерство в продуктовой команде | Константин Заваров" }
+[[cascade]]
+  target = { path = "/blog/leader", lang = "en" }
+  params = { seoTitle = "Leadership in a Product Team | Konstantin Zavarov" }
+[[cascade]]
+  target = { path = "/consultation", lang = "ru" }
+  params = { seoTitle = "Консультация по продуктовому менеджменту | Константин Заваров" }
+[[cascade]]
+  target = { path = "/consultation", lang = "en" }
+  params = { seoTitle = "Product Management Consulting | Konstantin Zavarov" }

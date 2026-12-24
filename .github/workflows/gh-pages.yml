@@ -82,8 +82,10 @@ jobs:
       - name: Build
         run: npm run build:site
 
-      - name: Check content and local links
-        run: npm run check
+      - name: Check content, local links and SEO
+        run: |
+          npm run check
+          node themes/hugo-mini/scripts/check-seo.mjs public https://zavarov.com/
 
       - name: Check self-hosted assets
         run: |
@@ -195,8 +197,10 @@ jobs:
             npm run build
           fi
 
-      - name: Check content and local links
-        run: npm run check
+      - name: Check content, local links and SEO
+        run: |
+          npm run check
+          node themes/hugo-mini/scripts/check-seo.mjs public https://zavarov.com/
 
       - name: Check self-hosted assets
         # Mermaid is vendored out of node_modules by the postinstall hook
@@ -260,6 +264,7 @@ jobs:
           pages_dir=pages-inter
           npm run build:site -- --config config.toml --destination "$pages_dir"
           npm run check -- --public-dir "$pages_dir"
+          node themes/hugo-mini/scripts/check-seo.mjs "$pages_dir" https://zavarov.com/
           if [[ -n $(find "$pages_dir" -iname '*.otf' -print -quit) ]]; then
             echo "::error::Unexpected OpenType font in the public Pages build"
             exit 1

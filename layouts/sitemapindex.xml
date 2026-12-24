@@ -1,0 +1,1 @@
+{{ partial "sitemap.xml" (partialCached "sites.html" site.Home) }}
