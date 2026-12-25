@@ -59,6 +59,12 @@ Adding a version takes effect at the next refresh without a deployment.
 Schedule a single timer with cron `17 * ? * * *` using an identity with
 `functions.functionInvoker` on the private function.
 
+The same timer reads the cumulative `pdf_mark_success` count from the MetkaID
+property (`571601702`, stream `16624687067`). Grant the existing Google identity
+Viewer access to that property. Its public total lives in a separate
+`public:metkaid` item. The build reads only `{ "markings": number }` from
+`GET /profile/metkaid-marks.json`. Requests never trigger a Google API call.
+
 ## Local checks
 
 CI installs and audits the function's own lockfile and runs all account tests

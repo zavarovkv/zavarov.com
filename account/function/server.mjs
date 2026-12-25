@@ -20,7 +20,7 @@ function sessionToken(event, headers) {
 }
 
 // API Gateway payload format 2.0. Only the gateway identity may invoke this function.
-export async function handleAccount(event, { store, deliver, materials, events, publishLink, sign, verifyUpload, listObjects, notify, bucket, layout, analytics, adminOwner, origin = 'https://zavarov.com' }) {
+export async function handleAccount(event, { store, deliver, materials, events, publishLink, sign, verifyUpload, listObjects, notify, bucket, layout, analytics, markings, adminOwner, origin = 'https://zavarov.com' }) {
   const { method, sourceIp } = event.requestContext.http;
   const path = event.rawPath;
   const headers = new Headers(event.headers);
@@ -72,6 +72,11 @@ export async function handleAccount(event, { store, deliver, materials, events, 
   const profileHome = path === '/profile' || path === '/profile/';
   const token = sessionToken(event, headers);
   try {
+    if (read && path === '/profile/metkaid-marks.json') {
+      const total = await markings();
+      if (!Number.isSafeInteger(total) || total < 0) return send(503);
+      return send(200, JSON.stringify({ markings: total }), 'application/json; charset=utf-8');
+    }
     let body = '';
     if (post) {
       if (headers.get('origin') !== origin) return send(403);

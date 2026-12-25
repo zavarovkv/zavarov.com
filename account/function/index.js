@@ -26,12 +26,14 @@ exports.handler = async function handler(event, context) {
       return {};
     }
     const { collectAnalytics } = await import('./analytics.mjs');
-    const { googleAccessToken, googleVisitors } = await import('./google-analytics.mjs');
+    const { googleAccessToken, googleVisitors, googleMarkings } = await import('./google-analytics.mjs');
     const { countRegistrations } = await import('./directory.mjs');
     const { cloudBalance, cloudExpense } = await import('./billing.mjs');
     const account = process.env.BILLING_ACCOUNT_ID;
+    const token = googleAccessToken(process.env.GA4_SECRET_ID, iamToken);
     const failed = await collectAnalytics({ call, sources: {
-      visitors: async () => googleVisitors(await googleAccessToken(process.env.GA4_SECRET_ID, iamToken)),
+      visitors: async () => googleVisitors(await token),
+      markings: async () => googleMarkings(await token),
       registrations: dates => countRegistrations(call, dates.moscow),
       balance: () => cloudBalance(account, iamToken),
       expense: dates => cloudExpense(account, process.env.BILLING_CLOUD_ID, iamToken, dates.utc),
@@ -46,6 +48,7 @@ exports.handler = async function handler(event, context) {
     listObjects: async () => (await import('./storage-inventory.mjs')).listMaterialObjects(process.env.MATERIALS_BUCKET, iamToken),
     publishLink: (link, owner) => publishLink(call, link, owner),
     analytics: async () => (await import('./analytics.mjs')).readAnalytics(call),
+    markings: async () => (await import('./analytics.mjs')).readMarkings(call),
     layout: async lang => (await import('./layout.mjs')).getSiteLayout(lang),
     verifyUpload: async (key, size, video) => (await import('./storage.mjs')).verifyUpload(process.env.MATERIALS_BUCKET, key, size, video, iamToken),
     sign: async (objectKey, method) => {

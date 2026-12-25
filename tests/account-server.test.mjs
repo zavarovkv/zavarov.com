@@ -1,4 +1,4 @@
-import { ga4Property, googleAccessToken, googleVisitors } from '../account/function/google-analytics.mjs';
+import { ga4Property, googleAccessToken, googleMarkings, googleVisitors } from '../account/function/google-analytics.mjs';
 import assert from 'node:assert/strict';
 import test, { before } from 'node:test';
 import { migrateDirectory } from '../account/deploy/migrate-directory.mjs';
@@ -7,7 +7,7 @@ import { accountId } from '../account/function/identity.mjs';
 import { countRegistrations } from '../account/function/directory.mjs';
 import { eventMaterials } from '../account/function/event-pages.mjs';
 import { readEventForm } from '../account/function/events.mjs';
-import { collectAnalytics, readAnalytics, reportDays } from '../account/function/analytics.mjs';
+import { collectAnalytics, readAnalytics, readMarkings, reportDays } from '../account/function/analytics.mjs';
 import { materialStore } from '../account/function/materials.mjs';
 import { publishLink } from '../account/function/material-links.mjs';
 import { materialAdmin } from '../account/material-admin.mjs';
@@ -187,6 +187,55 @@ test('GA4 counts distinct visitors by property day and separates empty days from
   await assert.rejects(report({ rowCount: 2, rows: [row('20270101', '4')] }));
   await assert.rejects(report({ metricHeaders: [] }));
   await assert.rejects(googleVisitors('test', { request: async () => new Response(null, { status: 403 }) }));
+});
+
+test('MetkaID counts only new verified copies in the production stream', async () => {
+  const empty = { kind: 'analyticsData#runReport', metadata: { timeZone: 'Europe/Moscow' } };
+  const full = { ...empty, metricHeaders: [{ name: 'eventCount' }], rows: [{ metricValues: [{ value: '42' }] }], rowCount: 1 };
+  assert.equal(await googleMarkings('token', async (url, options) => {
+    assert.equal(url, 'https://analyticsdata.googleapis.com/v1beta/properties/571601702:runReport');
+    const query = JSON.parse(options.body);
+    assert.deepEqual(query.dateRanges, [{ startDate: '2026-12-25', endDate: 'today' }]);
+    assert.deepEqual(query.metrics, [{ name: 'eventCount' }]);
+    assert.equal(query.dimensions, undefined);
+    assert.deepEqual(query.dimensionFilter.andGroup.expressions.map(({ filter }) =>
+      [filter.fieldName, filter.stringFilter.matchType, filter.stringFilter.value]), [
+      ['eventName', 'EXACT', 'pdf_mark_success'], ['streamId', 'EXACT', '16624687067'], ['hostName', 'EXACT', 'metkaid.com'],
+    ]);
+    return Response.json(full);
+  }), 42);
+  const report = data => googleMarkings('token', async () => Response.json(data));
+  assert.equal(await report(empty), 0);
+  for (const data of [{}, { ...full, rows: [] }, { ...full, rows: [{ metricValues: [{ value: '-1' }] }] },
+    { ...full, metadata: { ...empty.metadata, subjectToThresholding: true } }]) await assert.rejects(report(data));
+  await assert.rejects(googleMarkings('token', async () => new Response(null, { status: 403 })));
+});
+
+test('the public counter returns only the saved total, including zero, and never runs a report', async () => {
+  let item;
+  const call = async (action, args) => {
+    assert.equal(args.Key.id.S, 'public:metkaid');
+    if (action === 'GetItem') return { Item: item };
+    assert.equal(action, 'UpdateItem');
+    item = { markings: args.ExpressionAttributeValues[':total'], other: { S: 'private' } };
+  };
+  const get = () => invoke({ markings: () => readMarkings(call) }, 'GET', '/profile/metkaid-marks.json?metric=balance');
+  assert.equal((await get()).statusCode, 503);
+  for (const value of [0, 42]) {
+    assert.deepEqual(await collectAnalytics({ call, sources: { markings: () => value } }), []);
+    const response = await get();
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(JSON.parse(response.body), { markings: value });
+  }
+  assert.deepEqual(await collectAnalytics({ call, sources: { markings: () => NaN } }), ['markings']);
+  assert.equal(await readMarkings(call), 42);
+});
+
+test('the public total survives an older report', { skip: !endpoint }, async () => {
+  for (const value of [0, 12, 0, 7]) {
+    assert.deepEqual(await collectAnalytics({ call, sources: { markings: () => value } }), []);
+  }
+  assert.equal(await readMarkings(call), 12);
 });
 
 test('missing or unrelated Lockbox entries cannot authorize a Google report', async () => {

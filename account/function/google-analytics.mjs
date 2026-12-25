@@ -33,19 +33,43 @@ export async function googleAccessToken(secretId, iamToken, request = fetch) {
   return access_token;
 }
 
-export async function googleVisitors(token, { request = fetch, now = Date.now() } = {}) {
-  const response = await request('https://analyticsdata.googleapis.com/v1beta/properties/' + ga4Property + ':runReport', {
+async function report(property, token, query, request) {
+  const response = await request('https://analyticsdata.googleapis.com/v1beta/properties/' + property + ':runReport', {
     method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
     redirect: 'error', signal: AbortSignal.timeout(6000),
-    body: JSON.stringify({
-      dateRanges: [{ startDate: '2daysAgo', endDate: 'yesterday' }],
-      dimensions: [{ name: 'date' }], metrics: [{ name: 'totalUsers' }],
-      dimensionFilter: { filter: { fieldName: 'hostName', inListFilter: { values: ['zavarov.com', 'www.zavarov.com'] } } },
-      keepEmptyRows: true,
-    }),
+    body: JSON.stringify({ ...query, keepEmptyRows: true }),
   });
   if (!response.ok) throw new Error('GA4 HTTP ' + response.status);
-  const { metadata, dimensionHeaders, metricHeaders, rows = [], rowCount = 0 } = await response.json();
+  return response.json();
+}
+
+export async function googleMarkings(token, request = fetch) {
+  const exact = (fieldName, value) => ({ filter: { fieldName, stringFilter: { matchType: 'EXACT', value, caseSensitive: true } } });
+  const { kind, metadata, metricHeaders, rows = [], rowCount = 0 } = await report('571601702', token, {
+    dateRanges: [{ startDate: '2026-12-25', endDate: 'today' }],
+    metrics: [{ name: 'eventCount' }],
+    dimensionFilter: { andGroup: { expressions: [
+      exact('eventName', 'pdf_mark_success'), exact('streamId', '16624687067'), exact('hostName', 'metkaid.com'),
+    ] } },
+  }, request);
+  if (kind !== 'analyticsData#runReport' || !metadata?.timeZone || metadata.subjectToThresholding ||
+      metadata.samplingMetadatas?.length || metadata.dataLossFromOtherRow || !Array.isArray(rows) ||
+      rows.length !== rowCount || rowCount > 1) throw new Error('Incomplete GA4 markings report');
+  // A new stream can return just kind and metadata before the first event.
+  if (!rowCount && !metricHeaders) return 0;
+  if (metricHeaders?.[0]?.name !== 'eventCount') throw new Error('Unexpected GA4 metric');
+  if (!rowCount) return 0;
+  const value = rows[0].metricValues?.[0]?.value;
+  if (typeof value !== 'string' || !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) throw new Error('Invalid GA4 markings count');
+  return Number(value);
+}
+
+export async function googleVisitors(token, { request = fetch, now = Date.now() } = {}) {
+  const { metadata, dimensionHeaders, metricHeaders, rows = [], rowCount = 0 } = await report(ga4Property, token, {
+    dateRanges: [{ startDate: '2daysAgo', endDate: 'yesterday' }],
+    dimensions: [{ name: 'date' }], metrics: [{ name: 'totalUsers' }],
+    dimensionFilter: { filter: { fieldName: 'hostName', inListFilter: { values: ['zavarov.com', 'www.zavarov.com'] } } },
+  }, request);
   if (dimensionHeaders?.[0]?.name !== 'date' || metricHeaders?.[0]?.name !== 'totalUsers' ||
       !Array.isArray(rows) || rows.length !== rowCount || rowCount > 2 || (metadata?.subjectToThresholding && rowCount < 2)) throw new Error('Incomplete GA4 report');
   const timeZone = metadata?.timeZone;
