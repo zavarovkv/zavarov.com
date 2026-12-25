@@ -17,7 +17,7 @@ Feel free to [reach out](https://telegram.me/zavarov) if you'd like to discuss a
 ## Projects {.posts-group-title .no-anchor}
 
 {{< project name="Hugo Mini" url="https://themes.gohugo.io/themes/hugo-mini/" icon="images/hugo-mini-logo-light.svg" iconDark="images/hugo-mini-logo-dark.svg" >}}
-A Hugo blog theme built around typography. Type size and spacing adapt to each screen. Includes multilingual search, Telegram comments and reactions.
+A minimalist Hugo theme with a focus on typography. It includes a responsive layout, full-text search, multilingual support, and Telegram integration. This blog runs on Hugo Mini.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/hugo-mini" >}}</p>
 {{< /project >}}
