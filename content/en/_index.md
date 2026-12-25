@@ -17,19 +17,19 @@ Feel free to [reach out](https://telegram.me/zavarov) if you'd like to discuss a
 ## Projects {.posts-group-title .no-anchor}
 
 {{< project name="Hugo Mini" url="https://themes.gohugo.io/themes/hugo-mini/" icon="images/hugo-mini-logo-light.svg" iconDark="images/hugo-mini-logo-dark.svg" >}}
-I turned this blog’s design into an open‑source Hugo theme. You can start your own site with the same typography and multilingual search.
+A Hugo theme for blogs with responsive typography and multilingual search. It can show comments and reactions from your Telegram channel below each post.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/hugo-mini" >}}</p>
 {{< /project >}}
 
 {{< project name="Beauty.css" url="https://www.npmjs.com/package/beauty-css" icon="images/beauty-logo-light.svg" iconDark="images/beauty-logo-dark.svg" >}}
-I made Hugo Mini’s typography available as a standalone library. A single CSS file brings the same styles to any website.
+A CSS library that styles text, tables, and forms without classes or JavaScript. It includes dark mode and print styles in under 6 KB gzipped.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/beauty-css" >}} {{< npm-downloads package="beauty-css" >}}</p>
 {{< /project >}}
 
 {{< project name="MetkaID" url="https://metkaid.com/" icon="images/metkaid.svg" >}}
-I built a tool for authors and publishers. If a book surfaces online, an invisible watermark in the PDF reveals the original order number.
+Adds an invisible watermark with the order number to each page of a PDF. Your browser can read it from a single marked page without uploading the file.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/metkaid.com" >}}</p>
 {{< /project >}}
