@@ -69,7 +69,7 @@ customization, hosting and language details.
 
 Both manually maintained homepage files use the theme's `featured-posts` shortcode.
 The `randomLabel` option adds “Рандом” or “Random” to the left of the archive link on desktop and above it on mobile. Its choices come from the full public article list in that language.
-The `columns="2"` option gives featured articles two independent columns above `48rem`. The first five articles appear on the left and the next five on the right.
+The `columns="2"` option gives featured articles two independent columns above `48rem`. The first four articles appear on the left and the next four on the right.
 Mobile uses one column. Hugo Mini, Beauty.css and MetkaID follow in a single list on all screens.
 The shared `params.featuredPosts` list in `config.toml` selects the articles and their
 display order for Russian and English:
@@ -81,10 +81,8 @@ featuredPosts = [
   "/blog/brandage",
   "/blog/nps-csi",
   "/blog/people",
-  "/blog/retrospective",
   "/blog/kotler",
   "/blog/product-strategy",
-  "/blog/drice",
   "/blog/text",
   "/blog/second-brain",
 ]

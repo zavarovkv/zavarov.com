@@ -135,10 +135,8 @@ ignoreErrors = ["error-disable-taxonomy"]
     "/blog/brandage",
     "/blog/nps-csi",
     "/blog/people",
-    "/blog/retrospective",
     "/blog/kotler",
     "/blog/product-strategy",
-    "/blog/drice",
     "/blog/text",
     "/blog/second-brain",
   ]

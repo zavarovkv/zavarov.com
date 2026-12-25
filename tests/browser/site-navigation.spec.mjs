@@ -7,10 +7,8 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     await page.evaluate(() => document.fonts.ready);
     const articles = page.locator('.featured-posts li');
     const projects = page.locator('.project-entry');
-    await expect(articles).toHaveCount(10);
+    await expect(articles).toHaveCount(8);
     await expect(articles.nth(3).locator('a')).toHaveAttribute('href', home + 'people/');
-    await expect(articles.nth(4).locator('a')).toHaveAttribute('href', home + 'retrospective/');
-    await expect(articles.nth(7).locator('a')).toHaveAttribute('href', home + 'drice/');
     await expect(articles.last().locator('a')).toHaveAttribute('href', home + 'second-brain/');
     await expect(projects.locator('.project-name')).toHaveText(['Hugo Mini', 'Beauty.css', 'MetkaID']);
     await expect(projects.last().locator('.project-link')).toHaveAttribute('href',
@@ -23,11 +21,12 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
       const posts = await articles.evaluateAll(boxes);
       const section = await page.locator('.featured-posts').boundingBox();
       const wide = width > 768;
-      if (wide) expect(posts[5].x).toBeGreaterThan(posts[0].right);
+      const split = posts.length / 2;
+      if (wide) expect(posts[split].x).toBeGreaterThan(posts[0].right);
       for (const [i, post] of posts.entries()) {
         expect(post.width).toBeCloseTo(posts[0].width, 0);
-        expect(post.x).toBeCloseTo(posts[wide && i >= 5 ? 5 : 0].x, 0);
-        if (wide && i === 5) expect(post.y).toBeCloseTo(posts[0].y, 0);
+        expect(post.x).toBeCloseTo(posts[wide && i >= split ? split : 0].x, 0);
+        if (wide && i === split) expect(post.y).toBeCloseTo(posts[0].y, 0);
         else if (i) expect(post.y - posts[i - 1].bottom).toBeCloseTo(8, 0);
       }
       const gaps = await page.locator('.featured-posts').evaluate(el => {
@@ -36,6 +35,7 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
           box(el.nextElementSibling).top - box(el.lastElementChild).bottom];
       });
       expect(gaps[0]).toBeCloseTo(gaps[1], 0);
+      await expect(projects.first().locator('.project-description p').first()).not.toHaveCSS('text-wrap', 'balance');
       let bottom = section.y + section.height;
       for (const project of await projects.evaluateAll(boxes)) {
         expect(project.y).toBeGreaterThan(bottom);

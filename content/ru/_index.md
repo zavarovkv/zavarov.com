@@ -23,7 +23,7 @@ description = "Константин Заваров — блог о продук�
 {{< /project >}}
 
 {{< project name="Beauty.css" url="https://www.npmjs.com/package/beauty-css" icon="images/beauty-logo-light.svg" iconDark="images/beauty-logo-dark.svg" >}}
-Вынес типографику Hugo Mini в отдельную библиотеку. Чтобы использовать ее на любом сайте, достаточно подключить один CSS-файл.
+Вынес типографику Hugo Mini в отдельную библиотеку. Чтобы использовать ее на любом сайте, достаточно подключить один CSS‑файл.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/beauty-css" >}} {{< npm-downloads package="beauty-css" >}}</p>
 {{< /project >}}
