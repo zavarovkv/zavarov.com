@@ -132,12 +132,14 @@ ignoreErrors = ["error-disable-taxonomy"]
 [params]
   featuredPosts = [
     "/blog/10-evils",
-    "/blog/text",
     "/blog/brandage",
-    "/blog/product-strategy",
     "/blog/nps-csi",
-    "/blog/kotler",
     "/blog/people",
+    "/blog/retrospective",
+    "/blog/kotler",
+    "/blog/product-strategy",
+    "/blog/drice",
+    "/blog/text",
     "/blog/second-brain",
   ]
   articleLinksNewTab = true

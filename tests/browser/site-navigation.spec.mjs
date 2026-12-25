@@ -7,8 +7,10 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     await page.evaluate(() => document.fonts.ready);
     const articles = page.locator('.featured-posts li');
     const projects = page.locator('.project-entry');
-    await expect(articles).toHaveCount(8);
-    await expect(articles.nth(6).locator('a')).toHaveAttribute('href', home + 'people/');
+    await expect(articles).toHaveCount(10);
+    await expect(articles.nth(3).locator('a')).toHaveAttribute('href', home + 'people/');
+    await expect(articles.nth(4).locator('a')).toHaveAttribute('href', home + 'retrospective/');
+    await expect(articles.nth(7).locator('a')).toHaveAttribute('href', home + 'drice/');
     await expect(articles.last().locator('a')).toHaveAttribute('href', home + 'second-brain/');
     await expect(projects.locator('.project-name')).toHaveText(['Hugo Mini', 'Beauty.css', 'MetkaID']);
     await expect(projects.last().locator('.project-link')).toHaveAttribute('href',
@@ -20,15 +22,20 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
       await page.setViewportSize({ width, height: 900 });
       const posts = await articles.evaluateAll(boxes);
       const section = await page.locator('.featured-posts').boundingBox();
-      const columns = width > 768 ? 2 : 1;
+      const wide = width > 768;
+      if (wide) expect(posts[5].x).toBeGreaterThan(posts[0].right);
       for (const [i, post] of posts.entries()) {
         expect(post.width).toBeCloseTo(posts[0].width, 0);
-        expect(post.x).toBeCloseTo(posts[i % columns].x, 0);
-        if (i % columns) {
-          expect(post.x).toBeGreaterThan(posts[i - 1].right);
-          expect(post.y).toBeCloseTo(posts[i - 1].y, 0);
-        } else if (i) expect(post.y).toBeGreaterThan(posts[i - 1].bottom);
+        expect(post.x).toBeCloseTo(posts[wide && i >= 5 ? 5 : 0].x, 0);
+        if (wide && i === 5) expect(post.y).toBeCloseTo(posts[0].y, 0);
+        else if (i) expect(post.y - posts[i - 1].bottom).toBeCloseTo(8, 0);
       }
+      const gaps = await page.locator('.featured-posts').evaluate(el => {
+        const box = node => node.getBoundingClientRect();
+        return [box(el.firstElementChild).top - box(el.previousElementSibling).bottom,
+          box(el.nextElementSibling).top - box(el.lastElementChild).bottom];
+      });
+      expect(gaps[0]).toBeCloseTo(gaps[1], 0);
       let bottom = section.y + section.height;
       for (const project of await projects.evaluateAll(boxes)) {
         expect(project.y).toBeGreaterThan(bottom);
@@ -61,7 +68,7 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     expect(requests).toEqual([]);
   });
 
-  test(`the random article link follows the archive on desktop and mobile at ${home}`, async ({ page }) => {
+  test(`the random article link precedes the archive on desktop and mobile at ${home}`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.emulateMedia({ colorScheme });
     await page.goto(home + 'blog/');
@@ -69,7 +76,7 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     await page.goto(home);
     await page.evaluate(() => document.fonts.ready);
     const actions = page.locator('.featured-posts .post-list-actions');
-    const archive = actions.locator('a').first();
+    const archive = actions.locator('a').last();
     const random = actions.getByRole('link', { name: label, exact: true });
     const typography = element => {
       const { fontFamily, fontSize, fontWeight, color } = getComputedStyle(element);
@@ -81,16 +88,16 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     }
     const list = page.locator('.featured-posts .blog-posts');
     await expect(archive).toHaveAttribute('href', home + 'blog/');
-    const left = await archive.boundingBox();
-    const right = await random.boundingBox();
+    const left = await random.boundingBox();
+    const right = await archive.boundingBox();
     const articles = await list.boundingBox();
     expect(left.y - (articles.y + articles.height)).toBeCloseTo(20, 0);
     expect(right.y).toBeCloseTo(left.y, 0);
     expect(right.x).toBeGreaterThan(left.x + left.width);
     for (const width of [768, 320]) {
       await page.setViewportSize({ width, height: 800 });
-      const top = await archive.boundingBox();
-      const bottom = await random.boundingBox();
+      const top = await random.boundingBox();
+      const bottom = await archive.boundingBox();
       const articles = await list.boundingBox();
       expect(top.y - (articles.y + articles.height)).toBeCloseTo(20, 0);
       expect(bottom.x).toBeCloseTo(top.x, 0);
