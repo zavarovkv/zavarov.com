@@ -12,10 +12,7 @@ description = "Константин Заваров — блог о продук�
 
 Если хотите обсудить партнерство, познакомиться или выпить кофе — [пишите](https://telegram.me/zavarov).
 
-{{< columns ratio="3:2" >}}
-{{< featured-posts archive="/blog/" archiveLabel="Все статьи" randomLabel="Рандом" >}}
-
-{{< column >}}
+{{< featured-posts columns="2" archive="/blog/" archiveLabel="Все статьи" randomLabel="Рандом" >}}
 
 ## Проекты {.posts-group-title .no-anchor}
 
@@ -30,5 +27,9 @@ CSS-библиотека для аккуратной типографики, ф�
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/beauty-css" >}} {{< npm-downloads package="beauty-css" >}}</p>
 {{< /project >}}
-{{< /column >}}
-{{< /columns >}}
+
+{{< project name="MetkaID" url="https://metkaid.com/ru/" icon="images/metkaid.svg" >}}
+Сервис для добавления и проверки невидимых меток в PDF прямо в браузере.
+
+<p class="beauty-note">{{< github-stars repo="zavarovkv/metkaid.com" >}}</p>
+{{< /project >}}

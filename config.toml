@@ -137,6 +137,8 @@ ignoreErrors = ["error-disable-taxonomy"]
     "/blog/product-strategy",
     "/blog/nps-csi",
     "/blog/kotler",
+    "/blog/people",
+    "/blog/second-brain",
   ]
   articleLinksNewTab = true
   hangingQuotes = true

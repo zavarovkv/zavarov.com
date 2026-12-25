@@ -1,6 +1,43 @@
 import { test, expect } from './site-test.mjs';
 
 for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/', 'Random', 'dark']]) {
+  test(`featured articles share two equal columns above a single project list at ${home}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto(home);
+    await page.evaluate(() => document.fonts.ready);
+    const articles = page.locator('.featured-posts li');
+    const projects = page.locator('.project-entry');
+    await expect(articles).toHaveCount(8);
+    await expect(articles.nth(6).locator('a')).toHaveAttribute('href', home + 'people/');
+    await expect(articles.last().locator('a')).toHaveAttribute('href', home + 'second-brain/');
+    await expect(projects.locator('.project-name')).toHaveText(['Hugo Mini', 'Beauty.css', 'MetkaID']);
+    await expect(projects.last().locator('.project-link')).toHaveAttribute('href',
+      home === '/' ? 'https://metkaid.com/ru/' : 'https://metkaid.com/');
+    await expect(projects.last().locator('.github-repo-link')).toHaveAttribute('href', 'https://github.com/zavarovkv/metkaid.com');
+    await expect(projects.last().locator('.github-stars')).toHaveText(/\d+/);
+    const boxes = items => items.map(item => item.getBoundingClientRect().toJSON());
+    for (const width of [1280, 769, 768, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      const posts = await articles.evaluateAll(boxes);
+      const section = await page.locator('.featured-posts').boundingBox();
+      const columns = width > 768 ? 2 : 1;
+      for (const [i, post] of posts.entries()) {
+        expect(post.width).toBeCloseTo(posts[0].width, 0);
+        expect(post.x).toBeCloseTo(posts[i % columns].x, 0);
+        if (i % columns) {
+          expect(post.x).toBeGreaterThan(posts[i - 1].right);
+          expect(post.y).toBeCloseTo(posts[i - 1].y, 0);
+        } else if (i) expect(post.y).toBeGreaterThan(posts[i - 1].bottom);
+      }
+      let bottom = section.y + section.height;
+      for (const project of await projects.evaluateAll(boxes)) {
+        expect(project.y).toBeGreaterThan(bottom);
+        expect(project.width).toBeCloseTo(section.width, 0);
+        bottom = project.bottom;
+      }
+    }
+  });
+
   test(`Beauty.css shows saved npm downloads alongside GitHub stars at ${home}`, async ({ page }) => {
     const requests = [];
     page.on('request', request => {

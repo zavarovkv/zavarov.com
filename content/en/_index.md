@@ -12,10 +12,7 @@ I run the Telegram channel [Product Code](https://t.me/pmgen), where I write abo
 
 Feel free to [reach out](https://telegram.me/zavarov) if you'd like to discuss a partnership, connect, or grab a coffee.
 
-{{< columns ratio="3:2" >}}
-{{< featured-posts archive="/en/blog/" archiveLabel="All articles" randomLabel="Random" >}}
-
-{{< column >}}
+{{< featured-posts columns="2" archive="/en/blog/" archiveLabel="All articles" randomLabel="Random" >}}
 
 ## Projects {.posts-group-title .no-anchor}
 
@@ -30,5 +27,9 @@ A CSS library for polished typography, forms, and tables in plain HTML.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/beauty-css" >}} {{< npm-downloads package="beauty-css" >}}</p>
 {{< /project >}}
-{{< /column >}}
-{{< /columns >}}
+
+{{< project name="MetkaID" url="https://metkaid.com/" icon="images/metkaid.svg" >}}
+A browser tool for adding and checking invisible watermarks in PDFs.
+
+<p class="beauty-note">{{< github-stars repo="zavarovkv/metkaid.com" >}}</p>
+{{< /project >}}

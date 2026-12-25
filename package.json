@@ -19,7 +19,7 @@
     "translate:force": "node scripts/translate.mjs --force",
     "fetch-telegram-reactions": "node themes/hugo-mini/scripts/fetch-telegram-reactions.mjs",
     "fetch-counters": "npm run fetch-github-stars && npm run fetch-npm-downloads",
-    "fetch-github-stars": "node themes/hugo-mini/scripts/fetch-github-stars.mjs zavarovkv/hugo-mini zavarovkv/beauty-css",
+    "fetch-github-stars": "node themes/hugo-mini/scripts/fetch-github-stars.mjs zavarovkv/hugo-mini zavarovkv/beauty-css zavarovkv/metkaid.com",
     "fetch-npm-downloads": "node themes/hugo-mini/scripts/fetch-npm-downloads.mjs beauty-css",
     "build:site": "node themes/hugo-mini/scripts/hugo-search.mjs build",
     "index-search": "node themes/hugo-mini/scripts/hugo-search.mjs index"
