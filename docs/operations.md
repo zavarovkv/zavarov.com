@@ -169,8 +169,9 @@ since 2026-12-25. Only `pdf_mark_success` counts. Checking a file or downloading
 the same copy again adds nothing. Analytics opt-outs and blocked requests can
 make this lower than actual usage. The [hourly collector](../account/README.md#owner-analytics)
 keeps Google credentials in Lockbox. The blog fetches only the public aggregate.
-At 04:43 UTC daily the workflow checks for a higher total and rebuilds only
-when it has increased. Scheduled runs skip translation and Telegram.
+The collector runs at minute 17 of each hour. At minute 27 GitHub Actions
+checks for a higher total. Only an increase starts the tests and site build.
+Scheduled runs skip translation and Telegram.
 
 `npm run dev` and `npm run build` run `npm run fetch-counters` first. CI saves
 `data/github_stars.json`, `data/npm_downloads.json` and `data/metkaid.json` after a successful build.
