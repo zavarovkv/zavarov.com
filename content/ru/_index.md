@@ -23,13 +23,13 @@ description = "Константин Заваров — блог о продук�
 {{< /project >}}
 
 {{< project name="Beauty.css" url="https://www.npmjs.com/package/beauty-css" icon="images/beauty-logo-light.svg" iconDark="images/beauty-logo-dark.svg" >}}
-CSS‑библиотека для оформления текста, таблиц и форм без классов и JavaScript. Вместе с темной темой и стилями для печати занимает меньше 6 КБ (gzip).
+Легковесная CSS-библиотека для оформления веб-страниц без дополнительных классов и JavaScript. Выросла из работы над типографикой Hugo Mini.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/beauty-css" >}} {{< npm-downloads package="beauty-css" >}}</p>
 {{< /project >}}
 
 {{< project name="MetkaID" url="https://metkaid.com/ru/" icon="images/metkaid.svg" >}}
-Помогает выяснить, чья копия PDF попала в сеть. Чтобы метку получателя было труднее найти и удалить, MetkaID прячет ее в двух местах на каждой странице.
+Онлайн-сервис для добавления и проверки невидимых водяных знаков в PDF-документах.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/metkaid.com" >}}</p>
 {{< /project >}}
