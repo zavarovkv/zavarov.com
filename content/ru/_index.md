@@ -17,19 +17,19 @@ description = "Константин Заваров — блог о продук�
 ## Проекты {.posts-group-title .no-anchor}
 
 {{< project name="Hugo Mini" url="https://themes.gohugo.io/themes/hugo-mini/" icon="images/hugo-mini-logo-light.svg" iconDark="images/hugo-mini-logo-dark.svg" >}}
-Тема для блога на Hugo с адаптивной типографикой и поиском на нескольких языках. Поддерживает комментарии и реакции из Telegram.
+Тема для блога на Hugo с особым вниманием к типографике. Размер шрифта, длина строки и межстрочный интервал подстраиваются под экран. Есть поиск на нескольких языках, комментарии и реакции из Telegram.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/hugo-mini" >}}</p>
 {{< /project >}}
 
 {{< project name="Beauty.css" url="https://www.npmjs.com/package/beauty-css" icon="images/beauty-logo-light.svg" iconDark="images/beauty-logo-dark.svg" >}}
-CSS‑библиотека для оформления текста, таблиц и форм без классов и JavaScript. Вместе с темной темой и стилями для печати занимает меньше 6 КБ после сжатия.
+CSS‑библиотека для оформления текста, таблиц и форм без классов и JavaScript. Вместе с темной темой и стилями для печати занимает меньше 6 КБ (gzip).
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/beauty-css" >}} {{< npm-downloads package="beauty-css" >}}</p>
 {{< /project >}}
 
 {{< project name="MetkaID" url="https://metkaid.com/ru/" icon="images/metkaid.svg" >}}
-Добавляет и считывает невидимые метки в PDF прямо в браузере. Метки позволяют различать копии документа, не меняя его внешний вид.
+Помогает выяснить, чья копия PDF попала в сеть. Чтобы метку получателя было труднее найти и удалить, MetkaID прячет ее в двух местах на каждой странице.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/metkaid.com" >}}</p>
 {{< /project >}}
