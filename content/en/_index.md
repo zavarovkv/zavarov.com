@@ -23,7 +23,7 @@ I turned this blog’s design into an open-source Hugo theme. Anyone can use it 
 {{< /project >}}
 
 {{< project name="Beauty.css" url="https://www.npmjs.com/package/beauty-css" icon="images/beauty-logo-light.svg" iconDark="images/beauty-logo-dark.svg" >}}
-I extracted Hugo Mini’s typography into a standalone CSS library. One file styles text, tables, and forms without JavaScript or extra classes.
+I made Hugo Mini’s typography available as a standalone library. A single CSS file brings the same styles to any website.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/beauty-css" >}} {{< npm-downloads package="beauty-css" >}}</p>
 {{< /project >}}
