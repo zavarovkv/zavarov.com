@@ -55,6 +55,7 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     await page.evaluate(() => document.fonts.ready);
     const npm = page.locator('.github-repo-link + .npm-package-link');
     await expect(npm).toHaveAttribute('href', 'https://www.npmjs.com/package/beauty-css');
+    await expect(npm.locator('.beauty-link-label')).toHaveText(home === '/' ? 'Скачиваний' : 'Downloads');
     await expect(npm).toHaveAccessibleName(home === '/' ? /Всего скачиваний из npm/ : /Total npm downloads/);
     const star = page.locator('.github-repo-link[href$="/beauty-css"] .github-stars svg');
     for (const width of [1280, 769, 320]) {
