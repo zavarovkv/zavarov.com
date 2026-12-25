@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
+import { gunzipSync } from 'node:zlib';
 import { publish, retainedAssets } from '../scripts/publish-site.mjs';
 
 test('cached shell assets have seven days from retirement, including the first deployment and rollbacks', () => {
@@ -24,6 +25,7 @@ test('cached shell assets have seven days from retirement, including the first d
 
 const manifest = 'pagefind/pagefind-entry.json';
 const state = '.deploy/retired-assets.json';
+const immutable = 'public, max-age=31536000, immutable';
 const md5 = bytes => createHash('md5').update(bytes).digest('hex');
 
 function deployment(t) {
@@ -49,7 +51,10 @@ function deployment(t) {
       if (command === 'list-objects-v2') {
         return JSON.stringify([...files].map(([name, { data, etag }]) => [name, '"' + etag + '"', data.length]));
       }
-      if (command === 'head-object') return files.get(key).cache;
+      if (command === 'head-object') {
+        const { cache, type, encoding } = files.get(key);
+        return JSON.stringify([cache, type, encoding]);
+      }
       if (command === 'delete-object') {
         files.delete(key);
         writes.push(['DELETE', key]);
@@ -65,8 +70,10 @@ function deployment(t) {
       } else {
         const name = target.slice(uri.length);
         if (name === failUpload) throw new Error('upload interrupted');
-        const cache = args.includes('--cache-control') ? args[args.indexOf('--cache-control') + 1] : '';
-        seed(name, source === '-' ? input : readFileSync(source), cache);
+        const option = flag => args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined;
+        seed(name, source === '-' ? input : readFileSync(source), option('--cache-control'));
+        files.get(name).type = option('--content-type');
+        files.get(name).encoding = option('--content-encoding');
         writes.push(['PUT', name]);
       }
       return '';
@@ -75,9 +82,49 @@ function deployment(t) {
   return { directory, local, seed, files, writes, downloads, run };
 }
 
+test('only fingerprinted assets are immutable and only fingerprinted OTF uses lossless gzip', t => {
+  const d = deployment(t);
+  const hash = 'a'.repeat(64);
+  const font = 'private-fonts/example/regular.' + hash + '.otf';
+  const original = Buffer.from([0, 255, 0, 128, 42, 10]);
+  d.local(font, original);
+  d.seed(font, original, immutable);
+  const assets = new Map([
+    [`css/main.${hash}.min.${hash}.css`, 'text/css'],
+    [`js/main.min.${hash}.js`, 'text/javascript'],
+    [`fonts/regular.${hash}.woff2`, 'font/woff2'],
+  ]);
+  const ordinary = ['index.html', 'fonts/regular.otf', 'css/site.css', 'js/app.12345678.js',
+    'pagefind/pagefind.js', 'js/mermaid/mermaid.esm.min.mjs'];
+  for (const key of [...assets.keys(), ...ordinary]) {
+    d.local(key, key);
+    d.seed(key, key);
+  }
+  d.run();
+  const uploaded = d.files.get(font);
+  assert.equal(uploaded.type, 'font/otf');
+  assert.equal(uploaded.encoding, 'gzip');
+  assert.equal(uploaded.cache, immutable);
+  assert.deepEqual(gunzipSync(uploaded.data), original);
+  assert.deepEqual(readFileSync(join(d.directory, font)), original);
+  for (const [key, type] of assets) {
+    const file = d.files.get(key);
+    assert.equal(file.cache, immutable);
+    assert.equal(file.type, type);
+    assert.equal(file.encoding, undefined);
+    assert.equal(file.data.toString(), key);
+  }
+  for (const key of ordinary) assert.equal(d.files.get(key).cache, '');
+  d.run();
+  assert.deepEqual(d.writes, []);
+  uploaded.encoding = undefined;
+  d.run();
+  assert.deepEqual(d.writes, [['PUT', font]]);
+  assert.equal(d.files.get(font).encoding, 'gzip');
+});
+
 test('rebuilds publish only changed bytes or cache policies and prune retired assets once', t => {
   const d = deployment(t);
-  const immutable = 'public, max-age=31536000, immutable';
   const font = 'fonts/title.' + 'a'.repeat(64) + '.otf';
   const retired = 'css/old.' + 'b'.repeat(64) + '.css';
   const shard = 'pagefind/index/ru_0123456.pf_index';

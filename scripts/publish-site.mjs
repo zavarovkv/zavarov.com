@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { extname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { gzipSync } from 'node:zlib';
 
 const stateKey = '.deploy/retired-assets.json';
 const week = 7 * 24 * 60 * 60 * 1000;
@@ -15,7 +16,11 @@ const mermaidChunk = /^js\/mermaid\/chunks\/mermaid\.esm\.min\/[\w.-]+-[A-Z0-9]{
 const pagefindManifest = 'pagefind/pagefind-entry.json';
 const pagefindMeta = /^pagefind\/pagefind\.[a-zA-Z0-9-]+_[a-f0-9]{7,64}\.pf_meta$/;
 const pagefindShard = /^pagefind\/(index|fragment|filter)\/[a-zA-Z0-9-]+_[a-f0-9]{7,64}\.pf_\1$/;
-const fontCache = 'public, max-age=31536000, immutable';
+const immutableCache = 'public, max-age=31536000, immutable';
+const contentTypes = {
+  '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json',
+  '.otf': 'font/otf', '.ttf': 'font/ttf', '.woff': 'font/woff', '.woff2': 'font/woff2',
+};
 
 export function retainedAssets(remoteKeys, existsInBuild, previous, now) {
   const keep = {};
@@ -40,9 +45,9 @@ function publishOrder(key) {
 
 const md5 = bytes => createHash('md5').update(bytes).digest();
 
-function sameContent(path, url, object, aws) {
-  if (!object || object.size !== statSync(path).size) return false;
-  const bytes = readFileSync(path);
+function sameContent(path, url, object, aws, encoded) {
+  if (!object || object.size !== (encoded?.length ?? statSync(path).size)) return false;
+  const bytes = encoded ?? readFileSync(path);
   if (/^[a-f0-9]{32}$/.test(object.tag)) return md5(bytes).toString('hex') === object.tag;
 
   // Yandex combines the binary MD5s of the parts. AWS CLI uses 8 MiB parts by default.
@@ -89,15 +94,20 @@ export function publish(directory, bucket, aws = runAws) {
   // Make every dependency available before switching the search manifest and HTML.
   for (const key of [...files.keys()].sort((a, b) => publishOrder(a) - publishOrder(b))) {
     const path = files.get(key);
-    const font = fingerprinted.test(key) && /\.(?:woff2?|otf|ttf)$/.test(key);
-    const cacheControl = font ? fontCache : key === pagefindManifest ? 'no-cache' : '';
-    if (sameContent(path, dest + key, remote.get(key), aws)) {
-      if (!cacheControl || aws(['s3api', 'head-object', '--bucket', bucket, '--key', key,
-        '--query', 'CacheControl', '--output', 'text']).trim() === cacheControl) continue;
+    const immutable = fingerprinted.test(key);
+    const cacheControl = immutable ? immutableCache : key === pagefindManifest ? 'no-cache' : '';
+    const type = contentTypes[extname(key)];
+    // Compare and upload the same wire bytes. Hugo's output and font hashes stay intact.
+    const encoded = immutable && key.endsWith('.otf') ? gzipSync(readFileSync(path), { level: 9 }) : undefined;
+    if (sameContent(path, dest + key, remote.get(key), aws, encoded)) {
+      if (!cacheControl) continue;
+      const [cache, mime, encoding] = JSON.parse(aws(['s3api', 'head-object', '--bucket', bucket, '--key', key,
+        '--query', '[CacheControl,ContentType,ContentEncoding]', '--output', 'json']));
+      if (cache === cacheControl && mime === type && encoding === (encoded ? 'gzip' : null)) continue;
     }
-    const options = cacheControl ? ['--cache-control', cacheControl, '--content-type',
-      font ? 'font/' + extname(key).slice(1) : 'application/json'] : [];
-    aws(['s3', 'cp', path, dest + key, '--no-follow-symlinks', '--only-show-errors', ...options]);
+    const options = cacheControl ? ['--cache-control', cacheControl, '--content-type', type] : [];
+    if (encoded) options.push('--content-encoding', 'gzip');
+    aws(['s3', 'cp', encoded ? '-' : path, dest + key, '--no-follow-symlinks', '--only-show-errors', ...options], encoded);
     uploaded++;
   }
   for (const key of remote.keys()) {

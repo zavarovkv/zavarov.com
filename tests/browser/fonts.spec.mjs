@@ -53,6 +53,25 @@ test('the licensed title font loads for article headings and prints in that face
   await expect(heading).toHaveCSS('font-family', /^"?ALS Sourdine/);
 });
 
+test('only pages using the quotation face preload it in both languages', async ({ page }) => {
+  test.skip(!profiles.includes('config/fonts/mirta.toml'), 'Requires the Mirta profile');
+  const requests = [];
+  page.on('request', request => {
+    if (request.url().includes('/als-mirta/')) requests.push(request.url());
+  });
+  for (const path of ['/', '/en/']) {
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator('link[rel=preload][href*="/als-mirta/"]')).toHaveCount(0);
+    expect(requests).toHaveLength(0);
+  }
+  for (const path of ['/consultation/', '/en/consultation/']) {
+    await page.goto(path);
+    await expect(page.locator('link[rel=preload][href*="/als-mirta/"]')).toHaveCount(1);
+  }
+  expect(new Set(requests).size).toBe(1);
+});
+
 test('the licensed quotation face loads while attributions use the body face', async ({ page }) => {
   test.skip(!profiles.includes('config/fonts/mirta.toml'), 'Requires the Mirta profile');
   await page.goto('/consultation/');

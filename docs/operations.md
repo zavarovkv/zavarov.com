@@ -213,8 +213,12 @@ The theme's standalone KaTeX remains at 0.18.2. Details and the regression check
 ## Deployment
 
 Pushes to `main` publish the checked Hugo build to the Yandex Object Storage
-bucket behind `zavarov.com`. Fingerprinted fonts have a one-year immutable HTTP cache.
-The publisher also sets this policy on previously uploaded fonts. It retains superseded fingerprinted styles,
+bucket behind `zavarov.com`. Fonts, CSS and JavaScript with a full SHA-256 fingerprint
+in the URL have a one-year immutable HTTP cache. The publisher sends fingerprinted OTF
+files with `Content-Encoding: gzip` and compares the compressed bytes on subsequent
+deployments. The local build and decoded fonts keep their original bytes. The publisher
+repairs stale headers even if the bytes match. The Pagefind manifest keeps `no-cache`.
+The publisher retains superseded fingerprinted styles,
 scripts, fonts and content-addressed Pagefind metadata and shards for seven days from the deployment that retires them. The next
 deployment after that deadline prunes them. Publication state lives in the site
 bucket at `.deploy/retired-assets.json`. GitHub Pages receives a separately built
