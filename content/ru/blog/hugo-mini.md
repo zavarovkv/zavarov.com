@@ -4,7 +4,8 @@ slug = "hugo-mini"
 date = "2026-12-24T06:31:50+03:00"
 description = "Как я перенес блог с WordPress на Hugo, сделал сноски на полях, широкие диаграммы и поиск на двух языках. Как запустить свой блог на Hugo Mini."
 categories = ["productivity"]
-draft = true
+hidden = true
+noindex = true
 +++
 
 Когда я перенес [свой блог](https://zavarov.com/) с WordPress на [Hugo](https://gohugo.io/), писать стало проще. Я открываю обычный Markdown-файл, добавляю текст, отправляю изменения в Git. Дальше блог собирается и публикуется сам.

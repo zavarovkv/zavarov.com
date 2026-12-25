@@ -239,8 +239,10 @@ Set the `OPENAI_API_KEY` GitHub Actions secret to enable automatic translation. 
 Search-only titles for selected pages live in language-specific `config.toml`
 cascades. They leave headings and translation hashes intact. The bilingual
 `blog/hugo-mini.md` post uses each language's `miniDemoURL` and a shared local
-GIF. Preview both drafts with `hugo server --buildDrafts` at `/hugo-mini/`
-and `/en/hugo-mini/`.
+GIF. Both previews are public at `/hugo-mini/` and `/en/hugo-mini/`.
+`hidden = true` keeps them out of navigation, search and feeds.
+`noindex = true` requests that search engines skip them and excludes them
+from the sitemap. Remove both flags when listing the post.
 
 `layouts/sitemapindex.xml` uses the theme's URL set for all languages at the
 root. Submit `https://zavarov.com/sitemap.xml` to Google Search Console and

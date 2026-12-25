@@ -4,8 +4,9 @@ slug = "hugo-mini"
 date = "2026-12-24T06:31:50+03:00"
 description = "How I moved my blog from WordPress to Hugo, added margin notes, wide diagrams and bilingual search, and how to start your own blog with Hugo Mini."
 categories = [ "productivity" ]
-draft = true
-source_hash = "fbbad98391f88726c54ca5cb875695ec82d7314facb67903db554113f088baa6"
+hidden = true
+noindex = true
+source_hash = "b83805cacfc2ed3330d04f792e1afd1e5f1921af96e410f15df83dd1705b4e2b"
 +++
 
 Writing got easier when I moved [my blog](https://zavarov.com/) from WordPress to [Hugo](https://gohugo.io/). I open a plain Markdown file, write and push my changes to Git. The blog builds and publishes itself from there.
