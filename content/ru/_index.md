@@ -28,7 +28,7 @@ description = "Константин Заваров — блог о продук�
 {{< project name="Beauty.css" url="https://www.npmjs.com/package/beauty-css" icon="images/beauty-logo-light.svg" iconDark="images/beauty-logo-dark.svg" >}}
 CSS-библиотека для аккуратной типографики, форм и таблиц в обычном HTML.
 
-<p class="beauty-note">{{< github-stars repo="zavarovkv/beauty-css" >}}</p>
+<p class="beauty-note">{{< github-stars repo="zavarovkv/beauty-css" >}} {{< npm-downloads package="beauty-css" >}}</p>
 {{< /project >}}
 {{< /column >}}
 {{< /columns >}}

@@ -6,8 +6,8 @@ Build, translation and validation contracts for [zavarov.com](../README.md). The
 
 ```bash
 hugo server                              # Hugo only; does not refresh search
-npm run dev                              # Refresh GitHub stars, start Hugo and watch the search index
-npm run build                            # Refresh GitHub stars, build Hugo strictly and index search
+npm run dev                              # Refresh project counters, start Hugo and watch the search index
+npm run build                            # Refresh project counters, build Hugo strictly and index search
 npm run build:site                       # Build + index without fetching counters
 npm run index-search                     # Reindex existing public/ output
 hugo --minify                            # Hugo only; no search indexing
@@ -16,6 +16,7 @@ npm run translate:force                  # Re-translate all content
 npm run translate -- blog/brandage.md    # Translate one file
 npm run fetch-telegram-reactions         # Update Telegram statistics
 npm run fetch-github-stars                # Update project star counts
+npm run fetch-npm-downloads               # Update all-time Beauty.css package downloads
 npm run vendor-mermaid                   # Refresh the local Mermaid bundle
 npm run check                            # Validate content and local links
 npm run check:syntax                     # Check all authored JavaScript
@@ -158,7 +159,12 @@ categories = ["Категория"]
 
 Optional fields include `draft`, `hidden`, `pinned`, `telegram_post`, `math`, and `mermaid`.
 
-Homepage projects show their GitHub link and stars in a separate compact `beauty-note` paragraph close below each description, with a larger gap between projects. The `github-stars` shortcode reads `data/github_stars.json`. `npm run dev` and `npm run build` refresh the count from GitHub first; a GitHub failure preserves the last successful value. Plain Hugo commands use the saved data without a network request.
+Homepage projects show GitHub stars in a compact `beauty-note` below the description.
+Beauty.css also shows [total npm downloads](../themes/hugo-mini/docs/homepage.md#npm-downloads).
+`npm run dev` and `npm run build` run `npm run fetch-counters` first. CI saves
+`data/github_stars.json` and `data/npm_downloads.json` after a successful build.
+An API failure keeps the previous value. Plain Hugo and `npm run build:site`
+use the saved counts without a network request.
 
 ## Project structure
 

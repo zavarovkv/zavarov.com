@@ -6,8 +6,8 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "npm run fetch-github-stars && node themes/hugo-mini/scripts/hugo-search.mjs dev",
-    "build": "npm run fetch-github-stars && node themes/hugo-mini/scripts/hugo-search.mjs build",
+    "dev": "npm run fetch-counters && node themes/hugo-mini/scripts/hugo-search.mjs dev",
+    "build": "npm run fetch-counters && node themes/hugo-mini/scripts/hugo-search.mjs build",
     "test": "node --test tests/*.test.mjs themes/hugo-mini/tests/*.test.mjs",
     "test:theme": "node --test themes/hugo-mini/tests/*.test.mjs",
     "test:browser": "playwright test",
@@ -18,7 +18,9 @@
     "translate": "node scripts/translate.mjs",
     "translate:force": "node scripts/translate.mjs --force",
     "fetch-telegram-reactions": "node themes/hugo-mini/scripts/fetch-telegram-reactions.mjs",
+    "fetch-counters": "npm run fetch-github-stars && npm run fetch-npm-downloads",
     "fetch-github-stars": "node themes/hugo-mini/scripts/fetch-github-stars.mjs zavarovkv/hugo-mini zavarovkv/beauty-css",
+    "fetch-npm-downloads": "node themes/hugo-mini/scripts/fetch-npm-downloads.mjs beauty-css",
     "build:site": "node themes/hugo-mini/scripts/hugo-search.mjs build",
     "index-search": "node themes/hugo-mini/scripts/hugo-search.mjs index"
   },

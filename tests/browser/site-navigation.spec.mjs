@@ -1,6 +1,29 @@
 import { test, expect } from './site-test.mjs';
 
 for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/', 'Random', 'dark']]) {
+  test(`Beauty.css shows saved npm downloads alongside GitHub stars at ${home}`, async ({ page }) => {
+    const requests = [];
+    page.on('request', request => {
+      if (new URL(request.url()).hostname.endsWith('npmjs.org')) requests.push(request.url());
+    });
+    await page.emulateMedia({ colorScheme });
+    await page.goto(home);
+    await page.evaluate(() => document.fonts.ready);
+    const npm = page.locator('.github-repo-link + .npm-package-link');
+    await expect(npm).toHaveAttribute('href', 'https://www.npmjs.com/package/beauty-css');
+    await expect(npm).toHaveAccessibleName(home === '/' ? /Всего скачиваний из npm/ : /Total npm downloads/);
+    const star = page.locator('.github-repo-link[href$="/beauty-css"] .github-stars svg');
+    for (const width of [1280, 769, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      const github = await star.boundingBox();
+      const arrow = await npm.locator('svg').boundingBox();
+      expect(arrow.y).toBeCloseTo(github.y, 0);
+      expect(arrow.width).toEqual(github.width);
+      expect((await npm.boundingBox()).x).toBeGreaterThan(github.x + github.width);
+    }
+    expect(requests).toEqual([]);
+  });
+
   test(`the random article link follows the archive on desktop and mobile at ${home}`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.emulateMedia({ colorScheme });

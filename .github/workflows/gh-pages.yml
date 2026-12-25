@@ -242,7 +242,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add content/en/ data/github_stars.json data/telegram_reactions.json
+          git add content/en/ data/github_stars.json data/npm_downloads.json data/telegram_reactions.json
           if git diff --cached --quiet; then
             echo "No translation or public counter changes to commit."
           else

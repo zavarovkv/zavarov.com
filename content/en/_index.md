@@ -28,7 +28,7 @@ The Hugo theme that powers this blog.
 {{< project name="Beauty.css" url="https://www.npmjs.com/package/beauty-css" icon="images/beauty-logo-light.svg" iconDark="images/beauty-logo-dark.svg" >}}
 A CSS library for polished typography, forms, and tables in plain HTML.
 
-<p class="beauty-note">{{< github-stars repo="zavarovkv/beauty-css" >}}</p>
+<p class="beauty-note">{{< github-stars repo="zavarovkv/beauty-css" >}} {{< npm-downloads package="beauty-css" >}}</p>
 {{< /project >}}
 {{< /column >}}
 {{< /columns >}}
