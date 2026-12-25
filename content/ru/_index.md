@@ -17,7 +17,7 @@ description = "Константин Заваров — блог о продук�
 ## Проекты {.posts-group-title .no-anchor}
 
 {{< project name="Hugo Mini" url="https://themes.gohugo.io/themes/hugo-mini/" icon="images/hugo-mini-logo-light.svg" iconDark="images/hugo-mini-logo-dark.svg" >}}
-Тема для блога на Hugo с особым вниманием к типографике. Размер шрифта, длина строки и межстрочный интервал подстраиваются под экран. Есть поиск на нескольких языках, комментарии и реакции из Telegram.
+Минималистичная тема для Hugo с продуманной типографикой и интеграцией с Telegram. На ней работает этот блог.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/hugo-mini" >}}</p>
 {{< /project >}}
