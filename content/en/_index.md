@@ -29,7 +29,7 @@ A CSS library that styles text, tables, and forms without classes or JavaScript
 {{< /project >}}
 
 {{< project name="MetkaID" url="https://metkaid.com/" icon="images/metkaid.svg" >}}
-Adds an invisible watermark with the order number to each page of a PDF. Your browser can read it from a single marked page without uploading the file.
+Adds and reads invisible PDF watermarks in your browser. The marks distinguish copies of the same document without changing how it looks.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/metkaid.com" >}}</p>
 {{< /project >}}
