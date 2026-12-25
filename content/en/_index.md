@@ -31,5 +31,5 @@ A CSS library that styles text, tables, and forms without classes or JavaScript
 {{< project name="MetkaID" url="https://metkaid.com/" icon="images/metkaid.svg" >}}
 Helps trace a leaked PDF back to its original recipient. MetkaID hides the recipient’s watermark in two places on every page to make it harder to find and remove.
 
-<p class="beauty-note">{{< github-stars repo="zavarovkv/metkaid.com" >}}</p>
+<p class="beauty-note">{{< github-stars repo="zavarovkv/metkaid.com" >}} {{< metkaid-markings >}}</p>
 {{< /project >}}

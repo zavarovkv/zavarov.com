@@ -46,10 +46,12 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     }
   });
 
-  test(`Beauty.css shows saved npm downloads alongside GitHub stars at ${home}`, async ({ page }) => {
+  test(`Beauty.css and MetkaID show saved totals alongside GitHub stars at ${home}`, async ({ page }) => {
     const requests = [];
     page.on('request', request => {
-      if (new URL(request.url()).hostname.endsWith('npmjs.org')) requests.push(request.url());
+      const url = new URL(request.url());
+      if (url.hostname.endsWith('npmjs.org') || url.hostname === 'analyticsdata.googleapis.com' ||
+          url.pathname === '/profile/metkaid-marks.json') requests.push(request.url());
     });
     await page.emulateMedia({ colorScheme });
     await page.goto(home);
@@ -58,14 +60,21 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     await expect(npm).toHaveAttribute('href', 'https://www.npmjs.com/package/beauty-css');
     await expect(npm.locator('.beauty-link-label')).toHaveText(home === '/' ? 'Скачиваний' : 'Downloads');
     await expect(npm).toHaveAccessibleName(home === '/' ? /Всего скачиваний из npm/ : /Total npm downloads/);
-    const star = page.locator('.github-repo-link[href$="/beauty-css"] .github-stars svg');
+    const markings = page.locator('.github-repo-link + .project-stat-link');
+    await expect(markings).toHaveAttribute('href', home === '/' ? 'https://metkaid.com/ru/' : 'https://metkaid.com/');
+    await expect(markings.locator('.beauty-link-label')).toHaveText(home === '/' ? 'Маркировок' : 'PDFs marked');
+    await expect(markings).toHaveAccessibleName(home === '/' ? /^Маркировок — \d/ : /^PDFs marked — \d/);
+    await expect(markings.locator('.project-stat-value')).toHaveText(/^[\d,\s]+$/);
     for (const width of [1280, 769, 320]) {
       await page.setViewportSize({ width, height: 800 });
-      const github = await star.boundingBox();
-      const arrow = await npm.locator('svg').boundingBox();
-      expect(arrow.y).toBeCloseTo(github.y, 0);
-      expect(arrow.width).toEqual(github.width);
-      expect((await npm.boundingBox()).x).toBeGreaterThan(github.x + github.width);
+      for (const [repo, stat] of [['beauty-css', npm], ['metkaid.com', markings]]) {
+        const github = await page.locator(`.github-repo-link[href$="/${repo}"] .github-stars svg`).boundingBox();
+        const icon = await stat.locator('svg').boundingBox();
+        expect(icon.y).toBeCloseTo(github.y, 0);
+        expect(icon.width).toEqual(github.width);
+        expect((await stat.boundingBox()).x).toBeGreaterThan(github.x + github.width);
+        expect(icon.x + icon.width).toBeLessThan(width);
+      }
     }
     expect(requests).toEqual([]);
   });

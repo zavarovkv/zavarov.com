@@ -1,5 +1,8 @@
 # Site-specific i18n overrides (these take priority over theme defaults)
 
+[metkaid_markings]
+other = "PDFs marked"
+
 [consultation_account]
 other = "My account"
 [account_short]

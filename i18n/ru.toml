@@ -1,5 +1,8 @@
 # Site-specific i18n overrides (these take priority over theme defaults)
 
+[metkaid_markings]
+other = "Маркировок"
+
 [consultation_account]
 other = "Личный кабинет"
 [account_short]

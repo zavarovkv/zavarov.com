@@ -28,7 +28,7 @@ Open <http://localhost:1313/>. Existing clones need `git submodule update --init
 `npm ci` prepares Mermaid; building committed content needs no API key.
 
 ```bash
-npm run build   # Refresh GitHub stars and npm downloads, build Hugo and index search
+npm run build   # Refresh stars, npm downloads and MetkaID markings, build Hugo and index search
 npm test        # Site and theme tests
 npm run check   # Validate generated pages, links and assets
 ```
