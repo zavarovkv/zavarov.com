@@ -3,6 +3,6 @@
   {{- $total := lang.FormatNumber 0 $stats.markings -}}
   {{- $label := i18n "metkaid_markings" -}}
   <a class="project-stat-link" href="{{ .Parent.Get "url" }}" target="_blank" rel="noopener noreferrer" aria-label="{{ $label }} — {{ $total }}">
-    <span class="beauty-link-label">{{ $label }}</span><span class="project-stat-value" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 1.5h6l4 4v9H3zM9 1.5v4h4M5.5 9.5l1.7 1.7 3.3-3.4"/></svg><span>{{ $total }}</span></span>
+    <span class="beauty-link-label">{{ $label }}</span><span class="project-stat-value" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linejoin="round" focusable="false"><path d="M2 2h5.5L14 8.5 8.5 14 2 7.5Z"/><circle cx="5.1" cy="5.1" r="1" fill="currentColor" stroke="none"/></svg><span>{{ $total }}</span></span>
   </a>
 {{- end -}}
