@@ -17,19 +17,19 @@ description = "Константин Заваров — блог о продук�
 ## Проекты {.posts-group-title .no-anchor}
 
 {{< project name="Hugo Mini" url="https://themes.gohugo.io/themes/hugo-mini/" icon="images/hugo-mini-logo-light.svg" iconDark="images/hugo-mini-logo-dark.svg" >}}
-Тема для Hugo со сносками на полях и поиском на разных языках. На ней работает этот блог.
+Превратил дизайн этого блога в тему для Hugo с открытым кодом. С ней можно запустить свой сайт с такой же типографикой и поиском на нескольких языках.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/hugo-mini" >}}</p>
 {{< /project >}}
 
 {{< project name="Beauty.css" url="https://www.npmjs.com/package/beauty-css" icon="images/beauty-logo-light.svg" iconDark="images/beauty-logo-dark.svg" >}}
-CSS-библиотека для текста, таблиц и форм. Можно оформить всю страницу или только статью.
+Вынес типографику Hugo Mini в отдельную библиотеку. Один CSS-файл оформляет текст, таблицы и формы без JavaScript и дополнительных классов.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/beauty-css" >}} {{< npm-downloads package="beauty-css" >}}</p>
 {{< /project >}}
 
 {{< project name="MetkaID" url="https://metkaid.com/ru/" icon="images/metkaid.svg" >}}
-Добавляет в PDF невидимую метку с номером заказа. Проверить копию можно прямо в браузере.
+Разработал сервис для авторов и издателей. Если книга попадет в сеть, по невидимой метке в PDF можно узнать номер заказа.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/metkaid.com" >}}</p>
 {{< /project >}}
