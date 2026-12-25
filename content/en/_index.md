@@ -23,13 +23,13 @@ A minimalist Hugo theme with a focus on typography. It includes a responsive la
 {{< /project >}}
 
 {{< project name="Beauty.css" url="https://www.npmjs.com/package/beauty-css" icon="images/beauty-logo-light.svg" iconDark="images/beauty-logo-dark.svg" >}}
-A CSS library that styles text, tables, and forms without classes or JavaScript. It includes dark mode and print styles in under 6 KB (gzip).
+A lightweight CSS library for styling web pages without extra classes or JavaScript. It grew out of the typography work on Hugo Mini.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/beauty-css" >}} {{< npm-downloads package="beauty-css" >}}</p>
 {{< /project >}}
 
 {{< project name="MetkaID" url="https://metkaid.com/" icon="images/metkaid.svg" >}}
-Helps trace a leaked PDF back to its original recipient. MetkaID hides the recipient’s watermark in two places on every page to make it harder to find and remove.
+MetkaID adds and verifies invisible watermarks in PDFs. If a document leaks, the watermark helps trace the copy back to its recipient.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/metkaid.com" >}} {{< metkaid-markings >}}</p>
 {{< /project >}}

@@ -29,7 +29,7 @@ description = "Константин Заваров — блог о продук�
 {{< /project >}}
 
 {{< project name="MetkaID" url="https://metkaid.com/ru/" icon="images/metkaid.svg" >}}
-Онлайн-сервис для добавления и проверки невидимых водяных знаков в PDF-документах.
+Сервис для добавления и проверки невидимых водяных знаков в PDF-документах. Метка помогает определить, чья копия попала в сеть.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/metkaid.com" >}} {{< metkaid-markings >}}</p>
 {{< /project >}}
