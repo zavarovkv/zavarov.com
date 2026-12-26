@@ -1,0 +1,2 @@
+User-agent: *
+Sitemap: https://zavarov.com/sitemap.xml
