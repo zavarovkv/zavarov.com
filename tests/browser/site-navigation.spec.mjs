@@ -10,7 +10,7 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     await expect(articles).toHaveCount(8);
     await expect(articles.nth(3).locator('a')).toHaveAttribute('href', home + 'people/');
     await expect(articles.last().locator('a')).toHaveAttribute('href', home + 'second-brain/');
-    await expect(projects.locator('.project-name')).toHaveText(['Hugo Mini', 'Beauty.css', 'MetkaID']);
+    await expect(projects.locator('.project-name')).toHaveText(['Hugo Mini', 'Beauty.css', home === '/' ? 'Метка' : 'Metka']);
     await expect(projects.last().locator('.project-link')).toHaveAttribute('href',
       home === '/' ? 'https://metkaid.com/ru/' : 'https://metkaid.com/');
     await expect(projects.last().locator('.github-repo-link')).toHaveAttribute('href', 'https://github.com/zavarovkv/metkaid.com');
@@ -46,7 +46,7 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     }
   });
 
-  test(`Beauty.css and MetkaID show saved totals alongside GitHub stars at ${home}`, async ({ page }) => {
+  test(`Beauty.css and Metka show saved totals alongside GitHub stars at ${home}`, async ({ page }) => {
     const requests = [];
     page.on('request', request => {
       const url = new URL(request.url());

@@ -28,7 +28,7 @@ description = "Константин Заваров — блог о продук�
 <p class="beauty-note">{{< github-stars repo="zavarovkv/beauty-css" >}} {{< npm-downloads package="beauty-css" >}}</p>
 {{< /project >}}
 
-{{< project name="MetkaID" url="https://metkaid.com/ru/" icon="images/metkaid.svg" >}}
+{{< project name="Метка" url="https://metkaid.com/ru/" icon="images/metkaid.svg" >}}
 Сервис для добавления и проверки невидимых водяных знаков в PDF-документах. Метка помогает определить, чья копия попала в сеть.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/metkaid.com" >}} {{< metkaid-markings >}}</p>

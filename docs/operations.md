@@ -17,7 +17,7 @@ npm run translate -- blog/brandage.md    # Translate one file
 npm run fetch-telegram-reactions         # Update Telegram statistics
 npm run fetch-github-stars                # Update project star counts
 npm run fetch-npm-downloads               # Update all-time Beauty.css package downloads
-npm run fetch-metkaid-markings            # Update the MetkaID verified PDF count
+npm run fetch-metkaid-markings            # Update the Metka verified PDF count
 npm run vendor-mermaid                   # Refresh the local Mermaid bundle
 npm run check                            # Validate content and local links
 npm run check:syntax                     # Check all authored JavaScript
@@ -71,7 +71,7 @@ customization, hosting and language details.
 Both manually maintained homepage files use the theme's `featured-posts` shortcode.
 The `randomLabel` option adds “Рандом” or “Random” to the left of the archive link on desktop and above it on mobile. Its choices come from the full public article list in that language.
 The `columns="2"` option gives featured articles two independent columns above `48rem`. The first four articles appear on the left and the next four on the right.
-Mobile uses one column. Hugo Mini, Beauty.css and MetkaID follow in a single list on all screens.
+Mobile uses one column. Hugo Mini, Beauty.css and Metka follow in a single list on all screens.
 The shared `params.featuredPosts` list in `config.toml` selects the articles and their
 display order for Russian and English:
 
@@ -164,7 +164,7 @@ Optional fields include `draft`, `hidden`, `pinned`, `telegram_post`, `math`, an
 
 Homepage projects show GitHub stars in a compact `beauty-note` below the description.
 Beauty.css also shows [total npm downloads](../themes/hugo-mini/docs/homepage.md#npm-downloads).
-MetkaID shows the number of newly marked, verified PDF copies recorded by GA4
+Metka shows the number of newly marked, verified PDF copies recorded by GA4
 since 2026-12-25. Only `pdf_mark_success` counts. Checking a file or downloading
 the same copy again adds nothing. Analytics opt-outs and blocked requests can
 make this lower than actual usage. The [hourly collector](../account/README.md#owner-analytics)

@@ -28,8 +28,8 @@ A lightweight CSS library for styling web pages without extra classes or JavaScr
 <p class="beauty-note">{{< github-stars repo="zavarovkv/beauty-css" >}} {{< npm-downloads package="beauty-css" >}}</p>
 {{< /project >}}
 
-{{< project name="MetkaID" url="https://metkaid.com/" icon="images/metkaid.svg" >}}
-MetkaID adds and verifies invisible watermarks in PDFs. If a document leaks, the watermark helps trace the copy back to its recipient.
+{{< project name="Metka" url="https://metkaid.com/" icon="images/metkaid.svg" >}}
+Metka adds and verifies invisible watermarks in PDFs. If a document leaks, the watermark helps trace the copy back to its recipient.
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/metkaid.com" >}} {{< metkaid-markings >}}</p>
 {{< /project >}}
