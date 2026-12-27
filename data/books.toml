@@ -1042,3 +1042,16 @@ year = 2026
 title = "The Commanding Heights"
 author = "Will Manidis and Joe Roberts"
 source_url = "https://commanding-heights.com/"
+
+[[items]]
+id = "mans-search-for-meaning"
+title = "Сказать жизни «Да!»: Психолог в концлагере"
+author = "Виктор Франкл"
+read = "2026-12"
+added = "2026-12-27"
+year = 1946
+
+[items.translations.en]
+title = "Man’s Search for Meaning"
+author = "Viktor E. Frankl"
+source_url = "https://www.beacon.org/Mans-Search-for-Meaning-P602.aspx"
