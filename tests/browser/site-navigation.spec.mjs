@@ -62,8 +62,8 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     await expect(npm).toHaveAccessibleName(home === '/' ? /Всего скачиваний из npm/ : /Total npm downloads/);
     const markings = page.locator('.github-repo-link + .project-stat-link');
     await expect(markings).toHaveAttribute('href', home === '/' ? 'https://metkaid.com/ru/' : 'https://metkaid.com/');
-    await expect(markings.locator('.beauty-link-label')).toHaveText(home === '/' ? 'Маркировок' : 'PDFs marked');
-    await expect(markings).toHaveAccessibleName(home === '/' ? /^Маркировок — \d/ : /^PDFs marked — \d/);
+    await expect(markings.locator('.beauty-link-label')).toHaveText(home === '/' ? 'Меток' : 'PDFs marked');
+    await expect(markings).toHaveAccessibleName(home === '/' ? /^Меток — \d/ : /^PDFs marked — \d/);
     await expect(markings.locator('.project-stat-value')).toHaveText(/^[\d,\s]+$/);
     for (const width of [1280, 769, 320]) {
       await page.setViewportSize({ width, height: 800 });
