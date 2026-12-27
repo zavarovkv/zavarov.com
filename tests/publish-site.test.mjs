@@ -159,6 +159,22 @@ test('rebuilds publish only changed bytes or cache policies and prune retired as
   assert.deepEqual(d.writes, []);
 });
 
+test('a failed shard upload can be retried without publishing a broken search index', t => {
+  const d = deployment(t);
+  const shard = 'pagefind/index/ru_0123456.pf_index';
+  d.seed(manifest, 'old manifest');
+  d.seed('index.html', 'old content');
+  d.local(manifest, 'new manifest');
+  d.local(shard, 'new index');
+  assert.throws(() => d.run(shard), /upload interrupted/);
+  assert.equal(d.files.get(manifest).data.toString(), 'old manifest');
+  assert.equal(d.files.get('index.html').data.toString(), 'old content');
+  d.run();
+  assert.equal(d.files.get(shard).data.toString(), 'new index');
+  assert.equal(d.files.get(manifest).data.toString(), 'new manifest');
+  assert.equal(d.files.get('index.html').data.toString(), 'index.html');
+});
+
 test('a failed search manifest upload leaves live pages and old assets available for a retry', t => {
   const d = deployment(t);
   d.local(manifest, 'new manifest');

@@ -5,6 +5,7 @@ on:
     branches:
       - main  # Set a branch to deploy
   pull_request:
+  workflow_dispatch:
   schedule:
     - cron: '27 * * * *'  # The GA4 collector runs at :17.
 
@@ -133,7 +134,7 @@ jobs:
     if: >-
       !cancelled() && needs.account.result == 'success' &&
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'schedule')
+      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -220,14 +221,18 @@ jobs:
           BLOG_FONT: ${{ vars.BLOG_FONT }}
           BLOG_QUOTE_FONT: ${{ vars.BLOG_QUOTE_FONT }}
         run: |
+          build=build
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            build=build:site
+          fi
           if [ "$BLOG_FONT" = "als-story" ]; then
             font_config=config.toml,config/fonts/als-story.toml,config/fonts/sourdine.toml
             if [ "$BLOG_QUOTE_FONT" = "als-mirta" ]; then
               font_config="$font_config,config/fonts/mirta.toml"
             fi
-            npm run build -- --config "$font_config"
+            npm run "$build" -- --config "$font_config"
           else
-            npm run build
+            npm run "$build"
           fi
 
       - name: Check content, local links and SEO
@@ -266,21 +271,12 @@ jobs:
             npm run test:browser
           fi
 
-      - name: Commit generated updates
-        if: >-
-          github.ref == 'refs/heads/main' &&
-          (github.event_name == 'schedule' ||
-           (github.event_name == 'push' && github.event.head_commit.author.email != 'github-actions[bot]@users.noreply.github.com'))
+      - name: Prevent an outdated run from overwriting a newer deployment
         run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add content/en/ data/github_stars.json data/npm_downloads.json data/metkaid.json data/telegram_reactions.json
-          if git diff --cached --quiet; then
-            echo "No translation or public counter changes to commit."
-          else
-            git commit -m "Auto-update EN translations and public counters [skip ci]"
-            git push
+          git fetch --no-tags origin main
+          if [ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]; then
+            echo "::error::main has advanced. Run the workflow from the latest main to republish."
+            exit 1
           fi
 
       - name: Publish Hugo output to the Yandex site bucket
@@ -309,3 +305,21 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./pages-inter
           force_orphan: true
+
+      # A failed upload must leave the previous counter snapshot eligible for retry.
+      - name: Commit generated updates
+        if: >-
+          github.ref == 'refs/heads/main' &&
+          (github.event_name == 'schedule' ||
+           (github.event_name == 'push' && github.event.head_commit.author.email != 'github-actions[bot]@users.noreply.github.com'))
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add content/en/ data/github_stars.json data/npm_downloads.json data/metkaid.json data/telegram_reactions.json
+          if git diff --cached --quiet; then
+            echo "No translation or public counter changes to commit."
+          else
+            git commit -m "Auto-update EN translations and public counters [skip ci]"
+            git push
+          fi
