@@ -37,6 +37,19 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
       const fontSize = await page.locator('.featured-posts').evaluate(el => parseFloat(getComputedStyle(el).fontSize));
       for (const gap of gaps) expect(gap).toBeCloseTo(2.5 * fontSize + 8, 1);
       await expect(projects.first().locator('.project-description p').first()).not.toHaveCSS('text-wrap', 'balance');
+      const offsets = await projects.evaluateAll(entries => entries.map(entry => {
+        const center = node => {
+          const box = node.getBoundingClientRect();
+          return box.y + box.height / 2;
+        };
+        const xHeight = document.createElement('span');
+        xHeight.style.cssText = 'display:inline-block; height:1ex; vertical-align:baseline';
+        entry.querySelector('.project-name').prepend(xHeight);
+        const offset = center(entry.querySelector('.project-mark')) - center(xHeight);
+        xHeight.remove();
+        return Math.abs(offset);
+      }));
+      for (const offset of offsets) expect(offset).toBeLessThan(0.25);
       let bottom = section.y + section.height;
       for (const project of await projects.evaluateAll(boxes)) {
         expect(project.y).toBeGreaterThan(bottom);
