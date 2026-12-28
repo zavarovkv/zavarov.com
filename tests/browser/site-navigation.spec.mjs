@@ -15,6 +15,8 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
       home === '/' ? 'https://metkaid.com/ru/' : 'https://metkaid.com/');
     await expect(projects.last().locator('.github-repo-link')).toHaveAttribute('href', 'https://github.com/zavarovkv/metkaid.com');
     await expect(projects.last().locator('.github-stars')).toHaveText(/\d+/);
+    const branded = projects.filter({ has: page.locator('.project-mark') });
+    await expect(branded.locator('.project-name')).toHaveText(['Hugo Mini', 'Beauty.css']);
     const boxes = items => items.map(item => item.getBoundingClientRect().toJSON());
     for (const width of [1280, 769, 768, 320]) {
       await page.setViewportSize({ width, height: 900 });
@@ -37,7 +39,7 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
       const fontSize = await page.locator('.featured-posts').evaluate(el => parseFloat(getComputedStyle(el).fontSize));
       for (const gap of gaps) expect(gap).toBeCloseTo(2.5 * fontSize + 8, 1);
       await expect(projects.first().locator('.project-description p').first()).not.toHaveCSS('text-wrap', 'balance');
-      const offsets = await projects.evaluateAll(entries => entries.map(entry => {
+      const offsets = await branded.evaluateAll(entries => entries.map(entry => {
         const center = node => {
           const box = node.getBoundingClientRect();
           return box.y + box.height / 2;
@@ -77,6 +79,8 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     await expect(markings).toHaveAttribute('href', home === '/' ? 'https://metkaid.com/ru/' : 'https://metkaid.com/');
     await expect(markings.locator('.beauty-link-label')).toHaveText(home === '/' ? 'Меток' : 'PDFs marked');
     await expect(markings).toHaveAccessibleName(home === '/' ? /^Меток — \d/ : /^PDFs marked — \d/);
+    const downloadIcon = await npm.locator('svg path').getAttribute('d');
+    await expect(markings.locator('svg path')).toHaveAttribute('d', downloadIcon);
     await expect(markings.locator('.project-stat-value')).toHaveText(/^[\d,\s]+$/);
     for (const width of [1280, 769, 320]) {
       await page.setViewportSize({ width, height: 800 });
