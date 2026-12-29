@@ -10,13 +10,9 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     await expect(articles).toHaveCount(8);
     await expect(articles.nth(3).locator('a')).toHaveAttribute('href', home + 'people/');
     await expect(articles.last().locator('a')).toHaveAttribute('href', home + 'second-brain/');
-    await expect(projects.locator('.project-name')).toHaveText(['Hugo Mini', 'Beauty.css', home === '/' ? 'Метка' : 'Metka']);
-    await expect(projects.last().locator('.project-link')).toHaveAttribute('href',
-      home === '/' ? 'https://metkaid.com/ru/' : 'https://metkaid.com/');
-    await expect(projects.last().locator('a[href*="github.com"]')).toHaveCount(0);
+    await expect(projects.locator('.project-name')).toHaveText(['Hugo Mini', 'Beauty.css']);
+    await expect(page.locator('a[href*="metkaid.com"]')).toHaveCount(0);
     await expect(projects.locator('.github-stars')).toHaveText([/\d+/, /\d+/]);
-    const branded = projects.filter({ has: page.locator('.project-mark') });
-    await expect(branded.locator('.project-name')).toHaveText(['Hugo Mini', 'Beauty.css']);
     const boxes = items => items.map(item => item.getBoundingClientRect().toJSON());
     for (const width of [1280, 769, 768, 320]) {
       await page.setViewportSize({ width, height: 900 });
@@ -39,7 +35,7 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
       const fontSize = await page.locator('.featured-posts').evaluate(el => parseFloat(getComputedStyle(el).fontSize));
       for (const gap of gaps) expect(gap).toBeCloseTo(2.5 * fontSize + 8, 1);
       await expect(projects.first().locator('.project-description p').first()).not.toHaveCSS('text-wrap', 'balance');
-      const offsets = await branded.evaluateAll(entries => entries.map(entry => {
+      const offsets = await projects.evaluateAll(entries => entries.map(entry => {
         const center = node => {
           const box = node.getBoundingClientRect();
           return box.y + box.height / 2;
@@ -61,7 +57,7 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     }
   });
 
-  test(`Beauty.css and Metka show saved totals at ${home}`, async ({ page }) => {
+  test(`Beauty.css shows saved downloads next to GitHub stars at ${home}`, async ({ page }) => {
     const requests = [];
     page.on('request', request => {
       const url = new URL(request.url());
@@ -75,27 +71,15 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     await expect(npm).toHaveAttribute('href', 'https://www.npmjs.com/package/beauty-css');
     await expect(npm.locator('.beauty-link-label')).toHaveText(home === '/' ? 'Скачиваний' : 'Downloads');
     await expect(npm).toHaveAccessibleName(home === '/' ? /Всего скачиваний из npm/ : /Total npm downloads/);
-    const metka = page.locator('.project-entry').last();
-    const markings = metka.locator('.beauty-note > .project-stat-link:only-child');
-    await expect(markings).toHaveAttribute('href', home === '/' ? 'https://metkaid.com/ru/' : 'https://metkaid.com/');
-    await expect(markings.locator('.beauty-link-label')).toHaveText(home === '/' ? 'Меток' : 'PDFs marked');
-    await expect(markings).toHaveAccessibleName(home === '/' ? /^Меток — \d/ : /^PDFs marked — \d/);
-    const downloadIcon = await npm.locator('svg path').getAttribute('d');
-    await expect(markings.locator('svg path')).toHaveAttribute('d', downloadIcon);
-    await expect(markings.locator('.project-stat-value')).toHaveText(/^[\d,\s]+$/);
+    await expect(npm.locator('.npm-downloads')).toHaveText(/^[\d,\s]+$/);
     for (const width of [1280, 769, 320]) {
       await page.setViewportSize({ width, height: 800 });
       const star = await page.locator('.github-repo-link[href$="/beauty-css"] .github-stars svg').boundingBox();
-      const downloads = await npm.boundingBox();
-      expect(downloads.x).toBeGreaterThan(star.x + star.width);
-      expect((await markings.boundingBox()).x).toBeCloseTo((await metka.boundingBox()).x, 0);
-      for (const stat of [npm, markings]) {
-        const link = await stat.boundingBox();
-        const icon = await stat.locator('svg').boundingBox();
-        expect(icon.y - link.y).toBeCloseTo(star.y - downloads.y, 0);
-        expect(icon.width).toEqual(star.width);
-        expect(icon.x + icon.width).toBeLessThan(width);
-      }
+      const icon = await npm.locator('svg').boundingBox();
+      expect((await npm.boundingBox()).x).toBeGreaterThan(star.x + star.width);
+      expect(icon.y).toBeCloseTo(star.y, 0);
+      expect(icon.width).toEqual(star.width);
+      expect(icon.x + icon.width).toBeLessThan(width);
     }
     expect(requests).toEqual([]);
   });

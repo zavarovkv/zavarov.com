@@ -27,9 +27,3 @@ A lightweight CSS library for styling web pages without extra classes or JavaScr
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/beauty-css" >}} {{< npm-downloads package="beauty-css" >}}</p>
 {{< /project >}}
-
-{{< project name="Metka" url="https://metkaid.com/" >}}
-Metka adds and verifies invisible watermarks in PDFs. If a document leaks, the watermark helps trace the copy back to its recipient.
-
-<p class="beauty-note">{{< metkaid-markings >}}</p>
-{{< /project >}}
