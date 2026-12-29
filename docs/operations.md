@@ -162,7 +162,7 @@ categories = ["Категория"]
 
 Optional fields include `draft`, `hidden`, `pinned`, `telegram_post`, `math`, and `mermaid`.
 
-Homepage projects show GitHub stars in a compact `beauty-note` below the description.
+Only Hugo Mini and Beauty.css show GitHub stars next to their repository links.
 Beauty.css also shows [total npm downloads](../themes/hugo-mini/docs/homepage.md#npm-downloads).
 Metka shows the number of newly marked, verified PDF copies recorded by GA4
 since 2026-12-25. Only `pdf_mark_success` counts. Checking a file or downloading

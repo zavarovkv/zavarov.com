@@ -14,7 +14,9 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     await expect(projects.last().locator('.project-link')).toHaveAttribute('href',
       home === '/' ? 'https://metkaid.com/ru/' : 'https://metkaid.com/');
     await expect(projects.last().locator('.github-repo-link')).toHaveAttribute('href', 'https://github.com/zavarovkv/metkaid.com');
-    await expect(projects.last().locator('.github-stars')).toHaveText(/\d+/);
+    await expect(projects.last().locator('.github-repo-link')).toHaveAccessibleName('GitHub');
+    await expect(projects.last().locator('.github-stars')).toHaveCount(0);
+    await expect(projects.locator('.github-stars')).toHaveText([/\d+/, /\d+/]);
     const branded = projects.filter({ has: page.locator('.project-mark') });
     await expect(branded.locator('.project-name')).toHaveText(['Hugo Mini', 'Beauty.css']);
     const boxes = items => items.map(item => item.getBoundingClientRect().toJSON());
@@ -61,7 +63,7 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     }
   });
 
-  test(`Beauty.css and Metka show saved totals alongside GitHub stars at ${home}`, async ({ page }) => {
+  test(`Beauty.css and Metka show saved totals alongside GitHub links at ${home}`, async ({ page }) => {
     const requests = [];
     page.on('request', request => {
       const url = new URL(request.url());
@@ -84,12 +86,16 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     await expect(markings.locator('.project-stat-value')).toHaveText(/^[\d,\s]+$/);
     for (const width of [1280, 769, 320]) {
       await page.setViewportSize({ width, height: 800 });
+      const star = await page.locator('.github-repo-link[href$="/beauty-css"] .github-stars svg').boundingBox();
+      const iconOffset = star.y - (await npm.boundingBox()).y;
       for (const [repo, stat] of [['beauty-css', npm], ['metkaid.com', markings]]) {
-        const github = await page.locator(`.github-repo-link[href$="/${repo}"] .github-stars svg`).boundingBox();
+        const github = await page.locator(`.github-repo-link[href$="/${repo}"]`).boundingBox();
+        const link = await stat.boundingBox();
         const icon = await stat.locator('svg').boundingBox();
-        expect(icon.y).toBeCloseTo(github.y, 0);
-        expect(icon.width).toEqual(github.width);
-        expect((await stat.boundingBox()).x).toBeGreaterThan(github.x + github.width);
+        expect(link.y).toBeCloseTo(github.y, 0);
+        expect(icon.y - link.y).toBeCloseTo(iconOffset, 0);
+        expect(icon.width).toEqual(star.width);
+        expect(link.x).toBeGreaterThan(github.x + github.width);
         expect(icon.x + icon.width).toBeLessThan(width);
       }
     }
