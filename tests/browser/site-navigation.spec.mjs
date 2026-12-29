@@ -13,9 +13,7 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     await expect(projects.locator('.project-name')).toHaveText(['Hugo Mini', 'Beauty.css', home === '/' ? 'Метка' : 'Metka']);
     await expect(projects.last().locator('.project-link')).toHaveAttribute('href',
       home === '/' ? 'https://metkaid.com/ru/' : 'https://metkaid.com/');
-    await expect(projects.last().locator('.github-repo-link')).toHaveAttribute('href', 'https://github.com/zavarovkv/metkaid.com');
-    await expect(projects.last().locator('.github-repo-link')).toHaveAccessibleName('GitHub');
-    await expect(projects.last().locator('.github-stars')).toHaveCount(0);
+    await expect(projects.last().locator('a[href*="github.com"]')).toHaveCount(0);
     await expect(projects.locator('.github-stars')).toHaveText([/\d+/, /\d+/]);
     const branded = projects.filter({ has: page.locator('.project-mark') });
     await expect(branded.locator('.project-name')).toHaveText(['Hugo Mini', 'Beauty.css']);
@@ -63,7 +61,7 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     }
   });
 
-  test(`Beauty.css and Metka show saved totals alongside GitHub links at ${home}`, async ({ page }) => {
+  test(`Beauty.css and Metka show saved totals at ${home}`, async ({ page }) => {
     const requests = [];
     page.on('request', request => {
       const url = new URL(request.url());
@@ -77,7 +75,8 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     await expect(npm).toHaveAttribute('href', 'https://www.npmjs.com/package/beauty-css');
     await expect(npm.locator('.beauty-link-label')).toHaveText(home === '/' ? 'Скачиваний' : 'Downloads');
     await expect(npm).toHaveAccessibleName(home === '/' ? /Всего скачиваний из npm/ : /Total npm downloads/);
-    const markings = page.locator('.github-repo-link + .project-stat-link');
+    const metka = page.locator('.project-entry').last();
+    const markings = metka.locator('.beauty-note > .project-stat-link:only-child');
     await expect(markings).toHaveAttribute('href', home === '/' ? 'https://metkaid.com/ru/' : 'https://metkaid.com/');
     await expect(markings.locator('.beauty-link-label')).toHaveText(home === '/' ? 'Меток' : 'PDFs marked');
     await expect(markings).toHaveAccessibleName(home === '/' ? /^Меток — \d/ : /^PDFs marked — \d/);
@@ -87,15 +86,14 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     for (const width of [1280, 769, 320]) {
       await page.setViewportSize({ width, height: 800 });
       const star = await page.locator('.github-repo-link[href$="/beauty-css"] .github-stars svg').boundingBox();
-      const iconOffset = star.y - (await npm.boundingBox()).y;
-      for (const [repo, stat] of [['beauty-css', npm], ['metkaid.com', markings]]) {
-        const github = await page.locator(`.github-repo-link[href$="/${repo}"]`).boundingBox();
+      const downloads = await npm.boundingBox();
+      expect(downloads.x).toBeGreaterThan(star.x + star.width);
+      expect((await markings.boundingBox()).x).toBeCloseTo((await metka.boundingBox()).x, 0);
+      for (const stat of [npm, markings]) {
         const link = await stat.boundingBox();
         const icon = await stat.locator('svg').boundingBox();
-        expect(link.y).toBeCloseTo(github.y, 0);
-        expect(icon.y - link.y).toBeCloseTo(iconOffset, 0);
+        expect(icon.y - link.y).toBeCloseTo(star.y - downloads.y, 0);
         expect(icon.width).toEqual(star.width);
-        expect(link.x).toBeGreaterThan(github.x + github.width);
         expect(icon.x + icon.width).toBeLessThan(width);
       }
     }
