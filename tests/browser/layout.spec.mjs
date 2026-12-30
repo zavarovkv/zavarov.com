@@ -1,6 +1,6 @@
 import { test, expect } from './site-test.mjs';
 
-test('talks and books use the same fine print as project counts', async ({ page }) => {
+test('talk and book notes match project counts while reading dates keep the title size', async ({ page }) => {
   const style = el => {
     const { fontSize, fontWeight, lineHeight, color } = getComputedStyle(el);
     return { fontSize, fontWeight, lineHeight, color };
@@ -14,7 +14,8 @@ test('talks and books use the same fine print as project counts', async ({ page 
     await page.goto('/books/');
     const row = page.locator('.reading-shelf tbody tr').first();
     expect(await row.locator('.reading-meta').evaluate(style)).toEqual(count);
-    expect(await row.locator('.reading-date time').evaluate(style)).toEqual(count);
+    const title = await row.locator('td').first().evaluate(style);
+    expect(await row.locator('.reading-date time').evaluate(style)).toEqual({ ...title, color: count.color });
     await expect(row.locator('.reading-date')).toHaveCSS('text-align', 'end');
   }
 });
