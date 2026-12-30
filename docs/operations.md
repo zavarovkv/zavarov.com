@@ -73,8 +73,8 @@ The `randomLabel` option adds “Рандом” or “Random” to the left of 
 The `columns="2"` option gives featured articles two independent columns above `48rem`. The first four articles appear on the left and the next four on the right.
 Mobile uses one column. Hugo Mini and Beauty.css follow in a single list on all screens.
 The Talks section below the projects uses the theme's article list and Beauty notes.
-Add one list item per talk to each manually maintained homepage. Link the title to the localized talk page.
-Keep the event, city, date and review in the note, with the ISO date in the `time` element's `datetime` attribute.
+Add a `talk` shortcode to each homepage's list with the localized `title`, `url`, `event`, `city` and ISO `date`.
+It opens the talk in a new tab, keeps the external arrow with the last word and formats the date in the page language.
 The shared `params.featuredPosts` list in `config.toml` selects the articles and their
 display order for Russian and English:
 

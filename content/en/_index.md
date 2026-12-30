@@ -33,12 +33,6 @@ A lightweight CSS library for styling web pages without extra classes or JavaScr
 ## Talks {.posts-group-title .no-anchor}
 
 <ul class="blog-posts">
-  <li>
-    <a href="https://sqadays.com/en/talk/40299">Web application vulnerability testing</a>
-    <div class="beauty-note">
-      SQA Days 19, <span class="beauty-nowrap">Saint Petersburg,</span>
-      <span class="beauty-nowrap"><time datetime="2016-05-21">21 May 2016</time> · <a href="https://okiseleva.blogspot.com/2016/06/sqa-days-19.html" hreflang="ru" aria-label="Review by Olga Nazina (in Russian)">Review</a></span>
-    </div>
-  </li>
+  {{< talk title="Web application vulnerability testing" url="https://sqadays.com/en/talk/40299" event="SQA Days 19" city="Saint Petersburg" date="2016-05-21" >}}
 </ul>
 </section>

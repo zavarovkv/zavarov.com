@@ -33,12 +33,6 @@ description = "Константин Заваров — блог о продук�
 ## Выступления {.posts-group-title .no-anchor}
 
 <ul class="blog-posts">
-  <li>
-    <a href="https://sqadays.com/ru/talk/40299">Тестирование уязвимостей <span class="beauty-nowrap">веб-приложений</span></a>
-    <div class="beauty-note">
-      SQA Days 19, <span class="beauty-nowrap">Санкт-Петербург,</span>
-      <span class="beauty-nowrap"><time datetime="2016-05-21">21 мая 2016</time> · <a href="https://okiseleva.blogspot.com/2016/06/sqa-days-19.html" hreflang="ru" aria-label="Отзыв Ольги Назиной о докладе">Отзыв</a></span>
-    </div>
-  </li>
+  {{< talk title="Тестирование уязвимостей веб-приложений" url="https://sqadays.com/ru/talk/40299" event="SQA Days 19" city="Санкт-Петербург" date="2016-05-21" >}}
 </ul>
 </section>

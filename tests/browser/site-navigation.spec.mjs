@@ -57,16 +57,19 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     }
   });
 
-  test(`talks match the homepage spacing and keep the date and review together at ${home}`, async ({ page }) => {
+  test(`talks match the homepage spacing and open the conference in a new tab at ${home}`, async ({ page, context }) => {
     const language = home === '/' ? 'ru' : 'en';
     await page.emulateMedia({ colorScheme });
     await page.goto(home);
     const talks = page.getByRole('region', { name: language === 'ru' ? 'Выступления' : 'Talks', exact: true });
     const talk = talks.locator('li').filter({ hasText: 'SQA Days 19' });
-    const review = talk.locator('.beauty-note a');
+    const url = `https://sqadays.com/${language}/talk/40299`;
+    const link = talk.getByRole('link');
     const date = talk.locator('time');
-    await expect(talk.locator(':scope > a')).toHaveAttribute('href', `https://sqadays.com/${language}/talk/40299`);
-    await expect(review).toHaveAttribute('href', 'https://okiseleva.blogspot.com/2016/06/sqa-days-19.html');
+    await expect(link).toHaveCount(1);
+    await expect(link).toHaveAttribute('href', url);
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(link.locator('.beauty-link-icon svg')).toBeVisible();
     await expect(date).toHaveAttribute('datetime', '2016-05-21');
     await expect(date).toHaveText(language === 'ru' ? '21 мая 2016' : '21 May 2016');
     await page.evaluate(() => document.fonts.ready);
@@ -75,10 +78,15 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
       const gapBefore = el => el.getBoundingClientRect().top - el.previousElementSibling.getBoundingClientRect().bottom;
       const projectsGap = await page.locator('.featured-posts + h2').evaluate(gapBefore);
       expect(await talks.evaluate(gapBefore)).toBeCloseTo(projectsGap, 1);
-      expect((await date.boundingBox()).y).toBeCloseTo((await review.boundingBox()).y, 0);
+      expect(await link.locator('.beauty-nowrap').evaluate(el => el.getClientRects().length)).toBe(1);
       expect(await talks.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     }
+    await context.route(url, route => route.fulfill({ contentType: 'text/html', body: 'SQA Days' }));
+    const [tab] = await Promise.all([context.waitForEvent('page'), link.click()]);
+    await expect(tab).toHaveURL(url);
+    await expect(page).toHaveURL(home);
+    await tab.close();
   });
 
   test(`Beauty.css shows saved downloads next to GitHub stars at ${home}`, async ({ page }) => {
