@@ -27,3 +27,25 @@ description = "Константин Заваров — блог о продук�
 
 <p class="beauty-note">{{< github-stars repo="zavarovkv/beauty-css" >}} {{< npm-downloads package="beauty-css" >}}</p>
 {{< /project >}}
+
+## Выступления {.posts-group-title .no-anchor}
+
+<div class="beauty-scroll reading-shelf-scroll" tabindex="0" role="region" aria-label="Выступления">
+<table class="reading-shelf">
+  <thead>
+    <tr>
+      <th scope="col">Доклад</th>
+      <th scope="col" class="reading-date">Дата</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        <a href="https://sqadays.com/ru/talk/40299">Тестирование уязвимостей веб-приложений</a>
+        <div class="reading-meta">SQA Days 19 · Санкт-Петербург · <a href="https://okiseleva.blogspot.com/2016/06/sqa-days-19.html" hreflang="ru" aria-label="Отзыв Ольги Назиной о докладе">Отзыв</a></div>
+      </td>
+      <td class="reading-date"><time datetime="2016-05-21">21.05.2016</time></td>
+    </tr>
+  </tbody>
+</table>
+</div>

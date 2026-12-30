@@ -72,6 +72,8 @@ Both manually maintained homepage files use the theme's `featured-posts` shortco
 The `randomLabel` option adds “Рандом” or “Random” to the left of the archive link on desktop and above it on mobile. Its choices come from the full public article list in that language.
 The `columns="2"` option gives featured articles two independent columns above `48rem`. The first four articles appear on the left and the next four on the right.
 Mobile uses one column. Hugo Mini and Beauty.css follow in a single list on all screens.
+The Talks section below the projects reuses the reading shelf's table and scroll container.
+Add a row to each manually maintained homepage with the localized talk link, event, city, review and presentation date.
 The shared `params.featuredPosts` list in `config.toml` selects the articles and their
 display order for Russian and English:
 
