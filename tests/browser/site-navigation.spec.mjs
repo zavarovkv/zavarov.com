@@ -57,24 +57,27 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     }
   });
 
-  test(`the SQA Days talk follows the projects in a bookshelf row at ${home}`, async ({ page }) => {
+  test(`talks match the homepage spacing and keep the date and review together at ${home}`, async ({ page }) => {
     const language = home === '/' ? 'ru' : 'en';
+    await page.emulateMedia({ colorScheme });
     await page.goto(home);
     const talks = page.getByRole('region', { name: language === 'ru' ? 'Выступления' : 'Talks', exact: true });
-    const row = talks.locator('.reading-shelf tbody tr').filter({ hasText: 'SQA Days 19' });
-    await expect(row).toHaveCount(1);
-    await expect(row.locator('td > a')).toHaveAttribute('href', `https://sqadays.com/${language}/talk/40299`);
-    await expect(row.locator('.reading-meta a')).toHaveAttribute('href', 'https://okiseleva.blogspot.com/2016/06/sqa-days-19.html');
-    const date = row.locator('.reading-date time');
+    const talk = talks.locator('li').filter({ hasText: 'SQA Days 19' });
+    const review = talk.locator('.beauty-note a');
+    const date = talk.locator('time');
+    await expect(talk.locator(':scope > a')).toHaveAttribute('href', `https://sqadays.com/${language}/talk/40299`);
+    await expect(review).toHaveAttribute('href', 'https://okiseleva.blogspot.com/2016/06/sqa-days-19.html');
     await expect(date).toHaveAttribute('datetime', '2016-05-21');
-    await expect(date).toHaveText('21.05.2016');
+    await expect(date).toHaveText(language === 'ru' ? '21 мая 2016' : '21 May 2016');
     await page.evaluate(() => document.fonts.ready);
     for (const width of [1280, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });
-      const project = await page.locator('.project-entry').last().boundingBox();
-      expect((await talks.boundingBox()).y).toBeGreaterThan(project.y + project.height);
+      const gapBefore = el => el.getBoundingClientRect().top - el.previousElementSibling.getBoundingClientRect().bottom;
+      const projectsGap = await page.locator('.featured-posts + h2').evaluate(gapBefore);
+      expect(await talks.evaluate(gapBefore)).toBeCloseTo(projectsGap, 1);
+      expect((await date.boundingBox()).y).toBeCloseTo((await review.boundingBox()).y, 0);
+      expect(await talks.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      expect(await date.evaluate(el => el.getBoundingClientRect().right <= el.parentElement.getBoundingClientRect().right + 1)).toBe(true);
     }
   });
 

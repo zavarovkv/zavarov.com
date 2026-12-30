@@ -28,24 +28,17 @@ A lightweight CSS library for styling web pages without extra classes or JavaScr
 <p class="beauty-note">{{< github-stars repo="zavarovkv/beauty-css" >}} {{< npm-downloads package="beauty-css" >}}</p>
 {{< /project >}}
 
+<section class="talks" aria-labelledby="talks">
+
 ## Talks {.posts-group-title .no-anchor}
 
-<div class="beauty-scroll reading-shelf-scroll" tabindex="0" role="region" aria-label="Talks">
-<table class="reading-shelf">
-  <thead>
-    <tr>
-      <th scope="col">Talk</th>
-      <th scope="col" class="reading-date">Date</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>
-        <a href="https://sqadays.com/en/talk/40299">Web application vulnerability testing</a>
-        <div class="reading-meta">SQA Days 19 · Saint Petersburg · <a href="https://okiseleva.blogspot.com/2016/06/sqa-days-19.html" hreflang="ru" aria-label="Review by Olga Nazina (in Russian)">Review</a></div>
-      </td>
-      <td class="reading-date"><time datetime="2016-05-21">21.05.2016</time></td>
-    </tr>
-  </tbody>
-</table>
-</div>
+<ul class="blog-posts">
+  <li>
+    <a href="https://sqadays.com/en/talk/40299">Web application vulnerability testing</a>
+    <div class="beauty-note">
+      SQA Days 19, <span class="beauty-nowrap">Saint Petersburg,</span>
+      <span class="beauty-nowrap"><time datetime="2016-05-21">21 May 2016</time> · <a href="https://okiseleva.blogspot.com/2016/06/sqa-days-19.html" hreflang="ru" aria-label="Review by Olga Nazina (in Russian)">Review</a></span>
+    </div>
+  </li>
+</ul>
+</section>

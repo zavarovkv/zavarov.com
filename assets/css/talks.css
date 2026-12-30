@@ -1,0 +1,11 @@
+.talks {
+  margin-block-start: calc(var(--section-gap) + var(--content-detail-gap));
+}
+
+.talks .blog-posts {
+  --beauty-text-wrap: balance;
+}
+
+.talks .beauty-note {
+  margin-block-start: var(--content-detail-gap);
+}

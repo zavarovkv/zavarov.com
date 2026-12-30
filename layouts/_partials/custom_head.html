@@ -5,6 +5,6 @@
 {{- $code := resources.Get "css/code-font.css" | resources.ExecuteAsTemplate "css/code-font.css" $font -}}
 {{- $close := resources.Get "icons/close.svg" -}}
 {{- $navigation := resources.Get "css/site-navigation.css" | resources.ExecuteAsTemplate "css/site-navigation.css" $close -}}
-{{- with slice $navigation $code | resources.Concat "css/site.css" | minify | fingerprint "sha256" -}}
+{{- with slice $navigation $code (resources.Get "css/talks.css") | resources.Concat "css/site.css" | minify | fingerprint "sha256" -}}
 <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">
 {{- end }}
