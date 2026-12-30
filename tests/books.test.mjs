@@ -57,7 +57,7 @@ test("the restored shelf is one ordinary article with indexable reviews", async 
     const readingTimes = all(cells[1], (node) => node.tagName === "time");
     assert.equal(readingTimes.length, 1);
     assert.equal(attrs(readingTimes[0]).datetime, book.read);
-    const details = all(cells[0], (node) => attrs(node).class === "reading-meta")[0];
+    const details = all(cells[0], (node) => attrs(node).class?.split(" ").includes("reading-meta"))[0];
     assert.ok(typographicText(text(details)).includes(typographicText(book.author)));
     if (book.year) assert.ok(text(details).includes(String(book.year)), "the year belongs with the author");
     if (!book.review) continue;

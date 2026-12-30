@@ -45,7 +45,8 @@ records deliberately omit `added`.
 
 The shelf sorts by `read`, newest first, in a two-column table without year groups.
 Each row shows the title above the author, publication year and optional rating.
-Reading months align on the right. Long titles wrap naturally, including on mobile;
+Reading months align on the right. Both the details and the month use the same muted
+fine print as project counts. Long titles wrap naturally, including on mobile;
 on narrow screens the table can scroll horizontally within its own accessible container.
 Its 20em minimum mobile width keeps book titles readable without widening the page;
 the table keeps the blog's fonts, colors and light link weight. Whitespace separates

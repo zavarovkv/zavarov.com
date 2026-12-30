@@ -1,5 +1,27 @@
 import { test, expect } from './site-test.mjs';
 
+for (const home of ['/', '/en/']) {
+  test(`homepage sections share click and keyboard navigation at ${home}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(home);
+    const headings = page.locator('.home-content h2.posts-group-title');
+    await expect(headings.locator('a.heading-scroll')).toHaveCount(3);
+    for (const heading of await headings.all()) {
+      await heading.locator('a.heading-scroll').click();
+      expect(decodeURIComponent(new URL(page.url()).hash)).toBe('#' + await heading.getAttribute('id'));
+    }
+    await page.keyboard.press('Alt+ArrowUp');
+    await expect(headings.nth(1).locator('a')).toBeFocused();
+    await page.keyboard.press('Alt+ArrowDown');
+    await expect(headings.last().locator('a')).toBeFocused();
+    await expect(headings.last()).toBeInViewport();
+    const bookmark = await page.context().newPage();
+    await bookmark.goto(page.url());
+    await expect(bookmark.locator('.talks h2:target')).toBeInViewport();
+    await bookmark.close();
+  });
+}
+
 test('old title bookmarks open the named heading in either language', async ({ page }) => {
   for (const [path, id] of [['/leader/', 'leader'], ['/en/consultation/', 'consultation'], ['/blog/', 'blog']]) {
     await page.goto(path + '#page-title');

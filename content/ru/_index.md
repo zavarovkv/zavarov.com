@@ -14,7 +14,7 @@ description = "Константин Заваров — блог о продук�
 
 {{< featured-posts columns="2" archive="/blog/" archiveLabel="Все статьи" randomLabel="Рандом" >}}
 
-## Проекты {.posts-group-title .no-anchor}
+## Проекты {.posts-group-title}
 
 {{< project name="Hugo Mini" url="https://themes.gohugo.io/themes/hugo-mini/" icon="images/hugo-mini-logo-light.svg" iconDark="images/hugo-mini-logo-dark.svg" >}}
 Минималистичная тема для Hugo с акцентом на типографику. Есть адаптивная верстка, полнотекстовый поиск, поддержка нескольких языков и интеграция с Telegram. На ней работает этот блог.
@@ -30,7 +30,7 @@ description = "Константин Заваров — блог о продук�
 
 <section class="talks" aria-labelledby="выступления">
 
-## Выступления {.posts-group-title .no-anchor}
+## Выступления {.posts-group-title}
 
 <ul class="blog-posts">
   {{< talk title="Тестирование уязвимостей веб-приложений" url="https://sqadays.com/ru/talk/40299" event="SQA Days 19" city="Санкт-Петербург" date="2016-05-21" >}}

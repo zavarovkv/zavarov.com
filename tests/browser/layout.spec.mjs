@@ -1,5 +1,24 @@
 import { test, expect } from './site-test.mjs';
 
+test('talks and books use the same fine print as project counts', async ({ page }) => {
+  const style = el => {
+    const { fontSize, fontWeight, lineHeight, color } = getComputedStyle(el);
+    return { fontSize, fontWeight, lineHeight, color };
+  };
+  for (const [width, colorScheme] of [[1280, 'light'], [390, 'dark']]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/');
+    const count = await page.locator('.github-stars').first().evaluate(style);
+    expect(await page.locator('.talks .beauty-note').first().evaluate(style)).toEqual(count);
+    await page.goto('/books/');
+    const row = page.locator('.reading-shelf tbody tr').first();
+    expect(await row.locator('.reading-meta').evaluate(style)).toEqual(count);
+    expect(await row.locator('.reading-date time').evaluate(style)).toEqual(count);
+    await expect(row.locator('.reading-date')).toHaveCSS('text-align', 'end');
+  }
+});
+
 test('the mobile bookshelf scrolls inside its column and opens a review', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto('/books/');

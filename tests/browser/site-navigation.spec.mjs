@@ -70,6 +70,9 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     await expect(link).toHaveAttribute('href', url);
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     await expect(link.locator('.beauty-link-icon svg')).toBeVisible();
+    await expect(talk.locator('.beauty-note')).toHaveText(language === 'ru'
+      ? 'SQA Days 19 · Санкт-Петербург · 21 мая 2016'
+      : 'SQA Days 19 · Saint Petersburg · 21 May 2016');
     await expect(date).toHaveAttribute('datetime', '2016-05-21');
     await expect(date).toHaveText(language === 'ru' ? '21 мая 2016' : '21 May 2016');
     await page.evaluate(() => document.fonts.ready);
@@ -171,6 +174,30 @@ for (const [home, label, colorScheme] of [['/', 'Рандом', 'light'], ['/en/
     await expect(page.locator('main h1')).toBeVisible();
   });
 }
+
+test('talk and project arrows share motion while the talk keeps article link weight', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const talk = page.locator('.talks li > a').first();
+  const project = page.locator('.project-link').first();
+  const weight = el => getComputedStyle(el).fontWeight;
+  expect(await talk.evaluate(weight)).toBe(await page.locator('.featured-posts li a').first().evaluate(weight));
+  const hover = async link => {
+    await link.hover();
+    const icon = link.locator('.beauty-link-icon');
+    await expect(icon).not.toHaveCSS('transform', 'none');
+    return icon.evaluate(async el => {
+      await Promise.all(el.getAnimations().map(animation => animation.finished));
+      const { transform, transitionDuration, transitionTimingFunction } = getComputedStyle(el);
+      return { transform, transitionDuration, transitionTimingFunction };
+    });
+  };
+  const motion = await hover(project);
+  expect(motion.transitionDuration).not.toBe('0s');
+  expect(await hover(talk)).toEqual(motion);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(talk.locator('.beauty-link-icon')).toHaveCSS('transform', 'none');
+});
 
 async function gapBetween(left, right) {
   const a = await left.boundingBox();
