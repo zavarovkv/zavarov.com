@@ -1,6 +1,16 @@
 import { test, expect } from './site-test.mjs';
 
 for (const home of ['/', '/en/']) {
+  const ids = home === '/' ? ['избранные-статьи', 'проекты', 'выступления'] : ['featured-articles', 'projects', 'talks'];
+  test(`homepage bookmarks work before JavaScript at ${home}`, async ({ page }) => {
+    await page.addInitScript(language => localStorage.setItem('language', language), home === '/' ? 'en' : 'ru');
+    await page.route('**/js/main*.js', route => route.abort());
+    await page.goto(home + '#' + ids[0]);
+    const headings = page.locator('.home-content h2.posts-group-title');
+    expect(await headings.evaluateAll(nodes => nodes.map(node => node.id))).toEqual(ids);
+    await expect(page.locator('h2:target')).toHaveAttribute('id', ids[0]);
+  });
+
   test(`homepage sections share click and keyboard navigation at ${home}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(home);

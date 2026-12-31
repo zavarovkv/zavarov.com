@@ -1,8 +1,12 @@
 {{/* Public design template. The function fills the main region only after authorization. */}}
 {{ define "title" }}zavarov.com{{ end }}
 {{ define "bodyClass" }}reading-layout{{ end }}
-{{ define "head" }}
+{{ define "metadata" }}
   <meta name="robots" content="noindex,nofollow">
+  <link rel="canonical" href="{{ (.OutputFormats.Get "AccountShell").Permalink }}">
+{{ end }}
+{{ define "analyticsNoscript" }}{{ "" }}{{ end }}
+{{ define "headInit" }}
   <style>@view-transition { navigation: none; }</style>
   {{- with resources.Get "js/theme-init.js" | minify | fingerprint "sha256" }}
   <script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" data-account-preferences></script>

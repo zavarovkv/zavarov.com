@@ -77,6 +77,22 @@ test("blog pages initialize GA4 alongside the existing Yandex counter", async ()
   }
 });
 
+test("account templates have one robots policy, one preference script and no trackers", async () => {
+  for (const path of ["account-layout.html", "en/account-layout.html"]) {
+    const html = await readFile(join(output, path), "utf8");
+    assert.doesNotMatch(html, /mc\.yandex\.ru|googletagmanager\.com|G-P2MMRVCNQP|106247763|hugoMiniPreferences/);
+    const page = parse(html);
+    const attr = (node, name) => node.attrs?.find(a => a.name === name)?.value;
+    const robots = all(page, node => node.tagName === "meta" && attr(node, "name") === "robots");
+    assert.deepEqual(robots.map(node => attr(node, "content")), ["noindex,nofollow"]);
+    const canonical = all(page, node => node.tagName === "link" && attr(node, "rel") === "canonical");
+    assert.deepEqual(canonical.map(node => attr(node, "href")), ["https://zavarov.com/" + path]);
+    const prefs = all(page, node => node.tagName === "script" && attr(node, "data-account-preferences") != null);
+    assert.equal(prefs.length, 1);
+    assert.ok(attr(prefs[0], "src"));
+  }
+});
+
 test("development previews omit analytics scripts and the noscript counter", async () => {
   const preview = join(work, "preview");
   execFileSync(process.env.HUGO_BIN || "hugo", [

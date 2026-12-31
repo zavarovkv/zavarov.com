@@ -12,9 +12,9 @@ I run the Telegram channel [Product Code](https://t.me/pmgen), where I write abo
 
 Feel free to [reach out](https://telegram.me/zavarov) if you'd like to discuss a partnership, connect, or grab a coffee.
 
-{{< featured-posts columns="2" archive="/en/blog/" archiveLabel="All articles" randomLabel="Random" >}}
+{{< featured-posts id="featured-articles" columns="2" archive="/en/blog/" archiveLabel="All articles" randomLabel="Random" >}}
 
-## Projects {.posts-group-title}
+## Projects {#projects .posts-group-title}
 
 {{< project name="Hugo Mini" url="https://themes.gohugo.io/themes/hugo-mini/" icon="images/hugo-mini-logo-light.svg" iconDark="images/hugo-mini-logo-dark.svg" >}}
 A minimalist Hugo theme with a focus on typography. It includes a responsive layout, full-text search, multilingual support, and Telegram integration. This blog runs on Hugo Mini.
@@ -30,7 +30,7 @@ A lightweight CSS library for styling web pages without extra classes or JavaScr
 
 <section class="talks" aria-labelledby="talks">
 
-## Talks {.posts-group-title}
+## Talks {#talks .posts-group-title}
 
 <ul class="blog-posts">
   {{< talk title="Web application vulnerability testing" url="https://sqadays.com/en/talk/40299" event="SQA Days 19" city="Saint Petersburg" date="2016-05-21" >}}
