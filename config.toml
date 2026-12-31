@@ -248,20 +248,20 @@ ignoreErrors = ["error-disable-taxonomy"]
 
 # Search titles stay separate from editorial titles and source hashes.
 [[cascade]]
-  target = { path = "/blog/nps-csi", lang = "ru" }
+  target = { path = "/blog/nps-csi", sites = { matrix = { languages = ["ru"] } } }
   params = { seoTitle = "NPS и CSI — в чем разница между лояльностью и удовлетворенностью | Константин Заваров" }
 [[cascade]]
-  target = { path = "/blog/nps-csi", lang = "en" }
+  target = { path = "/blog/nps-csi", sites = { matrix = { languages = ["en"] } } }
   params = { seoTitle = "NPS vs. CSI — Customer Loyalty and Satisfaction Explained | Konstantin Zavarov" }
 [[cascade]]
-  target = { path = "/blog/leader", lang = "ru" }
+  target = { path = "/blog/leader", sites = { matrix = { languages = ["ru"] } } }
   params = { seoTitle = "Лидерство в продуктовой команде | Константин Заваров" }
 [[cascade]]
-  target = { path = "/blog/leader", lang = "en" }
+  target = { path = "/blog/leader", sites = { matrix = { languages = ["en"] } } }
   params = { seoTitle = "Leadership in a Product Team | Konstantin Zavarov" }
 [[cascade]]
-  target = { path = "/consultation", lang = "ru" }
+  target = { path = "/consultation", sites = { matrix = { languages = ["ru"] } } }
   params = { seoTitle = "Консультация по продуктовому менеджменту | Константин Заваров" }
 [[cascade]]
-  target = { path = "/consultation", lang = "en" }
+  target = { path = "/consultation", sites = { matrix = { languages = ["en"] } } }
   params = { seoTitle = "Product Management Consulting | Konstantin Zavarov" }

@@ -172,9 +172,8 @@ since 2026-12-25. Only `pdf_mark_success` counts. Checking a file or downloading
 the same copy again adds nothing. Analytics opt-outs and blocked requests can
 make this lower than actual usage. The [hourly collector](../account/README.md#owner-analytics)
 keeps Google credentials in Lockbox. The blog fetches only the public aggregate.
-The collector runs at minute 17 of each hour. At minute 27 GitHub Actions
-checks for a higher total. Only an increase starts the tests and site build.
-Scheduled runs skip translation and Telegram.
+The collector runs at minute 17 of each hour. The public aggregate updates
+independently of the site. Only a push to `main` refreshes the snapshot in Git.
 
 `npm run dev` and `npm run build` run `npm run fetch-counters` first. CI saves
 `data/github_stars.json`, `data/npm_downloads.json` and `data/metkaid.json` after a successful build.
@@ -254,7 +253,7 @@ builds the site, verifies self-hosted assets, and publishes `public/`.
 
 The deploy job checks that its commit is still at the tip of `main` before uploading.
 It commits generated updates only after both publications succeed. A failed upload
-leaves the previous snapshot in Git so the next scheduled check can detect new markings.
+leaves the previous snapshot in Git.
 Retry a failed deployment while its commit is current. To republish the saved content
 from the latest `main`, use **Actions → GitHub Pages → Run workflow**. This manual run
 uses `build:site` and skips translations, counter refreshes and generated commits.

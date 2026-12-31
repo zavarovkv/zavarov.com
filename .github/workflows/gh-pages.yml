@@ -6,43 +6,14 @@ on:
       - main  # Set a branch to deploy
   pull_request:
   workflow_dispatch:
-  schedule:
-    - cron: '27 * * * *'  # The GA4 collector runs at :17.
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  markings:
-    name: Check for new MetkaID markings
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    outputs:
-      changed: ${{ steps.check.outputs.changed }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /scripts/fetch-metkaid-markings.mjs
-            /data/metkaid.json
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '22'
-      - id: check
-        run: |
-          node scripts/fetch-metkaid-markings.mjs
-          git diff --quiet -- data/metkaid.json || echo "changed=true" >> "$GITHUB_OUTPUT"
-
   account:
     name: Account function
-    needs: markings
-    if: >-
-      !cancelled() && (github.event_name != 'schedule' || needs.markings.outputs.changed == 'true')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -112,16 +83,8 @@ jobs:
       - name: Build
         run: npm run build:site
 
-      - name: Check content, local links and SEO
-        run: |
-          npm run check
-          node themes/hugo-mini/scripts/check-seo.mjs public https://zavarov.com/
-
-      - name: Check self-hosted assets
-        run: |
-          test -s public/js/mermaid/mermaid.esm.min.mjs
-          test -s public/pagefind/pagefind.js
-          test -s public/pagefind/pagefind-entry.json
+      - name: Check site, SEO and self-hosted assets
+        run: bash scripts/check-build.sh
 
       - name: Install test browsers
         run: npx playwright install --with-deps chromium webkit
@@ -134,7 +97,7 @@ jobs:
     if: >-
       !cancelled() && needs.account.result == 'success' &&
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -215,61 +178,38 @@ jobs:
           ALS_MIRTA_PART_2: ${{ secrets.ALS_MIRTA_PART_2 }}
         run: node scripts/prepare-site-fonts.mjs --restore als-mirta
 
+      - name: Select font profile for build and browser tests
+        env:
+          BLOG_FONT: ${{ vars.BLOG_FONT }}
+          BLOG_QUOTE_FONT: ${{ vars.BLOG_QUOTE_FONT }}
+        run: |
+          config=config.toml
+          if [ "$BLOG_FONT" = "als-story" ]; then
+            config="$config,config/fonts/als-story.toml,config/fonts/sourdine.toml"
+            if [ "$BLOG_QUOTE_FONT" = "als-mirta" ]; then
+              config="$config,config/fonts/mirta.toml"
+            fi
+          fi
+          echo "BROWSER_HUGO_CONFIG=$config" >> "$GITHUB_ENV"
+
       - name: Build
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BLOG_FONT: ${{ vars.BLOG_FONT }}
-          BLOG_QUOTE_FONT: ${{ vars.BLOG_QUOTE_FONT }}
         run: |
           build=build
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             build=build:site
           fi
-          if [ "$BLOG_FONT" = "als-story" ]; then
-            font_config=config.toml,config/fonts/als-story.toml,config/fonts/sourdine.toml
-            if [ "$BLOG_QUOTE_FONT" = "als-mirta" ]; then
-              font_config="$font_config,config/fonts/mirta.toml"
-            fi
-            npm run "$build" -- --config "$font_config"
-          else
-            npm run "$build"
-          fi
+          npm run "$build" -- --config "$BROWSER_HUGO_CONFIG"
 
-      - name: Check content, local links and SEO
-        run: |
-          npm run check
-          node themes/hugo-mini/scripts/check-seo.mjs public https://zavarov.com/
-
-      - name: Check self-hosted assets
-        # Mermaid is vendored out of node_modules by the postinstall hook
-        # (scripts/vendor-mermaid.mjs) and served from our own domain via
-        # params.mermaidModuleSrc. If the hook is skipped — e.g. an --omit=dev
-        # install — pages with mermaid = true would deploy without their
-        # diagram script and fail silently in the browser, so fail here.
-        run: |
-          set -euo pipefail
-          test -s public/js/mermaid/mermaid.esm.min.mjs
-          test -s public/pagefind/pagefind.js
-          test -s public/pagefind/pagefind-entry.json
-          echo "ok: public/js/mermaid/mermaid.esm.min.mjs ($(wc -c < public/js/mermaid/mermaid.esm.min.mjs) bytes)"
+      - name: Check site, SEO and self-hosted assets
+        run: bash scripts/check-build.sh
 
       - name: Install test browsers
         run: npx playwright install --with-deps chromium webkit
 
       - name: Browser regression tests
-        env:
-          BLOG_FONT: ${{ vars.BLOG_FONT }}
-          BLOG_QUOTE_FONT: ${{ vars.BLOG_QUOTE_FONT }}
-        run: |
-          if [ "$BLOG_FONT" = "als-story" ]; then
-            font_config=config.toml,config/fonts/als-story.toml,config/fonts/sourdine.toml
-            if [ "$BLOG_QUOTE_FONT" = "als-mirta" ]; then
-              font_config="$font_config,config/fonts/mirta.toml"
-            fi
-            BROWSER_HUGO_CONFIG="$font_config" npm run test:browser
-          else
-            npm run test:browser
-          fi
+        run: npm run test:browser
 
       - name: Prevent an outdated run from overwriting a newer deployment
         run: |
@@ -292,8 +232,7 @@ jobs:
         run: |
           pages_dir=pages-inter
           npm run build:site -- --config config.toml --destination "$pages_dir"
-          npm run check -- --public-dir "$pages_dir"
-          node themes/hugo-mini/scripts/check-seo.mjs "$pages_dir" https://zavarov.com/
+          bash scripts/check-build.sh "$pages_dir"
           if [[ -n $(find "$pages_dir" -iname '*.otf' -print -quit) ]]; then
             echo "::error::Unexpected OpenType font in the public Pages build"
             exit 1
@@ -310,8 +249,8 @@ jobs:
       - name: Commit generated updates
         if: >-
           github.ref == 'refs/heads/main' &&
-          (github.event_name == 'schedule' ||
-           (github.event_name == 'push' && github.event.head_commit.author.email != 'github-actions[bot]@users.noreply.github.com'))
+          github.event_name == 'push' &&
+          github.event.head_commit.author.email != 'github-actions[bot]@users.noreply.github.com'
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
