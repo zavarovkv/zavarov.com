@@ -263,6 +263,11 @@ test('analytics keeps the last successful reading per source across failures and
       balance: () => ({ value: 74.15, currency: 'RUB' }),
     }, now: now + 1000 }), ['visitors']);
     await collectAnalytics({ call, sources: { ...sources, visitors: () => { throw new Error('offline'); } }, now });
+    assert.deepEqual(await collectAnalytics({ call, now: now + 2000, sources: {
+      visitors: () => ({ ...sources.visitors(reportDays(now)), day: '2001-01-01' }),
+      balance: () => ({ value: NaN, currency: 'RUB' }),
+      registrations: ({ moscow }) => ({ day: moscow, value: -1 }),
+    } }), ['visitors', 'balance', 'registrations']);
     const { visitors, registrations, balance, expense } = await readAnalytics(call);
     assert.equal(visitors.value, 8);
     assert.equal(visitors.at, new Date(now).toISOString());
@@ -631,7 +636,7 @@ test('an invitation issued during another sign-in uses the current generation on
     await events.save(input, assert.fail, 'ru', async () => {});
     const message = { item: await events.get(input.id), recipient, language: 'ru' };
     const store = accountStore(call);
-    await store.registerInvitee(recipient);
+    await store.registerInvitee(recipient, message.item);
     const login = await store.issue(recipient, 'ru', input.id);
     let signedIn = false;
     const racingStore = accountStore(async (action, data) => {
@@ -758,9 +763,13 @@ test('event grants, invitations, retries and edited attachments share one author
     const delayed = { ...blankEvent(), recipients: [late] };
     let pending;
     await events.save(delayed, verify, 'ru', async rev => { pending = rev; });
+    const grant = await events.get(delayed.id);
+    const before = await store.listUsers();
     await save({ ...delayed, revision: pending, recipients: [] });
+    // A worker can read the old grant just before withdrawal.
+    await assert.rejects(store.registerInvitee(late, grant), { code: 'TransactionCanceledException' });
     await dispatch(pending);
-    assert.ok((await store.listUsers()).users.some(user => user.email === late));
+    assert.deepEqual(await store.listUsers(), before);
     assert.equal(mail.length, 4);
   });
 
@@ -902,7 +911,7 @@ test('event invitations sign in only their recipient, once, while the original g
     await save(input);
     const item = await events.get(input.id);
     const issue = async recipient => {
-      await store.registerInvitee(recipient);
+      await store.registerInvitee(recipient, item);
       return store.claimInvitation({ item, recipient, language: 'ru' });
     };
     const a = await issue(alice), b = await issue(bob), c = await issue(cara);
@@ -967,6 +976,15 @@ test('a definite rejection survives failed cleanup without releasing the next se
     assert.ok(await store.link(tokens[1], saved));
   });
 
+// Isolate each timer test from unrelated invitations in the shared fixture.
+function noticeQueue(jobs) {
+  return async (action, data) => {
+    if (action !== 'Query') return call(action, data);
+    const { Items } = await call(action, { ...data, Limit: 1000 });
+    return { Items: jobs.map(id => Items.find(row => row.directoryOrder.S === id)).filter(Boolean) };
+  };
+}
+
 test('the timer rotates between events and recipients, then backs off on repeated rejections',
   { skip: !endpoint }, async () => {
     const { blankEvent, eventStore } = await import('../account/function/events.mjs');
@@ -979,12 +997,7 @@ test('the timer rotates between events and recipients, then backs off on repeate
       item.recipients = Array.from({ length: item === slow ? 5 : 1 }, (_, i) => i + item.id + '@example.org');
       await events.save(item, assert.fail, 'ru', async id => jobs.push(id));
     }
-    // Isolate this timer tick from unrelated invitations in the shared fixture.
-    const database = async (action, data) => {
-      if (action !== 'Query') return call(action, data);
-      const { Items } = await call(action, { ...data, Limit: 1000 });
-      return { Items: jobs.map(id => Items.find(row => row.directoryOrder.S === id)).filter(Boolean) };
-    };
+    const database = noticeQueue(jobs);
     let now = Date.now();
     const seen = [];
     const delivery = { store: accountStore(call), now: () => now, send: async ({ item, recipient }) => {
@@ -999,16 +1012,41 @@ test('the timer rotates between events and recipients, then backs off on repeate
     assert.equal(seen.length, 5);
     assert.ok(seen.includes(fast.recipients[0]));
     await tick();
-    assert.ok(seen.slice(5, 9).includes(slow.recipients[4]), 'resume in the first parallel batch');
-    assert.equal(seen.length, 10);
+    assert.equal(seen[5], slow.recipients[4]);
+    assert.equal(seen.length, 6, 'finish the first pass before retrying rejected recipients');
     await tick();
-    assert.equal(seen.length, 10);
+    assert.equal(seen.length, 6);
     now += 300000;
     await tick();
-    assert.equal(seen.length, 15);
+    assert.equal(seen.length, 11);
     now += 300000;
     await tick();
-    assert.equal(seen.length, 15);
+    assert.equal(seen.length, 11);
+  });
+
+test('a slow queue backs off after a full pass across multiple timer ticks',
+  { skip: !endpoint }, async () => {
+    const { blankEvent, eventStore } = await import('../account/function/events.mjs');
+    const { deliverEventNotices } = await import('../account/function/event-notices.mjs');
+    const events = eventStore(call);
+    const input = blankEvent();
+    input.recipients = Array.from({ length: 12 }, (_, i) => i + input.id + '@example.org');
+    await events.save(input, assert.fail, 'ru', async () => {});
+    const { revision } = await events.get(input.id);
+    const database = noticeQueue([revision]);
+    let now = Date.now();
+    const seen = [];
+    const delivery = { store: accountStore(call), now: () => now, send: async ({ recipient }) => {
+      if (seen.length % 4 === 0) now += 8000;
+      seen.push(recipient);
+      throw new PostboxRejection('Rate limited');
+    } };
+    for (const expected of [8, 12, 20, 24, 24, 32]) {
+      await deliverEventNotices(database, events.get, delivery, undefined, now + 15000);
+      assert.equal(seen.length, expected);
+      now += 300000;
+    }
+    assert.equal(new Set(seen.slice(0, 12)).size, 12);
   });
 
 test('an uncertain provider response and a lost queue acknowledgement cannot duplicate an invitation',

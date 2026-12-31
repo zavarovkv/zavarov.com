@@ -41,6 +41,7 @@ Registered users is the directory total across all pages.
 
 An hourly Cloud Functions timer refreshes visitor statistics, registrations, balance and spending independently.
 One private YDB item keeps the last successful value and its date for each source.
+Each reading is validated before storage. Invalid readings preserve the previous value.
 The admin page reads it alongside the directory. A missing reading displays
 the red character 無 with a localized accessible label. Its single-glyph Noto
 Serif TC subset and OFL license are served with the site. An older daily
@@ -182,6 +183,8 @@ no response, the form keeps the address and allows a manual retry.
 ## Blog layout
 
 Hugo emits one public design template per language (`account-layout.html`).
+Each template declares `noindex,nofollow` and loads the external preferences
+script once. The templates omit analytics, including the noscript counter.
 The function loads the template from the public site bucket. Signed-in profiles
 use the blog avatar linking home, a localized profile link and a sign-out
 button that posts to `/profile/logout`. Guest and expired-link pages use the
@@ -235,7 +238,8 @@ run this step before deployment or after a rollback. Large participant lists are
 in resumable batches after the event commits and before invitations are sent.
 
 New participant grants enqueue individual Postbox notices in the same transaction as the
-event revision. Dispatch registers missing users before sending. The invitation date appears
+event revision. Dispatch skips withdrawn grants and checks the event revision again
+in the transaction that registers a new recipient. The invitation date appears
 as the registration date; the last visit stays blank until an authenticated visit.
 Email identifies the event by its localized type and shared title when available. Its individual link signs the recipient in
 once within 15 minutes and opens the event in the cabinet. Opening a link with an active
@@ -244,13 +248,14 @@ credential, an expired link or a withdrawn grant receives the standard 404. Remo
 restoring access does not revive an old sign-in credential.
 Editing event content or resubmitting the same form does
 not issue new notices. Removing a participant and granting them access again to that event
-also keeps the original invitation history. A withdrawn invitation is skipped if its grant is no longer current.
+also keeps the original invitation history.
 Delivery is attempted immediately. Configure a timer with payload `event-notices` and
 cron `0/5 * ? * * *` on the same private function to process pending recipients and retry
 definite delivery rejections. If cleanup fails, the queue records the rejected attempt's
 token hash so a retry can release only that claim. The timer starts with the oldest
-eligible jobs and resumes unfinished batches at the next recipient. Repeated failures
-after a full pass back off from five minutes to one hour.
+eligible jobs and resumes unfinished batches at the next recipient. A pass may span
+several timer ticks. Each unsuccessful full pass increases the retry delay from
+five minutes up to one hour.
 An ambiguous Postbox outcome is logged and keeps its
 durable send claim. This prioritizes avoiding duplicate notices over retrying an email
 that Postbox might already have accepted.

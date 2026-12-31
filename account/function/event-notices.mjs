@@ -56,11 +56,11 @@ export async function deliverEventNotices(call, get, delivery, revision, deadlin
     const remember = (field, attempt) => call('UpdateItem', { ...guard, UpdateExpression: 'SET #rejected = :attempt',
       ExpressionAttributeNames: { '#rejected': field },
       ExpressionAttributeValues: { ...guard.ExpressionAttributeValues, ':attempt': { S: attempt } } });
-    // Sets have no stable order. Resume after the last batch, even if it failed.
+    // Walk the sorted set once per pass, even when several timer ticks are needed.
+    // Failed recipients stay before the cursor until the next pass.
     const sorted = row.pending.SS.sort();
-    const start = sorted.indexOf(row.resumeAt?.S);
-    const pending = start > 0 ? sorted.slice(start).concat(sorted.slice(0, start)) : sorted;
-    let remaining = pending.length;
+    const pending = sorted.slice(Math.max(0, sorted.indexOf(row.resumeAt?.S)));
+    let remaining = sorted.length;
     let i = 0;
     try {
       for (; i < pending.length && now() < until; i += 4) {
@@ -68,9 +68,9 @@ export async function deliverEventNotices(call, get, delivery, revision, deadlin
         const event = await get(row.eventId.S);
         const sent = await Promise.allSettled(recipients.map(async recipient => {
           if (!event) return recipient;
-          await delivery.store.registerInvitee(recipient);
           const account = accountId(recipient);
           if (event.granted[account] === job.directoryOrder.S) {
+            await delivery.store.registerInvitee(recipient, event);
             const field = 'rejected:' + account;
             await sendOnce(delivery, { recipient, item: event, language: row.language.S }, row[field]?.S,
               attempt => remember(field, attempt));
@@ -93,11 +93,14 @@ export async function deliverEventNotices(call, get, delivery, revision, deadlin
     } finally {
       if (remaining) {
         // Back off only after trying the whole set. Unvisited recipients stay eligible.
-        const failures = i >= pending.length ? Math.min(Number(row.failures?.N ?? 0) + 1, 5) : 0;
-        const delay = failures ? Math.min(60, 5 * 2 ** (failures - 1)) * 60000 : 0;
+        const complete = i >= pending.length;
+        const failures = Math.min(Number(row.failures?.N ?? 0) + Number(complete), 5);
+        const delay = complete ? Math.min(60, 5 * 2 ** (failures - 1)) * 60000 : 0;
         await call('UpdateItem', { ...guard,
-          UpdateExpression: 'SET resumeAt = :next, retryAt = :time, failures = :count REMOVE leaseOwner, leaseUntil',
-          ExpressionAttributeValues: { ...guard.ExpressionAttributeValues, ':next': { S: pending[i] ?? pending[0] },
+          UpdateExpression: 'SET retryAt = :time, failures = :count' + (complete
+            ? ' REMOVE leaseOwner, leaseUntil, resumeAt'
+            : ', resumeAt = :next REMOVE leaseOwner, leaseUntil'),
+          ExpressionAttributeValues: { ...guard.ExpressionAttributeValues, ...(!complete && { ':next': { S: pending[i] } }),
             ':time': { N: String(now() + delay) }, ':count': { N: String(failures) } } });
       }
     }

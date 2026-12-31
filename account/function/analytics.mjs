@@ -60,15 +60,17 @@ export async function collectAnalytics({ call, sources, now = Date.now() }) {
   const metrics = Object.keys(sources);
   // A slow retry cannot replace a newer reading. Each source keeps its own last success.
   const results = await Promise.allSettled(metrics.map(async name => {
-    const sample = await sources[name](days);
-    if (name === 'markings') return saveMarkings(call, sample);
+    const reading = await sources[name](days);
+    if (name === 'markings') return saveMarkings(call, reading);
+    const sample = { ...reading, at: new Date(now).toISOString() };
+    if (!ownerMetrics.includes(name) || !validSample(name, sample)) throw new Error('Invalid analytics sample');
     try {
       await call('UpdateItem', {
         TableName: table, Key: key,
         UpdateExpression: 'SET #metric = :sample, #stamp = :now',
         ConditionExpression: 'attribute_not_exists(#stamp) OR #stamp < :now',
         ExpressionAttributeNames: { '#metric': name, '#stamp': name + 'At' },
-        ExpressionAttributeValues: { ':sample': { S: JSON.stringify({ ...sample, at: new Date(now).toISOString() }) }, ':now': { N: String(now) } },
+        ExpressionAttributeValues: { ':sample': { S: JSON.stringify(sample) }, ':now': { N: String(now) } },
       });
     } catch (error) {
       if (error.code !== 'ConditionalCheckFailedException') throw error;

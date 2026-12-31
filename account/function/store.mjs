@@ -139,14 +139,14 @@ export function accountStore(call, now = () => Math.floor(Date.now() / 1000)) {
     },
     link: validLink,
     cancel(token) { return remove('link:' + hash(token)); },
-    async registerInvitee(email) {
+    async registerInvitee(email, event) {
       const owner = accountId(email);
       const time = now();
       const day = dayOf(time);
       const order = registrationOrder(owner, day, time);
       if ((await get(owner))?.directoryOrder) return;
       try {
-        await transact([{ Update: { TableName: table, Key: key(owner),
+        await transact([eventRevisionCheck(event), { Update: { TableName: table, Key: key(owner),
           ConditionExpression: 'attribute_not_exists(directoryOrder)',
           UpdateExpression: 'SET email = :email, registeredAt = :time, registeredOn = :day, directoryOrder = :sort',
           ExpressionAttributeValues: { ':email': string(email), ':time': number(time), ':day': string(day), ':sort': string(order) },
